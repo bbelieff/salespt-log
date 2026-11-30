@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CalendarDays, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Shield, ShieldCheck, Target, X } from "lucide-react";
+import { BookOpen, CalendarDays, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
 import { SALESPT_CAFE_URL, WORK_MANUAL_URL } from "@/config/links";
@@ -126,6 +126,7 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
       : "";
   const newsActive = pathname.startsWith("/payment/news");
   const logActive = pathname.startsWith("/training-log");
+  const researchActive = pathname.startsWith("/work-tools/research");
   const authDocActive = pathname.startsWith("/work-tools/simple-auth");
   const bizplanActive = pathname.startsWith("/work-tools/business-plan");
   return (
@@ -158,6 +159,11 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
       >
         <Newspaper className="h-4 w-4 shrink-0" aria-hidden="true" />
         {!compact && "정책자금뉴스"}
+      </SideLink>
+      {/* 맞춤검색엔진 — 미팅 전 업체 사전조사(사업자번호·업종·지역, 2026-11-30 belie). */}
+      <SideLink sub compact={compact} href={"/work-tools/research" as Route} active={researchActive} label="맞춤검색엔진">
+        <ScanSearch className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {!compact && "맞춤검색엔진"}
       </SideLink>
       {/* 트레이닝일지 — 노션 기수 페이지 대신 앱 안에서 내 일지만(2026-10-30 belie). */}
       <SideLink sub compact={compact} href={"/training-log" as Route} active={logActive} label="트레이닝일지">

@@ -849,6 +849,12 @@ DB_SHEET_MEETING_STAGE와 DB_SHEET_MEETING_DELETED를 서비스·저장소에서
 
 - `DbSheetTrashItem`(2026-10-26, `lib/types/db-sheet.ts`): 휴지통 한 줄 요약(id·업체·대표·전화·유형·공급처·유입일·deletedAt). 보관본 = `sheet_rows`(tab `db_sheet_trash`, row_key = DB id, mirror_pending=false — 시트 미러 아님) payload `{lead, contacts, history, deletedAt}`.
 
+## 맞춤검색엔진 (2026-11-30, `lib/types/research.ts`)
+
+- `ResearchQuery`: 검색 조건 — company · bizNo · sido · sigungu · industry(대분류) · industryText · sales · credit · `ResearchEntity`(""·개인·법인) · keywords(최대 8, AND) · profile(DB에서 불러온 업체정보 중 공고 판정용 글 — 주민등록번호는 넣지 않고 출생 연도만). `ResearchRequest` = { `ResearchFetch`(business·industryNews·regionNews·grants), query }.
+- 결과(저장 없음): 사업자정보 = 국세청 상태 + `ResearchWorkplace`(국민연금 가입 사업장: 이름·개인/법인·업종·가입자 수·등록일·주소·가입 여부·자료 월) 목록 + 사업자번호 웹문서 `ResearchWebItem`(네이버 API HUB·다음 카카오 검색, 포털이 준 순서 그대로) + `ResearchLink`(사람인·잡코리아 검색 바로가기). 뉴스 = `ResearchNewsItem`(제목·출처 도메인·날짜·요약·원문, NAVER 결과 순서 그대로). 공고 = `ResearchGrantList`(`ResearchGrantItem` 목록 + 키워드 빼기 전 수) × 지자체·정부·정책자금.
+- 분야 하나가 키 없음·입력 없음·오류로 멈춰도 나머지는 돈다(`ResearchMiss`). 계획: `docs/plans/active/research-engine.md`.
+
 ## 트레이닝일지 (2026-10-30, `lib/types/training-log.ts`)
 
 - `TrainingLogItem`: 노션 기수 「[○○N기] 트레이닝 일지」 DB 의 내 행 한 줄(id·title·week(제목의 N주차, 없으면 null)·createdTime). `TrainingLogDetail` = Item + `blocks: LogBlock[]`(노션 블록을 화면용으로 줄인 모양, `LogText` 글자 조각 — 굵게·기울임·취소선·밑줄·코드·링크 + 노션 색 `color`/`bg`(`LogColor` 9종)·`mention`. 블록도 `color`/`bg`, 콜아웃 `icon`/`iconUrl`, 제목 토글 `level`, 코드 `lang`, 표 `headRow`/`headCol`, 단 나눔 `columns`→`column`(`ratio`)을 가진다). `TrainingLogList` = `{status, items}` — status `ok`·`not_configured`(NOTION_TOKEN 없음)·`no_cohort`·`no_database`·`unavailable`. 저장 없음(노션 읽기 전용, 서버 5분 캐시). 소유 판정 = 레지스트리 기수·이름(서버), 계획 `docs/plans/completed/training-log-own-only.md`.

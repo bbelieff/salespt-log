@@ -2028,6 +2028,20 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 | **BizplanShowcase** | 「이렇게 만들어져요」 예시 진열대(2026-11-24, 2026-11-25 PC 두 칸: 왼쪽 슬라이드 크게·오른쪽 결과물 3개 세로, 한 화면에 들어오게. 2026-11-26 와이드(1280+)는 본문 폭 가득 — 슬라이드·카드 미리보기 확대) — 어두운 띠(slate-950 + 인디고 빛) 위에 공식 빌더로 만든 가상 회사 예시 PPT 슬라이드 그림이 3D 로 겹쳐 자동 넘김(마우스를 좌우로 움직이면 위치에 맞춰 1장→마지막 장 스크러빙·기울임·스와이프·이전/다음·진행 막대·장마다 「왜 이 장」 한 줄), 아래 결과물 카드 3개(PPT·슬라이드별 설명 워드·현장클리닉 보고서 — 실제 문서 그림 + 「받기」, 그림을 누르면 AppDialog 바둑판 미리보기 → 한 장 크게·이전/다음·받기). 움직임 줄이기면 3D·자동 넘김 끔. 목록 `lib/config/bizplan-sample.ts`, 파일 `public/bizplan-samples/`. |
 | **pack-client** | 꾸러미 만들기(공식 파일 받아 `zip-store` 로 묶기)·파일 저장·양식 받기. 화면이 쓰는 타입(`KitInfo`·`SlotFiles`). |
 
+## 맞춤검색엔진 (2026-11-30, `components/research/`)
+
+`/work-tools/research`(업무도구 사이드 행 「맞춤검색엔진」, ScanSearch 아이콘) · [plan](../plans/active/research-engine.md). 미팅 전 업체 사전조사 — 조건 하나로 여섯 분야(사업자정보·업종이슈·지역이슈·지자체사업·정부지원사업·정책자금)를 따로 부르고 따로 그린다. 설명 문구 없음(belie 2026-11-30 문구 다이어트 — 「규칙 기반」「심사 결과 아님」「왜 이렇게」 같은 줄을 두지 않는다). 상태 칩은 `rounded px-1.5 py-0.5 text-px-11 font-bold ring-1`(맞음 emerald · 확인 필요 amber · 소진 임박 rose · 멈춤 slate).
+
+| 컴포넌트 | 설명 |
+|---|---|
+| **ResearchPanel** | 업무도구 화면 본문(시안 B). 위 `surface-panel` = 검색 조건(검색 뒤 한 줄로 접힘), 아래 `surface-panel` = PC 는 ResearchWorkbench, `pc` 미만은 ResearchStack. 서랍의 「전체 화면으로」가 `sessionStorage`(`research:handoff`)에 맡긴 조건으로 시작. 검색 전에는 조건 판만. |
+| **ResearchForm · ResearchSummary** | 조건 칸 — 업체명 · 사업자번호(검증식이 틀리면 rose 테두리) · 지역(시·도/시·군·구 select) · 개인/법인(두 칸 토글) · 업종(대분류 select + 세부 글) · 연매출 · 신용점수 · 추가 키워드(칩, Enter/쉼표로 더하고 ✕·Backspace 로 빼기, 모두 AND). 「DB에서 불러오기」(보조) + 「검색」(`btn-depth-blue`). `narrow` = 서랍 두 칸. Summary = 칩 한 줄 + 「조건 수정」. |
+| **ResearchWorkbench** | PC 작업대 — 분야(왼쪽 `w-52`, 이름 + 건수/상태 칩, 도착 전 회전 표시) → 결과(가운데) → 공고 상세(오른쪽 `w-80`/wide `w-96`: 판정·기관·제목·지역·대상·한도·금리·마감·신청·성격, 확인 필요면 「확인할 것」, 「원문」). 한 판 안에서 세로선으로만 나눈다. 기본 분야 = 정책자금. |
+| **ResearchStack** | 서랍·폰 — 분야 여섯 줄을 접었다 편다(`DisclosureChevron`), 줄 머리에 건수·상태. |
+| **ResearchDrawer** | 시안 C 서랍(오른쪽 `max-w-md`, 280ms 밀려 들어옴·동작 줄이기면 없음). DB정보 창 머리 「사전조사」와 주간보드 미팅 창 「업체정보 \| 길찾기 \| 사전조사」가 연다 — 기록된 업체정보(`queryFromRecord`)로 칸을 채운 채 열리고 「검색」을 누르면 돈다. 「전체 화면으로」·닫기. `role=dialog` + Esc 전파 멈춤(주간보드 창이 함께 닫히지 않게). |
+| **ResearchDbPicker** | 「DB에서 불러오기」 창 — `GET /api/db-sheet` 목록(최근 유입순 80곳, 업체명·대표자·사업자번호로 찾기). 고르면 업체정보(미팅이 연결되면 미팅 업체정보) + DB 칸으로 조건을 채우고 닫힌다. |
+| **ResearchParts** | 결과 조각 — `ToneChip`·`VerdictBadge`·`GrantRow`(배지·제목·「지역 · 한도 · 마감 D-n」·확인 필요 이유 한 줄)·`NewsRow`(출처 도메인·날짜·제목·요약 2줄, 원문 새 탭)·`BusinessView`(국세청 · 국민연금 가입 사업장 · 사업자번호 웹 검색 네이버/다음 · 기업정보 바로가기 사람인/잡코리아)·`MissLine`(멈춘 이유 + 오류면 「다시」)·`DomainContent`. 화면 모델은 `research-view.ts`. |
+
 ## 트레이닝일지 (2026-10-30)
 
 | 컴포넌트 | 설명 |

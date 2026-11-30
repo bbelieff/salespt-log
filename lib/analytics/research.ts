@@ -1,0 +1,270 @@
+/**
+ * Layer: analytics(순수) — 맞춤검색엔진(2026-11-30 1단계). 계획: docs/plans/active/research-engine.md.
+ * 사업자번호 검사·개인/법인 추정 · 뉴스 검색어 · 공고 분류(지자체/정부/정책자금)·키워드 거르기·정렬 · 기록된 업체정보 → 검색 조건.
+ * 공고 판정은 lib/analytics/grant-match.ts matchAnnouncement 그대로(안 맞음은 뺀다). 저장 없음.
+ */
+import { deriveIndustry, grantProfile, 대분류_목록 } from "@/lib/analytics/company-grant";
+import { annualSalesMillion, birthYear, matchAnnouncement, wonToMillion, type GrantMatchCompany } from "@/lib/analytics/grant-match";
+import { isClosed, type PolicyAnnouncement } from "@/lib/analytics/policy-announcement";
+import { COMPANY_SEARCH_LINKS } from "@/config/research";
+import type { ResearchEntity, ResearchGrantItem, ResearchGrantList, ResearchLink, ResearchNewsItem, ResearchQuery, ResearchWebItem, ResearchWorkplace } from "@/types/research";
+
+// ── 사업자번호 ───────────────────────────────────────────
+export const bizDigits = (text = ""): string => String(text).replace(/\D/g, "");
+
+/** 국세청 검증식(가중치 1,3,7,1,3,7,1,3,5 + 9번째×5 의 십의 자리). */
+export function isValidBizNo(text = ""): boolean {
+  const d = bizDigits(text);
+  if (d.length !== 10) return false;
+  const w = [1, 3, 7, 1, 3, 7, 1, 3, 5];
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(d[i]) * w[i]!;
+  sum += Math.floor((Number(d[8]) * 5) / 10);
+  return (10 - (sum % 10)) % 10 === Number(d[9]);
+}
+
+export function formatBizNo(text = ""): string {
+  const d = bizDigits(text);
+  return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}` : String(text).trim();
+}
+
+/** 가운데 두 자리 81~88 = 법인, 그 밖 = 개인. 10자리가 아니면 "". */
+export function entityFromBizNo(text = ""): ResearchEntity {
+  const d = bizDigits(text);
+  if (d.length !== 10) return "";
+  const mid = Number(d.slice(3, 5));
+  return mid >= 81 && mid <= 88 ? "법인" : "개인";
+}
+
+// ── 기업정보(국민연금 사업장·바로가기) ─────────────────────
+/** 검색용 상호 — (주)·㈜·주식회사·유한회사·공백을 뗀다. 「예시정밀(주)」 → 「예시정밀」. */
+export function companyCore(name = ""): string {
+  return String(name).replace(/\(\s*(주|유|합|사)\s*\)|㈜|주식회사|유한회사|합자회사|사단법인/g, "").replace(/\s+/g, "").trim();
+}
+
+export function companyLinks(name = ""): ResearchLink[] {
+  const core = companyCore(name);
+  return core ? COMPANY_SEARCH_LINKS.map((l) => ({ label: l.label, url: l.url(core) })) : [];
+}
+
+const ymdDash = (t = "") => (/^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6)}` : t);
+const ymDash = (t = "") => (/^\d{6}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4)}` : t);
+
+interface NpsBasicLike { seq: string; wkplNm: string; bzowrRgstNo: string; wkplStylDvcd: string; wkplJnngStcd: string; wkplRoadNmDtlAddr: string; dataCrtYm: string }
+/** 사업자번호 앞 6자리가 같은 곳 → 가입 중 → 최근 자료 순으로 최대 3곳(같은 식별번호는 하나). */
+export function pickWorkplaces<T extends NpsBasicLike>(items: readonly T[], bizNo = ""): T[] {
+  const head = bizDigits(bizNo).slice(0, 6);
+  const seen = new Set<string>();
+  const rank = (x: T) => (head && x.bzowrRgstNo.startsWith(head) ? 0 : 2) + (x.wkplJnngStcd === "1" ? 0 : 1);
+  return [...items]
+    .sort((a, b) => rank(a) - rank(b) || b.dataCrtYm.localeCompare(a.dataCrtYm))
+    .filter((x) => (x.seq && !seen.has(x.seq) ? (seen.add(x.seq), true) : false))
+    .slice(0, 3);
+}
+
+export function toWorkplace(b: NpsBasicLike, d: { jnngpCnt: string; vldtVlKrnNm: string; adptDt: string; wkplRoadNmDtlAddr: string } | null): ResearchWorkplace {
+  const n = Number(d?.jnngpCnt ?? "");
+  return {
+    name: b.wkplNm,
+    kind: b.wkplStylDvcd === "1" ? "법인" : b.wkplStylDvcd === "2" ? "개인" : "",
+    industry: d?.vldtVlKrnNm ?? "",
+    members: d && d.jnngpCnt !== "" && Number.isFinite(n) ? n : null,
+    registeredAt: ymdDash(d?.adptDt ?? ""),
+    address: d?.wkplRoadNmDtlAddr || b.wkplRoadNmDtlAddr,
+    active: b.wkplJnngStcd !== "2",
+    dataMonth: ymDash(b.dataCrtYm),
+  };
+}
+
+// ── 매출 ─────────────────────────────────────────────────
+/** 「18억」「1억 4천만」「1,800(백만)」「1800000000」 → 백만원. 못 읽으면 null. */
+export function salesToMillion(text = ""): number | null {
+  const t = String(text).replace(/,/g, "").trim();
+  if (!t) return null;
+  const unit = t.match(/\d+(?:\.\d+)?\s*억(?:\s*\d+(?:\.\d+)?\s*(?:천만|백만|만))?|\d+(?:\.\d+)?\s*(?:천만|백만|만)/);
+  if (unit) return wonToMillion(unit[0]);
+  const n = t.match(/\d+(?:\.\d+)?/);
+  if (!n) return null;
+  const v = Number(n[0]);
+  return v >= 100_000 ? Math.round(v / 1_000_000) : v; // 큰 수는 원, 작은 수는 백만원
+}
+
+/** 백만원 → 「18억」「4.5억」「800백만」. */
+export function millionLabel(m: number): string {
+  if (m >= 100) return `${Math.round(m / 10) / 10}억`;
+  return `${Math.round(m)}백만`;
+}
+
+// ── 판정용 업체 ──────────────────────────────────────────
+/** 화면 칸(지역·업종·매출·개인/법인)이 불러온 기록보다 앞선다. */
+export function matchCompany(q: ResearchQuery): GrantMatchCompany {
+  const p = q.profile;
+  const sales = salesToMillion(q.sales);
+  return {
+    ...p,
+    소재지: p.소재지 ?? "",
+    지역시도: q.sido,
+    지역시군구: q.sigungu,
+    대분류: q.industry,
+    업태: p.업태 || q.industryText,
+    업종주생산품목: p.업종주생산품목 || q.industryText,
+    사업자구분: q.entity || p.사업자구분 || "",
+    과년도매출: sales !== null ? String(sales) : p.과년도매출 ?? "",
+  };
+}
+
+/** 대분류(칸) 우선, 없으면 업종 글에서. */
+export function queryIndustry(q: ResearchQuery): string {
+  if ((대분류_목록 as readonly string[]).includes(q.industry)) return q.industry;
+  return deriveIndustry(q.industryText);
+}
+
+// ── 뉴스 ─────────────────────────────────────────────────
+/** 업종 글의 앞 낱말 두 개(「금속 가공·CNC 부품」 → 「금속 가공」), 없으면 대분류에서 「업」을 뗀 말. */
+export function industryWord(q: ResearchQuery): string {
+  const head = q.industryText.split(/[,/·()|]/)[0]?.trim().split(/\s+/).slice(0, 2).join(" ") ?? "";
+  if (head) return head;
+  const big = queryIndustry(q);
+  return big ? big.replace(/업$/, "").replace("·", " ") : "";
+}
+
+export function regionWord(q: ResearchQuery): string {
+  return q.sigungu.split(/\s+/)[0] || q.sido;
+}
+
+/** 업종이슈 = 업종 + 키워드, 지역이슈 = 지역 + 업종 + 키워드. 재료가 없으면 "". */
+export function newsQueries(q: ResearchQuery): { industry: string; region: string } {
+  const word = industryWord(q);
+  const kw = q.keywords;
+  const region = regionWord(q);
+  return {
+    industry: word ? [word, ...kw].join(" ") : "",
+    region: region ? [region, word, ...kw].filter(Boolean).join(" ") : "",
+  };
+}
+
+const ENTITY: Record<string, string> = { "&quot;": '"', "&amp;": "&", "&lt;": "<", "&gt;": ">", "&#39;": "'", "&apos;": "'", "&nbsp;": " " };
+/** 검색 API 가 붙여 주는 <b> 표시와 HTML 엔티티만 걷어 낸다(글자는 그대로). */
+export function plainText(s = ""): string {
+  return String(s).replace(/<[^>]*>/g, "").replace(/&(quot|amp|lt|gt|#39|apos|nbsp);/g, (m) => ENTITY[m] ?? m).replace(/\s+/g, " ").trim();
+}
+
+function hostOf(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
+function ymd(pubDate: string): string {
+  const d = new Date(pubDate);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10); // KST 날짜
+}
+
+/** 포털 웹문서 한 줄 — <b>·엔티티만 걷고 출처는 도메인. */
+export function webItem(raw: { title: string; link: string; description: string }): ResearchWebItem {
+  return { title: plainText(raw.title), source: hostOf(raw.link), summary: plainText(raw.description), link: raw.link };
+}
+
+export function newsItem(raw: { title: string; originallink: string; link: string; description: string; pubDate: string }): ResearchNewsItem {
+  const link = raw.originallink || raw.link;
+  return { title: plainText(raw.title), source: hostOf(link), date: ymd(raw.pubDate), summary: plainText(raw.description), link };
+}
+
+// ── 공고 ─────────────────────────────────────────────────
+export type GrantBucket = "local" | "national" | "funds";
+
+/** 대출(성격 「대출…」, 성격을 모르면 제목의 융자·보증·자금) = 정책자금 · 지역 공고 = 지자체사업 · 나머지 = 정부지원사업. */
+export function grantBucket(a: PolicyAnnouncement): GrantBucket {
+  if (/^대출/.test(a.kind) || (!a.kind && /융자|보증|자금/.test(a.title))) return "funds";
+  const local = a.regions.length > 0 && a.regions.every((r) => r.kind === "area");
+  return local ? "local" : "national";
+}
+
+const squash = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+/** 키워드가 모두 공고 글(사업명·기관·대상·업종제한·특정타겟·성격·지역)에 있는가. */
+export function keywordHit(a: PolicyAnnouncement, keywords: readonly string[]): boolean {
+  if (keywords.length === 0) return true;
+  const hay = squash([a.title, a.agency, a.target, a.industryLimit, a.special, a.kind, a.regionText].join(" "));
+  return keywords.every((k) => hay.includes(squash(k)));
+}
+
+function toItem(a: PolicyAnnouncement, verdict: "match" | "check", reasons: string[], urgent: boolean): ResearchGrantItem {
+  return {
+    id: a.id, title: a.title, agency: a.agency, regionText: a.regionText, kind: a.kind, maxAmount: a.maxAmount, target: a.target,
+    rate: a.rate, apply: a.apply, deadlineText: a.deadlineText, deadlineDate: a.deadline.kind === "date" ? a.deadline.date : "",
+    verdict, reasons, urgent, link: a.link,
+  };
+}
+
+/** 맞음 → 소진 임박 → 마감 이른 순 → 제목. */
+export function compareGrant(a: ResearchGrantItem, b: ResearchGrantItem): number {
+  if (a.verdict !== b.verdict) return a.verdict === "match" ? -1 : 1;
+  if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+  const da = a.deadlineDate || "9999", db = b.deadlineDate || "9999";
+  return da.localeCompare(db) || a.title.localeCompare(b.title);
+}
+
+export function researchGrants(list: readonly PolicyAnnouncement[], q: ResearchQuery, today: string): Record<GrantBucket, ResearchGrantList> {
+  const company = matchCompany(q);
+  const out: Record<GrantBucket, ResearchGrantList> = { local: { items: [], withoutKeywords: 0 }, national: { items: [], withoutKeywords: 0 }, funds: { items: [], withoutKeywords: 0 } };
+  for (const a of list) {
+    if (isClosed(a, today)) continue;
+    const m = matchAnnouncement(company, a, today);
+    if (m.verdict === "no") continue;
+    const bucket = out[grantBucket(a)];
+    bucket.withoutKeywords++;
+    if (keywordHit(a, q.keywords)) bucket.items.push(toItem(a, m.verdict, m.reasons, m.urgent));
+  }
+  for (const b of Object.values(out)) b.items.sort(compareGrant);
+  return out;
+}
+
+/** 마감 D-n(오늘 0, 지났으면 null). */
+export function dday(deadlineDate: string, today: string): number | null {
+  if (!deadlineDate) return null;
+  const n = Math.round((Date.parse(`${deadlineDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  return n >= 0 ? n : null;
+}
+
+// ── 기록 → 검색 조건(DB에서 불러오기) ─────────────────────
+/** 판정에 쓰는 업체정보 키(화면 칸에는 없음). 주민등록번호는 보내지 않고 출생 연도만 넘긴다. */
+const PROFILE_KEYS = [
+  "개업일", "사업자구분", "소재지", "업태", "업종주생산품목", "주생산품목", "특허및인증", "사대보험직원", "제외업종", "공고특성",
+  "과년도매출", "과년도매출Y2", "매출Y1상", "매출Y1하", "금년도매출",
+] as const;
+
+/** 업체정보(CompanyInfo 등) — 글 칸만 읽는다(커스텀 같은 묶음은 건너뜀). */
+export type RecordInfo = Readonly<Record<string, unknown>>;
+/** DB관리 줄의 칸(사업자등록번호·주소·업종·신용·매출) — 업체정보가 비었을 때 쓴다. */
+export interface RecordLead { biz?: string; address?: string; industry?: string; credit?: string; sales?: string }
+
+export function queryFromRecord(name: string, ci: RecordInfo = {}, lead: RecordLead = {}, todayYear = new Date().getFullYear()): ResearchQuery {
+  const s = (v: unknown) => String(v ?? "").trim();
+  const info: Record<string, string> = {};
+  for (const [k, v] of Object.entries(ci)) if (typeof v === "string" && v.trim()) info[k] = v.trim();
+  info.소재지 = info.소재지 || s(lead.address);
+  const g = grantProfile(info);
+  const industryText = s(ci.업종주생산품목) || s(ci.주생산품목) || s(ci.업태) || s(lead.industry);
+  const industry = g.industry || deriveIndustry(s(lead.industry));
+  const salesM = annualSalesMillion(info);
+  const kind = s(ci.사업자구분);
+  const biz = s(ci.사업자등록번호) || s(lead.biz);
+  const profile: Record<string, string> = {};
+  for (const k of PROFILE_KEYS) if (s(info[k])) profile[k] = s(info[k]);
+  const year = birthYear(info, todayYear);
+  if (year) profile.대표자생년월일 = String(year);
+  return {
+    company: s(name),
+    bizNo: formatBizNo(biz),
+    sido: g.region.시도,
+    sigungu: g.region.시군구,
+    industry,
+    industryText,
+    sales: salesM !== null ? millionLabel(salesM) : s(lead.sales),
+    credit: s(ci.신용점수) || s(lead.credit),
+    entity: /법인/.test(kind) ? "법인" : /개인/.test(kind) ? "개인" : entityFromBizNo(biz),
+    keywords: [],
+    profile,
+  };
+}
+
+export const EMPTY_QUERY: ResearchQuery = { company: "", bizNo: "", sido: "", sigungu: "", industry: "", industryText: "", sales: "", credit: "", entity: "", keywords: [], profile: {} };
