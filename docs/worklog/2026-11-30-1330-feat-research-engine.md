@@ -6,4 +6,5 @@
 - 포털(belie 「구글·네이버 둘 다 / 사업자번호로」): 구글 공식 검색 API 는 신규 가입 불가·2027 종료 → 다음(카카오 검색 API) + 네이버 웹문서로 사업자번호 검색. 키 `KAKAO_REST_API_KEY` 추가.
 - 정책자금 가늠자 명세(가/부 · 부→가 조건 = 팩트파인딩 질문 · 최소~충족 금액 범위 · 금리는 공고에 있을 때만)를 plan 에 기록 — 로직은 다음에 질의응답으로.
 - 검증: 단위·서비스 시험(가짜 fetch, 실제 국세청·국민연금·네이버 호출 없음) · 라이브 셸 목업(`tests/browser/research-live`, 합성 데이터)으로 PC 작업대·서랍·폰·DB 불러오기 확인. check·build·CI 는 PR 에.
-- 미완료: 키 4개(DATA_GO_KR_SERVICE_KEY·NAVER_API_HUB_CLIENT_ID/SECRET·KAKAO_REST_API_KEY) 미발급 → 운영에서 사업자정보·뉴스는 「연결 전」, 공고 세 분야만 실제 동작. 실제 API 응답 모양은 키 발급 후 확인 필요. [plan](../plans/active/research-engine.md)
+- 키(belie 직접 발급·입력, 2026-11-30): NAVER API HUB Application `salespt-research`(뉴스·웹문서) · data.go.kr 국세청·국민연금 활용신청(자동승인) · 카카오 앱 REST API 키 「경영일지 검색」(기존 기본 키와 분리). 넷 다 GitHub Secrets 에 등록 — 이름만 확인, 값은 대화·로그에 없음. 배포가 VPS `.env` 에 넣도록 #1480(`deploy.yml` INJECT_KEYS) 먼저 병합(6b52123b).
+- 미완료: 운영 배포 후 실제 응답 모양 확인(국세청·국민연금·네이버·다음). data.go.kr 키는 발급 뒤 활성화까지 시간이 걸릴 수 있음. [plan](../plans/active/research-engine.md)

@@ -63,7 +63,8 @@
 - [x] 서버(타입·repo·analytics·service·API) + 시험
 - [x] 화면(B·C·DB 불러오기·진입 버튼) + 합성 화면 확인(PC·폰) — `tests/browser/research-live`
 - [ ] 키 발급 후 실제 응답 모양 확인(국세청·국민연금·NAVER)
-- [ ] check.sh · build · PR
+- [x] check.sh · build · PR(#1479)
+- [x] 키 4개 GitHub Secrets 등록(belie 2026-11-30, 이름만 확인) + 배포 주입(#1480, `deploy.yml` INJECT_KEYS)
 
 ## 되돌리기
 squash revert 1회. 크론은 `/etc/cron.d/salespt-news-json` 삭제(맞춤공고는 마지막 데이터로 산다).
