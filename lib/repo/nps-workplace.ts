@@ -24,10 +24,16 @@ export interface NpsDetail {
 }
 export type NpsList = { kind: "no_key" } | { kind: "error" } | { kind: "ok"; items: NpsBasic[] };
 
-type Body = { response?: { header?: { resultCode?: string }; body?: { items?: { item?: unknown } | "" } } };
+type Root = { header?: { resultCode?: string }; body?: { items?: { item?: unknown } | "" } };
+/** data.go.kr 공통은 { response: {header, body} }, 이 서비스 명세(V2)는 {header, body} 를 바로 보인다 — 둘 다 받는다. */
+type Body = Root & { response?: Root };
+const rootOf = (j: Body): Root => j.response ?? j;
+/** 결과 코드: 00 정상, 03 결과 없음(명세 NODATA_ERROR — 실패가 아니라 0곳). */
+const OK_CODES = new Set(["00", "03"]);
 /** item 이 하나면 객체, 여럿이면 배열로 온다(data.go.kr 공통) — 늘 배열로. */
 function itemsOf(j: Body): Record<string, unknown>[] {
-  const raw = typeof j.response?.body?.items === "object" ? j.response.body.items.item : undefined;
+  const items = rootOf(j).body?.items;
+  const raw = typeof items === "object" ? items.item : undefined;
   if (!raw) return [];
   return (Array.isArray(raw) ? raw : [raw]).filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
 }
@@ -41,8 +47,8 @@ async function call(path: string, params: Record<string, string>, f: typeof fetc
   });
   if (!res.ok) { console.warn("[nps] 조회 실패", path, res.status); return null; }
   const j = (await res.json().catch(() => null)) as Body | null;
-  const code = j?.response?.header?.resultCode;
-  if (!j || (code && code !== "00")) { console.warn("[nps] 응답 코드", path, code ?? "없음"); return null; }
+  const code = j ? rootOf(j).header?.resultCode : undefined;
+  if (!j || (code && !OK_CODES.has(code))) { console.warn("[nps] 응답 코드", path, code ?? "없음"); return null; }
   return j;
 }
 

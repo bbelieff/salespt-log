@@ -88,6 +88,13 @@ describe("국민연금 가입 사업장", () => {
     process.env.DATA_GO_KR_SERVICE_KEY = "k";
     expect(await searchNpsWorkplaces("가상", "", json({ response: { header: { resultCode: "30" } } }))).toEqual({ kind: "error" });
   });
+  it("03(결과 없음)은 실패가 아니라 0곳 · 감싸개 없는 {header, body} 도 읽는다", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "k";
+    expect(await searchNpsWorkplaces("가상", "", json({ response: { header: { resultCode: "03" } } }))).toEqual({ kind: "ok", items: [] });
+    const bare = json({ header: { resultCode: "00" }, body: { items: { item: { seq: "7", wkplNm: "예시상사" } } } });
+    expect(await searchNpsWorkplaces("예시상사", "", bare)).toMatchObject({ kind: "ok", items: [{ seq: "7", wkplNm: "예시상사" }] });
+    expect(await searchNpsWorkplaces("가상", "", json({ header: { resultCode: "30" } }))).toEqual({ kind: "error" });
+  });
 });
 
 describe("서비스", () => {
