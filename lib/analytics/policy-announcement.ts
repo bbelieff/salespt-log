@@ -31,6 +31,9 @@ export interface PolicyAnnouncement {
   industryLimit: string;
   ageLimit: string;
   special: string;
+  /** 대출금리·신청방법(맞춤검색엔진 상세 칸, 2026-11-30) — 피드의 추가 칸, 없으면 빈 글. */
+  rate: string;
+  apply: string;
   postedAt: string;
   deadline: Deadline;
   deadlineText: string;
@@ -100,6 +103,8 @@ export function toAnnouncement(row: PolicyNewsRow, date: string): PolicyAnnounce
     industryLimit: known(clean(row.업종제한)),
     ageLimit: known(clean(row.창업업력제한)),
     special: known(clean(row.특정타겟)),
+    rate: known(clean((row as Record<string, unknown>).대출금리)),
+    apply: known(clean((row as Record<string, unknown>).신청방법)),
     postedAt: known(clean(row.공고일)),
     deadline: parseDeadline(clean(row.마감일)),
     deadlineText: clean(row.마감일),

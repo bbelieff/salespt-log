@@ -1,0 +1,111 @@
+/** 맞춤검색엔진 서비스·외부 호출(2026-11-30). 외부는 모두 가짜 fetch — 실제 국세청·네이버 호출 없음. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readNtsStatus } from "@/repo/nts-business";
+import { searchNaverNews } from "@/repo/naver-news";
+import { readNpsDetail, searchNpsWorkplaces } from "@/repo/nps-workplace";
+import { searchDaumWeb, searchNaverWeb } from "@/repo/web-search";
+import { EMPTY_QUERY } from "@/lib/analytics/research";
+
+vi.mock("@/repo/policy-news", () => ({ readPolicyNewsDays: vi.fn(async () => []) }));
+
+const json = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+const env = { ...process.env };
+beforeEach(() => { delete process.env.KAKAO_REST_API_KEY; delete process.env.DATA_GO_KR_SERVICE_KEY; delete process.env.NAVER_API_HUB_CLIENT_ID; delete process.env.NAVER_API_HUB_CLIENT_SECRET; });
+afterEach(() => { process.env = { ...env }; vi.restoreAllMocks(); });
+
+describe("국세청 상태조회", () => {
+  it("키가 없으면 부르지 않는다", async () => {
+    const f = json({});
+    expect(await readNtsStatus("2208162517", f)).toEqual({ kind: "no_key" });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("Decoding 키는 인코딩, 사업자번호만 body 로", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "a+b/c==";
+    const f = json({ data: [{ b_no: "2208162517", b_stt: "계속사업자", tax_type: "부가가치세 일반과세자", end_dt: "" }] });
+    expect(await readNtsStatus("2208162517", f)).toEqual({ kind: "ok", state: "계속사업자", taxType: "부가가치세 일반과세자", closedAt: "" });
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("serviceKey=a%2Bb%2Fc%3D%3D");
+    expect(JSON.parse(String(init.body))).toEqual({ b_no: ["2208162517"] });
+  });
+  it("등록되지 않은 번호·서버 오류", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "k";
+    expect(await readNtsStatus("2208162517", json({ data: [{ b_stt: "", tax_type: "국세청에 등록되지 않은 사업자등록번호입니다." }] }))).toEqual({ kind: "not_found" });
+    expect(await readNtsStatus("2208162517", json({}, 500))).toEqual({ kind: "error" });
+  });
+});
+
+describe("NAVER 뉴스", () => {
+  it("키 두 개가 다 있어야 부른다 · 헤더에 키", async () => {
+    process.env.NAVER_API_HUB_CLIENT_ID = "id";
+    expect(await searchNaverNews("가상", json({}))).toEqual({ kind: "no_key" });
+    process.env.NAVER_API_HUB_CLIENT_SECRET = "secret";
+    const f = json({ total: 1, items: [{ title: "<b>가상</b>", originallink: "https://a.invalid/1", link: "", description: "d", pubDate: "Mon, 30 Nov 2026 07:30:00 +0900" }] });
+    const r = await searchNaverNews("금속 가공", f);
+    expect(r).toMatchObject({ kind: "ok", total: 1 });
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("query=%EA%B8%88%EC%86%8D+%EA%B0%80%EA%B3%B5");
+    expect(url).toContain("sort=date");
+    expect((init.headers as Record<string, string>)["X-NCP-APIGW-API-KEY-ID"]).toBe("id");
+  });
+});
+
+describe("포털 웹문서", () => {
+  it("다음: 키가 없으면 부르지 않고, 있으면 KakaoAK 머리로", async () => {
+    const f = json({ documents: [{ title: "<b>123-81-67899</b> 가상", url: "https://a.invalid/1", contents: "요약" }] });
+    expect(await searchDaumWeb("123-81-67899", f)).toEqual({ kind: "no_key" });
+    process.env.KAKAO_REST_API_KEY = "rk";
+    expect(await searchDaumWeb("123-81-67899", f)).toEqual({ kind: "ok", items: [{ title: "<b>123-81-67899</b> 가상", link: "https://a.invalid/1", description: "요약" }] });
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/v2/search/web?query=123-81-67899");
+    expect((init.headers as Record<string, string>).Authorization).toBe("KakaoAK rk");
+  });
+  it("네이버: webkr 주소", async () => {
+    process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
+    const f = json({ items: [] });
+    expect(await searchNaverWeb("123-81-67899", f)).toEqual({ kind: "ok", items: [] });
+    expect((f.mock.calls[0] as [string])[0]).toContain("/search/v1/webkr?query=123-81-67899");
+  });
+});
+
+describe("국민연금 가입 사업장", () => {
+  it("키가 없으면 부르지 않는다", async () => {
+    const f = json({});
+    expect(await searchNpsWorkplaces("가상", "", f)).toEqual({ kind: "no_key" });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("item 이 하나면 객체로 와도 배열로 · 상세는 첫 줄", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "k";
+    const one = json({ response: { header: { resultCode: "00" }, body: { items: { item: { seq: "9", wkplNm: "예시정밀", bzowrRgstNo: "123816", wkplStylDvcd: "1", wkplJnngStcd: "1", wkplRoadNmDtlAddr: "경기도 안산시 가상로", dataCrtYm: "202610" } } } } });
+    const r = await searchNpsWorkplaces("예시정밀", "", one);
+    expect(r).toMatchObject({ kind: "ok", items: [{ seq: "9", wkplNm: "예시정밀" }] });
+    const [url] = one.mock.calls[0] as [string];
+    expect(url).toContain("/getBassInfoSearchV2?serviceKey=k&");
+    expect(url).toContain("dataType=json");
+    const d = json({ response: { header: { resultCode: "00" }, body: { items: { item: [{ jnngpCnt: "12", vldtVlKrnNm: "금속 가공", adptDt: "20190401", scsnDt: "", wkplRoadNmDtlAddr: "가상로 1" }] } } } });
+    expect(await readNpsDetail("9", d)).toEqual({ jnngpCnt: "12", vldtVlKrnNm: "금속 가공", adptDt: "20190401", scsnDt: "", wkplRoadNmDtlAddr: "가상로 1" });
+  });
+  it("결과 코드가 00 이 아니면 오류", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "k";
+    expect(await searchNpsWorkplaces("가상", "", json({ response: { header: { resultCode: "30" } } }))).toEqual({ kind: "error" });
+  });
+});
+
+describe("서비스", () => {
+  it("사업자정보: 업체명·번호 둘 다 없으면 no_input, 검증식 틀림은 국세청을 부르지 않는다, 바로가기는 상호가 있으면", async () => {
+    const { researchBusiness } = await import("@/service/research");
+    expect(await researchBusiness({ ...EMPTY_QUERY })).toEqual({ status: "no_input" });
+    expect(await researchBusiness({ ...EMPTY_QUERY, bizNo: "220-81-62518" })).toMatchObject({ status: "ok", nts: { status: "invalid" }, nps: { status: "no_input" }, web: { naver: { status: "no_input" }, daum: { status: "no_input" } }, links: [] });
+    const r = await researchBusiness({ ...EMPTY_QUERY, company: "예시정밀(주)", bizNo: "220-81-62517" });
+    expect(r).toMatchObject({ status: "ok", nts: { status: "no_key" }, nps: { status: "no_key" }, web: { naver: { status: "no_key" }, daum: { status: "no_key" } } });
+    expect(r.status === "ok" && r.links.map((l) => l.label)).toEqual(["사람인", "잡코리아"]);
+  });
+  it("뉴스: 재료 없으면 no_input, 키 없으면 no_key", async () => {
+    const { researchNews } = await import("@/service/research");
+    expect(await researchNews({ ...EMPTY_QUERY }, "region")).toEqual({ status: "no_input" });
+    expect(await researchNews({ ...EMPTY_QUERY, industry: "제조업" }, "industry")).toEqual({ status: "no_key" });
+  });
+  it("공고 피드를 못 받으면 오류", async () => {
+    const { researchGrantsFor } = await import("@/service/research");
+    expect(await researchGrantsFor({ ...EMPTY_QUERY }, "2026-11-30")).toEqual({ status: "error" });
+  });
+});

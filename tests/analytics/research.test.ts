@@ -1,0 +1,127 @@
+/** 맞춤검색엔진 순수 계산(2026-11-30). 업체·공고·뉴스 모두 합성 — 실제 회사·기사 아님. */
+import { describe, expect, it } from "vitest";
+import {
+  EMPTY_QUERY, companyCore, companyLinks, compareGrant, dday, pickWorkplaces, toWorkplace, entityFromBizNo, formatBizNo, grantBucket, isValidBizNo, keywordHit, matchCompany,
+  newsItem, newsQueries, plainText, queryFromRecord, researchGrants, salesToMillion,
+} from "@/lib/analytics/research";
+import { toAnnouncement } from "@/lib/analytics/policy-announcement";
+import { PolicyNewsRow } from "@/types/policy-news";
+import { ResearchQuery } from "@/types/research";
+
+const TODAY = "2026-11-30";
+const ann = (o: Record<string, string>) => toAnnouncement(PolicyNewsRow.parse({ 사업명: "가상 자금", 주관기관: "가상재단", 지역: "전국", 성격: "대출(보증서→은행)", 마감일: "2026-12-31", ...o }), "2026-11-27");
+const q = (o: Partial<ResearchQuery> = {}): ResearchQuery => ResearchQuery.parse({ ...EMPTY_QUERY, company: "예시정밀(주)", sido: "경기", sigungu: "안산시", industry: "제조업", industryText: "금속 가공·CNC 부품", sales: "18억", entity: "법인", ...o });
+
+describe("사업자번호", () => {
+  it("검증식 — 맞는 번호·틀린 번호·자리수", () => {
+    expect(isValidBizNo("220-81-62517")).toBe(true);
+    expect(isValidBizNo("220-81-62518")).toBe(false);
+    expect(isValidBizNo("12345")).toBe(false);
+  });
+  it("모양·개인/법인 추정", () => {
+    expect(formatBizNo("2208162517")).toBe("220-81-62517");
+    expect(entityFromBizNo("220-81-62517")).toBe("법인");
+    expect(entityFromBizNo("123-45-67890")).toBe("개인");
+    expect(entityFromBizNo("123")).toBe("");
+  });
+});
+
+describe("기업정보", () => {
+  it("상호에서 (주)·주식회사·공백을 뗀다", () => {
+    expect(companyCore("예시정밀(주)")).toBe("예시정밀");
+    expect(companyCore("주식회사 가상 정밀")).toBe("가상정밀");
+    expect(companyCore("㈜가상")).toBe("가상");
+  });
+  it("바로가기는 상호로 검색하는 주소만(이동만)", () => {
+    expect(companyLinks("예시정밀(주)")[0]).toEqual({ label: "사람인", url: "https://www.saramin.co.kr/zf_user/search/company?searchword=%EC%98%88%EC%8B%9C%EC%A0%95%EB%B0%80" });
+    expect(companyLinks("")).toEqual([]);
+  });
+  it("사업자번호 앞 6자리 → 가입 중 → 최근 자료, 같은 식별번호는 하나, 최대 3곳", () => {
+    const b = (seq: string, no: string, st: string, ym: string) => ({ seq, wkplNm: "가상", bzowrRgstNo: no, wkplStylDvcd: "1", wkplJnngStcd: st, wkplRoadNmDtlAddr: "", dataCrtYm: ym });
+    const list = [b("1", "999999", "1", "202610"), b("2", "123816", "2", "202609"), b("3", "123816", "1", "202608"), b("3", "123816", "1", "202608"), b("4", "111111", "1", "202611")];
+    expect(pickWorkplaces(list, "123-81-67899").map((x) => x.seq)).toEqual(["3", "2", "4"]);
+    expect(pickWorkplaces(list).map((x) => x.seq)).toEqual(["4", "1", "3"]);
+  });
+  it("사업장 + 상세 → 화면 한 줄", () => {
+    const w = toWorkplace({ seq: "9", wkplNm: "예시정밀", bzowrRgstNo: "123816", wkplStylDvcd: "2", wkplJnngStcd: "1", wkplRoadNmDtlAddr: "가상로", dataCrtYm: "202610" }, { jnngpCnt: "12", vldtVlKrnNm: "금속 가공", adptDt: "20190401", wkplRoadNmDtlAddr: "" });
+    expect(w).toEqual({ name: "예시정밀", kind: "개인", industry: "금속 가공", members: 12, registeredAt: "2019-04-01", address: "가상로", active: true, dataMonth: "2026-10" });
+    expect(toWorkplace({ seq: "9", wkplNm: "가상", bzowrRgstNo: "", wkplStylDvcd: "", wkplJnngStcd: "2", wkplRoadNmDtlAddr: "", dataCrtYm: "" }, null)).toMatchObject({ members: null, active: false, kind: "" });
+  });
+});
+
+describe("매출", () => {
+  it.each([["18억", 1800], ["1억 4천만", 140], ["4.5억원", 450], ["1,800", 1800], ["1800000000", 1800], ["", null], ["모름", null]])("%s → %s", (t, m) => {
+    expect(salesToMillion(t)).toBe(m);
+  });
+  it("화면 칸이 불러온 기록보다 앞선다", () => {
+    const c = matchCompany(q({ profile: { 과년도매출: "500", 업태: "도매", 사업자구분: "개인" } }));
+    expect(c).toMatchObject({ 과년도매출: "1800", 업태: "도매", 사업자구분: "법인", 지역시도: "경기", 대분류: "제조업" });
+  });
+});
+
+describe("뉴스", () => {
+  it("업종이슈 = 업종 앞 낱말 + 키워드, 지역이슈 = 시·군·구 + 업종 + 키워드", () => {
+    expect(newsQueries(q({ keywords: ["스마트공장"] }))).toEqual({ industry: "금속 가공 스마트공장", region: "안산시 금속 가공 스마트공장" });
+  });
+  it("업종 글이 없으면 대분류, 지역이 없으면 지역이슈 없음", () => {
+    expect(newsQueries(q({ industryText: "", sido: "", sigungu: "" }))).toEqual({ industry: "제조", region: "" });
+  });
+  it("<b>·엔티티만 걷고 출처는 원문 주소의 도메인", () => {
+    expect(plainText("<b>스마트공장</b> &quot;확대&quot; &amp; 지원")).toBe('스마트공장 "확대" & 지원');
+    expect(newsItem({ title: "<b>가상</b> 기사", originallink: "https://www.example.invalid/a/1", link: "https://n.news.example.invalid/1", description: "요약", pubDate: "Mon, 30 Nov 2026 07:30:00 +0900" }))
+      .toEqual({ title: "가상 기사", source: "example.invalid", date: "2026-11-30", summary: "요약", link: "https://www.example.invalid/a/1" });
+  });
+});
+
+describe("공고 분류·키워드·정렬", () => {
+  it("대출 = 정책자금, 지역 공고 = 지자체사업, 전국·모름 = 정부지원사업", () => {
+    expect(grantBucket(ann({}))).toBe("funds");
+    expect(grantBucket(ann({ 성격: "지원금(비현금성)", 지역: "경기 안산시" }))).toBe("local");
+    expect(grantBucket(ann({ 성격: "지원금(비현금성)" }))).toBe("national");
+    expect(grantBucket(ann({ 성격: "", 사업명: "중소기업 육성자금" }))).toBe("funds");
+  });
+  it("키워드는 모두 있어야 남는다(띄어쓰기·대소문자 무시)", () => {
+    const a = ann({ 사업명: "스마트 공장 수출 지원" });
+    expect(keywordHit(a, ["스마트공장", "수출"])).toBe(true);
+    expect(keywordHit(a, ["스마트공장", "관광"])).toBe(false);
+    expect(keywordHit(a, [])).toBe(true);
+  });
+  it("안 맞음·마감 지남은 빼고, 키워드로 줄면 빼기 전 수를 남긴다", () => {
+    const list = [
+      ann({ 사업명: "안산 스마트공장 자금", 지역: "경기 안산시" }),
+      ann({ 사업명: "부산 자금", 지역: "부산" }),
+      ann({ 사업명: "지난 자금", 마감일: "2026-11-01" }),
+      ann({ 사업명: "전국 수출 바우처", 성격: "지원금(비현금성)" }),
+    ];
+    const r = researchGrants(list, q({ keywords: ["스마트공장"] }), TODAY);
+    expect(r.funds.items.map((i) => i.title)).toEqual(["안산 스마트공장 자금"]);
+    expect(r.national).toMatchObject({ items: [], withoutKeywords: 1 });
+  });
+  it("맞음 → 소진 임박 → 마감 순", () => {
+    const base = { id: "", title: "", agency: "", regionText: "", kind: "", maxAmount: "", target: "", rate: "", apply: "", deadlineText: "", reasons: [], link: "" };
+    const items = [
+      { ...base, title: "확인", verdict: "check" as const, urgent: false, deadlineDate: "2026-12-01" },
+      { ...base, title: "늦은 맞음", verdict: "match" as const, urgent: false, deadlineDate: "2026-12-20" },
+      { ...base, title: "급한 맞음", verdict: "match" as const, urgent: true, deadlineDate: "" },
+    ];
+    expect(items.sort(compareGrant).map((i) => i.title)).toEqual(["급한 맞음", "늦은 맞음", "확인"]);
+  });
+  it("D-day", () => {
+    expect(dday("2026-12-12", TODAY)).toBe(12);
+    expect(dday("2026-11-29", TODAY)).toBeNull();
+    expect(dday("", TODAY)).toBeNull();
+  });
+});
+
+describe("DB에서 불러오기", () => {
+  it("업체정보가 있으면 그것으로, 없으면 DB관리 줄의 칸으로 채운다", () => {
+    const r = queryFromRecord("예시정밀(주)", { 사업자등록번호: "2208162517", 소재지: "경기도 안산시 단원구 가상로 1", 업태: "제조", 업종주생산품목: "금속 가공", 과년도매출: "1800", 신용점수: "NICE 820", 사업자구분: "법인", 개업일: "19.03.11", 사대보험직원: "12명", 주민등록번호: "850101-1" }, {}, 2026);
+    expect(r).toMatchObject({ company: "예시정밀(주)", bizNo: "220-81-62517", sido: "경기", sigungu: "안산시", industry: "제조업", industryText: "금속 가공", sales: "18억", credit: "NICE 820", entity: "법인" });
+    expect(r.profile).toMatchObject({ 개업일: "19.03.11", 사대보험직원: "12명", 대표자생년월일: "1985" });
+    expect(r.profile).not.toHaveProperty("주민등록번호");
+  });
+  it("업체정보가 비면 DB 줄(주소·업종·매출·신용·사업자번호)", () => {
+    const r = queryFromRecord("가상카페", {}, { biz: "123-45-67890", address: "서울특별시 마포구 가상로 2", industry: "카페", sales: "3억", credit: "KCB 700" });
+    expect(r).toMatchObject({ bizNo: "123-45-67890", sido: "서울", sigungu: "마포구", industry: "음식·숙박업", industryText: "카페", sales: "3억", credit: "KCB 700", entity: "개인" });
+  });
+});

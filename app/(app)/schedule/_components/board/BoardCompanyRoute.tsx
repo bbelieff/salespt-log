@@ -1,6 +1,6 @@
 "use client";
 /**
- * 주간 보드 미팅 창의 「업체정보 | 길찾기」 줄 — 시안 v44·v45.
+ * 주간 보드 미팅 창의 「업체정보 | 길찾기 | 사전조사」 줄 — 시안 v44·v45(사전조사 = 맞춤검색엔진 서랍, 2026-11-30).
  * 업체정보: 펼치면 업체정보 「기본 보기」와 같은 항목([대표자]·[사업자])을 목록으로 보여 준다. 「고치기」(onEdit)를 누르면
  * 목록은 접히고 그 자리에 입력칸만 남는다 — 같은 내용이 위아래로 두 번 보이지 않게(2026-11-16 belie).
  * 길찾기: 저장한 지도 앱이 있으면 바로 열고 고르는 칸도 펼친다. 주소는 믿을 만한 순서의 후보(routeCandidates)에서
@@ -27,10 +27,12 @@ const writeOwn = (id: string, v: string) => {
 
 const Chev = () => <svg aria-hidden="true" className="wb-qa-cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>;
 
-export default function BoardCompanyRoute({ meetingId, place, info, editing, onEdit, onSaveAddress }: {
+export default function BoardCompanyRoute({ meetingId, place, info, editing, onEdit, onSaveAddress, onResearch }: {
   meetingId: string; place: string; info: CompanyInfo | undefined; editing: boolean; onEdit: () => void;
   /** 직접 적은 주소를 업체정보 소재지로 저장. */
   onSaveAddress: (address: string) => void;
+  /** 「사전조사」 — 맞춤검색엔진 서랍(2026-11-30). 없으면 버튼을 그리지 않는다. */
+  onResearch?: () => void;
 }) {
   const [openBox, setOpenBox] = useState<"info" | "route" | null>(null);
   const [app, setApp] = useState<MapAppId | null>(() => readApp());
@@ -90,6 +92,12 @@ export default function BoardCompanyRoute({ meetingId, place, info, editing, onE
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z" /></svg>
           {query ? (savedName ? `길찾기 · ${savedName}` : "길찾기") : "길찾기 없음"}
         </button>
+        {onResearch && (
+          <button type="button" onClick={onResearch}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" /><circle cx="12" cy="12" r="3" /><path d="M14.2 14.2L16 16" /></svg>
+            사전조사
+          </button>
+        )}
       </div>
 
       {openBox === "info" && !editing && (
