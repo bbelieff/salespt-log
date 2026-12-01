@@ -37,10 +37,16 @@ describe("기업정보", () => {
     expect(companyLinks("")).toEqual([]);
   });
   it("사업자번호 앞 6자리 → 가입 중 → 최근 자료, 같은 식별번호는 하나, 최대 3곳", () => {
-    const b = (seq: string, no: string, st: string, ym: string) => ({ seq, wkplNm: "가상", bzowrRgstNo: no, wkplStylDvcd: "1", wkplJnngStcd: st, wkplRoadNmDtlAddr: "", dataCrtYm: ym });
+    const b = (seq: string, no: string, st: string, ym: string) => ({ seq, wkplNm: "가상", bzowrRgstNo: no, wkplStylDvcd: "1", wkplJnngStcd: st, wkplRoadNmDtlAddr: `가상로 ${seq}`, dataCrtYm: ym });
     const list = [b("1", "999999", "1", "202610"), b("2", "123816", "2", "202609"), b("3", "123816", "1", "202608"), b("3", "123816", "1", "202608"), b("4", "111111", "1", "202611")];
     expect(pickWorkplaces(list, "123-81-67899").map((x) => x.seq)).toEqual(["3", "2", "4"]);
     expect(pickWorkplaces(list).map((x) => x.seq)).toEqual(["4", "1", "3"]);
+  });
+  it("같은 사업장의 달별 줄(식별번호만 다름)은 가장 최근 달 하나 — 최근 달이 탈퇴여도 그 줄", () => {
+    const m = (seq: string, ym: string, st = "1", addr = "가상로 1") => ({ seq, wkplNm: "주식회사 가상", bzowrRgstNo: "123816****", wkplStylDvcd: "1", wkplJnngStcd: st, wkplRoadNmDtlAddr: addr, dataCrtYm: ym });
+    expect(pickWorkplaces([m("8", "202608"), m("10", "202610"), m("9", "202609")], "123-81-67899").map((x) => x.seq)).toEqual(["10"]);
+    expect(pickWorkplaces([m("9", "202609"), m("10", "202610", "2")]).map((x) => [x.seq, x.wkplJnngStcd])).toEqual([["10", "2"]]);
+    expect(pickWorkplaces([m("10", "202610"), m("20", "202610", "1", "가상로 2")]).map((x) => x.seq).sort()).toEqual(["10", "20"]);
   });
   it("사업장 + 상세 → 화면 한 줄", () => {
     const w = toWorkplace({ seq: "9", wkplNm: "예시정밀", bzowrRgstNo: "123816", wkplStylDvcd: "2", wkplJnngStcd: "1", wkplRoadNmDtlAddr: "가상로", dataCrtYm: "202610" }, { jnngpCnt: "12", vldtVlKrnNm: "금속 가공", adptDt: "20190401", wkplRoadNmDtlAddr: "" });

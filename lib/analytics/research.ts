@@ -51,15 +51,21 @@ const ymdDash = (t = "") => (/^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 
 const ymDash = (t = "") => (/^\d{6}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4)}` : t);
 
 interface NpsBasicLike { seq: string; wkplNm: string; bzowrRgstNo: string; wkplStylDvcd: string; wkplJnngStcd: string; wkplRoadNmDtlAddr: string; dataCrtYm: string }
-/** 사업자번호 앞 6자리가 같은 곳 → 가입 중 → 최근 자료 순으로 최대 3곳(같은 식별번호는 하나). */
+/**
+ * 사업자번호 앞 6자리가 같은 곳 → 가입 중 → 최근 자료 순으로 최대 3곳.
+ * 같은 사업장(이름·번호·주소)은 달마다 식별번호가 새로 붙어 여러 줄로 온다 — 가장 최근 달 하나만(2026-12-01 운영 실측).
+ */
 export function pickWorkplaces<T extends NpsBasicLike>(items: readonly T[], bizNo = ""): T[] {
   const head = bizDigits(bizNo).slice(0, 6);
-  const seen = new Set<string>();
+  const latest = new Map<string, T>();
+  for (const x of items) {
+    if (!x.seq) continue;
+    const k = `${x.wkplNm}|${x.bzowrRgstNo}|${x.wkplRoadNmDtlAddr}`;
+    const cur = latest.get(k);
+    if (!cur || x.dataCrtYm > cur.dataCrtYm) latest.set(k, x);
+  }
   const rank = (x: T) => (head && x.bzowrRgstNo.startsWith(head) ? 0 : 2) + (x.wkplJnngStcd === "1" ? 0 : 1);
-  return [...items]
-    .sort((a, b) => rank(a) - rank(b) || b.dataCrtYm.localeCompare(a.dataCrtYm))
-    .filter((x) => (x.seq && !seen.has(x.seq) ? (seen.add(x.seq), true) : false))
-    .slice(0, 3);
+  return [...latest.values()].sort((a, b) => rank(a) - rank(b) || b.dataCrtYm.localeCompare(a.dataCrtYm)).slice(0, 3);
 }
 
 export function toWorkplace(b: NpsBasicLike, d: { jnngpCnt: string; vldtVlKrnNm: string; adptDt: string; wkplRoadNmDtlAddr: string } | null): ResearchWorkplace {
