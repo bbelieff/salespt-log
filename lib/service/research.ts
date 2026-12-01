@@ -59,13 +59,19 @@ export async function researchBusiness(q: ResearchQuery): Promise<ResearchBusine
   return { status: "ok", nts, nps, web, links: companyLinks(q.company) };
 }
 
+/**
+ * 업종이슈 = 정확도순 10건을 날짜순으로(품목·업종에 맞는 기사 먼저 고르고, 보이기는 최근 것부터) ·
+ * 지역이슈 = 최신순 그대로(지역 소식은 새것이 중요).
+ */
 export async function researchNews(q: ResearchQuery, scope: "industry" | "region"): Promise<ResearchNews> {
   const query = newsQueries(q)[scope];
   if (!query) return { status: "no_input" };
-  const r = await searchNaverNews(query);
+  const r = await searchNaverNews(query, fetch, scope === "industry" ? "sim" : "date");
   if (r.kind === "no_key") return { status: "no_key" };
   if (r.kind === "error") return { status: "error" };
-  return { status: "ok", query, total: r.total, items: r.items.map(newsItem) };
+  const items = r.items.map(newsItem);
+  if (scope === "industry") items.sort((a, b) => b.date.localeCompare(a.date));
+  return { status: "ok", query, total: r.total, items };
 }
 
 /** 최근 14게시일 피드(30분 캐시) × 검색 조건. 피드를 못 받으면 오류. */

@@ -129,6 +129,24 @@ describe("서비스", () => {
       vi.unstubAllGlobals();
     }
   });
+  it("뉴스: 업종이슈는 정확도순으로 받아 날짜순으로, 지역이슈는 최신순 그대로", async () => {
+    process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
+    const item = (t: string, d: string) => ({ title: t, originallink: `https://a.invalid/${t}`, link: "", description: "", pubDate: d });
+    const f = json({ total: 2, items: [item("옛", "Mon, 01 Sep 2026 09:00:00 +0900"), item("새", "Mon, 30 Nov 2026 09:00:00 +0900")] });
+    vi.stubGlobal("fetch", f);
+    try {
+      const { researchNews } = await import("@/service/research");
+      const industry = await researchNews({ ...EMPTY_QUERY, industry: "제조업", item: "포장용 필름" }, "industry");
+      expect(industry).toMatchObject({ status: "ok", query: "포장용 필름" });
+      expect(industry.status === "ok" && industry.items.map((i) => i.title)).toEqual(["새", "옛"]);
+      expect(String((f.mock.calls[0] as [string])[0])).toContain("sort=sim");
+      const region = await researchNews({ ...EMPTY_QUERY, sido: "경기", industry: "제조업" }, "region");
+      expect(region.status === "ok" && region.items.map((i) => i.title)).toEqual(["옛", "새"]);
+      expect(String((f.mock.calls[1] as [string])[0])).toContain("sort=date");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("뉴스: 재료 없으면 no_input, 키 없으면 no_key", async () => {
     const { researchNews } = await import("@/service/research");
     expect(await researchNews({ ...EMPTY_QUERY }, "region")).toEqual({ status: "no_input" });
