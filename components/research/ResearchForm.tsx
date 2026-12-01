@@ -1,6 +1,6 @@
 "use client";
 /**
- * 맞춤검색엔진 검색 조건 — 업체명 · 사업자번호 · 지역 · 개인/법인 · 업종 · 연매출 · 신용 · 추가 키워드(칩, 모두 AND).
+ * 맞춤검색엔진 검색 조건 — 업체명 · 사업자번호 · 지역 · 개인/법인 · 업종 · 아이템 · 연매출 · 신용 · 추가 키워드(칩, 모두 AND).
  * 「DB에서 불러오기」로 채우고 「검색」 한 번. 검색 뒤에는 ResearchSummary 한 줄로 접힌다. 설명 문구 없음.
  */
 import { useState } from "react";
@@ -61,6 +61,8 @@ export default function ResearchForm({ value, onChange, onSubmit, onLoadDb, narr
   const sido = (SIDO as readonly string[]).includes(value.sido) ? (value.sido as Sido) : "";
   const badBiz = bizDigits(value.bizNo).length === 10 && !isValidBizNo(value.bizNo);
   const cols = narrow ? "grid-cols-2" : "grid-cols-2 pc:grid-cols-4";
+  /** 업종(대분류+종목)·아이템은 두 칸 줄에서 한 줄 전체, PC 네 칸 줄에서는 한 칸. */
+  const wide = narrow ? "col-span-2" : "col-span-2 pc:col-span-1";
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="space-y-3">
       <div className={`grid gap-3 ${cols}`}>
@@ -87,18 +89,19 @@ export default function ResearchForm({ value, onChange, onSubmit, onLoadDb, narr
             ))}
           </span>
         </div>
-        <Field label="업종" className={narrow ? "col-span-2" : ""}>
+        <Field label="업종" className={wide}>
           <span className="flex gap-1.5">
             <select aria-label="업종 대분류" className={`${boxCls} w-32 shrink-0`} value={value.industry} onChange={(e) => set("industry", e.target.value)}>
               <option value="">대분류</option>
               {대분류_목록.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <input {...noAuto} aria-label="업종 세부" className={inputCls} value={value.industryText} maxLength={100} onChange={(e) => set("industryText", e.target.value)} placeholder="금속 가공" />
+            <input {...noAuto} aria-label="업종 종목" className={inputCls} value={value.industryText} maxLength={100} onChange={(e) => set("industryText", e.target.value)} placeholder="금속 가공" />
           </span>
         </Field>
+        <Field label="아이템" className={wide}><input {...noAuto} name="research-item" className={inputCls} value={value.item} maxLength={60} onChange={(e) => set("item", e.target.value)} placeholder="자동차 부품" /></Field>
         <Field label="연매출"><input {...noAuto} className={`${inputCls} tabular-nums`} value={value.sales} maxLength={60} onChange={(e) => set("sales", e.target.value)} placeholder="18억" /></Field>
         <Field label="신용점수"><input {...noAuto} className={`${inputCls} tabular-nums`} value={value.credit} maxLength={60} onChange={(e) => set("credit", e.target.value)} placeholder="NICE 820" /></Field>
-        <div className={labelCls}><span>추가 키워드</span><KeywordInput value={value.keywords} onChange={(k) => set("keywords", k)} /></div>
+        <div className={`${labelCls} ${narrow ? "col-span-2" : "col-span-2 pc:col-span-4"}`}><span>추가 키워드</span><KeywordInput value={value.keywords} onChange={(k) => set("keywords", k)} /></div>
       </div>
       <div className="flex items-center justify-end gap-2">
         {onLoadDb && (
@@ -118,7 +121,7 @@ export default function ResearchForm({ value, onChange, onSubmit, onLoadDb, narr
 export function ResearchSummary({ value, onEdit, hideCompany = false }: { value: ResearchQuery; onEdit: () => void; /** 서랍 — 머리에 이미 업체명. */ hideCompany?: boolean }) {
   const region = [value.sido, value.sigungu].filter(Boolean).join(" ");
   const industry = [value.industry, value.industryText].filter(Boolean).join(" · ");
-  const chips = ([["biz", value.bizNo], ["region", region], ["industry", industry], ["sales", value.sales && `연매출 ${value.sales}`], ["credit", value.credit], ["entity", value.entity]] as const).filter(([, v]) => v) as [string, string][];
+  const chips = ([["biz", value.bizNo], ["region", region], ["industry", industry], ["item", value.item], ["sales", value.sales && `연매출 ${value.sales}`], ["credit", value.credit], ["entity", value.entity]] as const).filter(([, v]) => v) as [string, string][];
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {value.company && !hideCompany && <span className="mr-1 max-w-full truncate text-base font-extrabold text-slate-900" title={value.company}>{value.company}</span>}

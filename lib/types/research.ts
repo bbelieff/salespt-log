@@ -28,6 +28,8 @@ export const ResearchQuery = z.object({
   /** 대분류(lib/analytics/company-grant.ts 대분류_목록) — 빈 글이면 industryText 에서 계산. */
   industry: str(20),
   industryText: str(100),
+  /** 아이템(업체정보 「아이템」 = 주생산품목) — 있으면 업종이슈 뉴스를 이 말로 찾는다. */
+  item: str(60),
   sales: str(60),
   credit: str(60),
   entity: ResearchEntity.default(""),

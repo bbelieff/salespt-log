@@ -186,8 +186,15 @@ export function DomainContent({ view, today, onRetry, selectedGrant, onSelectGra
   if (view.kind === "miss") return <MissLine text={view.text} onRetry={view.retry ? onRetry : undefined} />;
   if (view.kind === "business") return <BusinessView data={view.data} />;
   const empty = emptyLine(view);
-  if (empty) return <p className="py-2 text-sm text-slate-500">{empty}</p>;
-  if (view.kind === "news") return <ul>{view.items.map((n) => <NewsRow key={n.link + n.title} item={n} />)}</ul>;
+  const emptyRow = empty && <p className="py-2 text-sm text-slate-500">{empty}</p>;
+  if (view.kind === "news") return (
+    <>
+      {/* 실제로 찾은 말 — 아이템·업종 중 무엇으로 좁혔는지 */}
+      <p className="break-words pt-1 text-xs text-slate-500">검색어 <span className="font-bold text-slate-700">{view.query}</span></p>
+      {emptyRow || <ul>{view.items.map((n) => <NewsRow key={n.link + n.title} item={n} />)}</ul>}
+    </>
+  );
+  if (emptyRow) return emptyRow;
   return <GrantList items={view.list.items} today={today} selectedGrant={selectedGrant} onSelectGrant={onSelectGrant} />;
 }
 

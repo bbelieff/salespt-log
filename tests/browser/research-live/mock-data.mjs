@@ -8,7 +8,7 @@ const LONG = "가나다라마바사아자차카타파하".repeat(4);
 export const LEADS = [
   {
     id: "l1", date: "2026-11-27", company: "예시정밀(주)", owner: "김예시", biz: "123-81-67899", address: "경기도 안산시 단원구 가상로 12", industry: "금속 가공", credit: "NICE 820", sales: "18억", stage: "미팅예약",
-    contact: { ci: { 사업자등록번호: "123-81-67899", 소재지: "경기도 안산시 단원구 가상로 12", 업태: "제조", 업종주생산품목: "금속 가공·CNC 부품", 과년도매출: "1800", 신용점수: "NICE 820", 사업자구분: "법인", 개업일: "2019.03.11", 사대보험직원: "12명", 특허및인증: "벤처기업" } },
+    contact: { ci: { 사업자등록번호: "123-81-67899", 소재지: "경기도 안산시 단원구 가상로 12", 업태: "제조", 업종주생산품목: "금속 가공·CNC 부품", 주생산품목: "자동차 브래킷, 하우징", 과년도매출: "1800", 신용점수: "NICE 820", 사업자구분: "법인", 개업일: "2019.03.11", 사대보험직원: "12명", 특허및인증: "벤처기업" } },
   },
   { id: "l2", date: "2026-11-25", company: "가상카페 연남점", owner: "이가상", biz: "214-86-42132", address: "서울특별시 마포구 가상길 3", industry: "카페", credit: "KCB 710", sales: "3억", stage: "상담 중", contact: {} },
   { id: "l3", date: "2026-11-20", company: `아주긴업체명테스트주식회사${LONG}`, owner: "박긴이름", biz: "", address: "", industry: "", credit: "", sales: "", stage: "미컨택", contact: {} },
@@ -60,7 +60,11 @@ export function research(kind, query, { noKey }) {
     if (kind === "regionNews" && !query.sido) return { status: "no_input" };
     const region = kind === "regionNews";
     const items = region && kw.length ? [] : news(region ? 4 : 6, region);
-    return { status: "ok", query: "가상 검색어", total: items.length, items };
+    // 검색어 모양만 실제(lib/analytics/research.ts newsQueries)와 비슷하게 — 업종이슈는 아이템 첫 항목, 없으면 업종 앞 두 낱말.
+    const first = (t) => String(t ?? "").split(/[,/·()|]/)[0].trim();
+    const word = first(query.industryText).split(/\s+/).slice(0, 2).join(" ");
+    const topic = region ? [String(query.sigungu ?? "").split(/\s+/)[0] || query.sido, word] : [first(query.item) || word];
+    return { status: "ok", query: [...topic, ...kw].filter(Boolean).join(" "), total: items.length, items };
   }
   if (kind === "grants") {
     const empty = kw.includes("관광");

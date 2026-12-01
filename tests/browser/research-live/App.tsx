@@ -15,7 +15,7 @@ import ResearchDrawer from "@/components/research/ResearchDrawer";
 import { queryFromRecord } from "@/lib/analytics/research";
 
 /** mock-data.mjs LEADS[0] 과 같은 합성 업체(가짜). */
-const SAMPLE = queryFromRecord("예시정밀(주)", { 사업자등록번호: "123-81-67899", 소재지: "경기도 안산시 단원구 가상로 12", 업태: "제조", 업종주생산품목: "금속 가공·CNC 부품", 과년도매출: "1800", 신용점수: "NICE 820", 사업자구분: "법인", 개업일: "2019.03.11", 사대보험직원: "12명" });
+const SAMPLE = queryFromRecord("예시정밀(주)", { 사업자등록번호: "123-81-67899", 소재지: "경기도 안산시 단원구 가상로 12", 업태: "제조", 업종주생산품목: "금속 가공·CNC 부품", 주생산품목: "자동차 브래킷, 하우징", 과년도매출: "1800", 신용점수: "NICE 820", 사업자구분: "법인", 개업일: "2019.03.11", 사대보험직원: "12명" });
 
 // 캡처용 주소 옵션: ?auto=1(합성 업체로 검색까지) · &kw=관광(키워드) · ?drawer=1&run=1(서랍 열고 검색) · &open=정책자금,업종이슈(그 분야 누르기)
 const params = new URLSearchParams(location.search);
