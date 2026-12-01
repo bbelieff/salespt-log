@@ -66,6 +66,10 @@ export function GrantRow({ item, today, selected, onSelect }: { item: ResearchGr
   );
 }
 
+function QueryLine({ label, query, className }: { label: string; query: string; className: string }) {
+  return <p className={`break-words text-xs text-slate-500 ${className}`}>{label} <span className="font-bold text-slate-700">{query}</span></p>;
+}
+
 export function NewsRow({ item }: { item: ResearchNewsItem }) {
   return (
     <li className="list-row py-2">
@@ -190,8 +194,15 @@ export function DomainContent({ view, today, onRetry, selectedGrant, onSelectGra
   if (view.kind === "news") return (
     <>
       {/* 실제로 찾은 말 — 아이템·업종 중 무엇으로 좁혔는지 */}
-      <p className="break-words pt-1 text-xs text-slate-500">검색어 <span className="font-bold text-slate-700">{view.query}</span></p>
+      <QueryLine label="검색어" query={view.query} className="pt-1" />
       {emptyRow || <ul>{view.items.map((n) => <NewsRow key={n.link + n.title} item={n} />)}</ul>}
+      {/* 아이템 기사가 10건이 안 돼 업종 말로 넓혀 채운 기사 */}
+      {view.fill && (
+        <>
+          <QueryLine label="업종으로 넓혀서" query={view.fill.query} className="mt-1 border-t border-slate-100 pt-2" />
+          <ul>{view.fill.items.map((n) => <NewsRow key={n.link + n.title} item={n} />)}</ul>
+        </>
+      )}
     </>
   );
   if (emptyRow) return emptyRow;

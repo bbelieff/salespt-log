@@ -3,7 +3,7 @@
  * 문구는 짧게: 멈춘 이유는 두세 낱말, 설명 줄 없음(belie 2026-11-30 문구 다이어트).
  */
 import type { ResearchResults } from "@/lib/query/research-hooks";
-import { RESEARCH_DOMAINS, type ResearchBusiness, type ResearchDomain, type ResearchFetch, type ResearchGrantList, type ResearchNewsItem, type ResearchQuery } from "@/types/research";
+import { RESEARCH_DOMAINS, type ResearchBusiness, type ResearchDomain, type ResearchFetch, type ResearchGrantList, type ResearchNewsFill, type ResearchNewsItem, type ResearchQuery } from "@/types/research";
 
 export const DOMAINS = RESEARCH_DOMAINS;
 export const DOMAIN_LABEL: Record<ResearchDomain, string> = {
@@ -18,7 +18,7 @@ export type DomainView =
   | { kind: "loading" }
   | { kind: "miss"; text: string; retry: boolean }
   | { kind: "business"; data: BusinessOk }
-  | { kind: "news"; query: string; items: ResearchNewsItem[] }
+  | { kind: "news"; query: string; items: ResearchNewsItem[]; fill?: ResearchNewsFill }
   | { kind: "grants"; list: ResearchGrantList; keywords: boolean };
 
 const NO_INPUT: Partial<Record<ResearchDomain, string>> = { business: "업체명·사업자번호 없음", industryNews: "업종 없음", regionNews: "지역 없음" };
@@ -33,7 +33,7 @@ export function domainView(key: ResearchDomain, results: ResearchResults, query:
   if (key === "industryNews" || key === "regionNews") {
     const r = results[key];
     if (!r) return { kind: "loading" };
-    return r.status === "ok" ? { kind: "news", query: r.query, items: r.items } : miss(key, r.status);
+    return r.status === "ok" ? { kind: "news", query: r.query, items: r.items, ...(r.fill ? { fill: r.fill } : {}) } : miss(key, r.status);
   }
   const r = results.grants;
   if (!r) return { kind: "loading" };
@@ -60,7 +60,7 @@ export function domainBadge(v: DomainView): { text: string; tone: Tone } | null 
       if (m != null) return { text: `${m.toLocaleString("ko-KR")}명`, tone: "muted" };
       return { text: n.status === "no_key" || p.status === "no_key" ? "연결 전" : "없음", tone: "muted" };
     }
-    case "news": return { text: v.items.length.toLocaleString("ko-KR"), tone: "muted" };
+    case "news": return { text: (v.items.length + (v.fill?.items.length ?? 0)).toLocaleString("ko-KR"), tone: "muted" };
     case "grants": return { text: v.list.items.length.toLocaleString("ko-KR"), tone: v.list.items.some((i) => i.verdict === "match") ? "ok" : "muted" };
   }
 }

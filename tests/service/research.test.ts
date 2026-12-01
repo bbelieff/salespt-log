@@ -129,20 +129,48 @@ describe("서비스", () => {
       vi.unstubAllGlobals();
     }
   });
-  it("뉴스: 업종이슈는 정확도순으로 받아 날짜순으로, 지역이슈는 최신순 그대로", async () => {
+  it("뉴스: 업종이슈는 정확도순 100건에서 아이템이 든 기사만 최근 것부터, 지역이슈는 최신순 10건 그대로", async () => {
     process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
     const item = (t: string, d: string) => ({ title: t, originallink: `https://a.invalid/${t}`, link: "", description: "", pubDate: d });
-    const f = json({ total: 2, items: [item("옛", "Mon, 01 Sep 2026 09:00:00 +0900"), item("새", "Mon, 30 Nov 2026 09:00:00 +0900")] });
+    const many = Array.from({ length: 12 }, (_, i) => item(`포장용 필름 소식 ${i}`, `Mon, ${String(10 + i).padStart(2, "0")} Nov 2026 09:00:00 +0900`));
+    const f = json({ total: 99, items: [item("주식 마감", "Mon, 30 Nov 2026 09:00:00 +0900"), ...many] });
     vi.stubGlobal("fetch", f);
     try {
       const { researchNews } = await import("@/service/research");
-      const industry = await researchNews({ ...EMPTY_QUERY, industry: "제조업", item: "포장용 필름" }, "industry");
+      const industry = await researchNews({ ...EMPTY_QUERY, industry: "제조업", industryText: "플라스틱 제품", item: "포장용 필름" }, "industry");
       expect(industry).toMatchObject({ status: "ok", query: "포장용 필름" });
-      expect(industry.status === "ok" && industry.items.map((i) => i.title)).toEqual(["새", "옛"]);
-      expect(String((f.mock.calls[0] as [string])[0])).toContain("sort=sim");
+      expect(industry.status === "ok" && industry.items.map((i) => i.title).slice(0, 2)).toEqual(["포장용 필름 소식 11", "포장용 필름 소식 10"]);
+      expect(industry.status === "ok" && [industry.items.length, industry.fill]).toEqual([10, undefined]);
+      expect(f).toHaveBeenCalledTimes(1); // 10건이 차면 업종으로 넓히지 않는다
+      const url = String((f.mock.calls[0] as [string])[0]);
+      expect(url).toContain("sort=sim");
+      expect(url).toContain("display=100");
       const region = await researchNews({ ...EMPTY_QUERY, sido: "경기", industry: "제조업" }, "region");
-      expect(region.status === "ok" && region.items.map((i) => i.title)).toEqual(["옛", "새"]);
-      expect(String((f.mock.calls[1] as [string])[0])).toContain("sort=date");
+      expect(region.status === "ok" && region.items[0]?.title).toBe("주식 마감");
+      const regionUrl = String((f.mock.calls[1] as [string])[0]);
+      expect(regionUrl).toContain("sort=date");
+      expect(regionUrl).toContain("display=10&");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("뉴스: 아이템 기사가 10건이 안 되면 업종 말로 넓혀 채우고, 넓히기가 실패하면 아이템 기사만", async () => {
+    process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
+    const item = (t: string, d = "Mon, 30 Nov 2026 09:00:00 +0900") => ({ title: t, originallink: `https://a.invalid/${t}`, link: "", description: "", pubDate: d });
+    const reply = (items: unknown[]) => new Response(JSON.stringify({ total: items.length, items }), { status: 200 });
+    const f = vi.fn(async (url: string) => (decodeURIComponent(url.replace(/\+/g, " ")).includes("query=자동차 브래킷")
+      ? reply([item("자동차 브래킷 국산화"), item("로봇 신모델 공개")])
+      : reply([item("자동차 브래킷 국산화"), item("금속 가공 설비 투자"), item("주가 급등")])));
+    vi.stubGlobal("fetch", f);
+    const q = { ...EMPTY_QUERY, industry: "제조업", industryText: "금속 가공", item: "자동차 브래킷" };
+    try {
+      const { researchNews } = await import("@/service/research");
+      const r = await researchNews(q, "industry");
+      expect(r.status === "ok" && r.items.map((i) => i.title)).toEqual(["자동차 브래킷 국산화"]);
+      expect(r.status === "ok" && r.fill).toEqual({ query: "금속 가공", items: [expect.objectContaining({ title: "금속 가공 설비 투자" })] });
+      f.mockImplementationOnce(async () => reply([item("자동차 브래킷 국산화")])).mockImplementationOnce(async () => new Response("", { status: 500 }));
+      const failed = await researchNews(q, "industry");
+      expect(failed.status === "ok" && [failed.items.length, failed.fill]).toEqual([1, undefined]);
     } finally {
       vi.unstubAllGlobals();
     }

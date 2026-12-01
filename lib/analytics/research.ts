@@ -156,6 +156,44 @@ export function newsQueries(q: ResearchQuery): { industry: string; region: strin
   };
 }
 
+/**
+ * 업종이슈 고르는 말 — phrase(아이템, 없으면 업종)가 든 기사만 보인다.
+ * 아이템으로 찾았고 업종 말이 따로 있으면 fill(업종 + 키워드)로 넓혀 채울 수 있다. 재료가 없으면 null.
+ */
+export function industryNewsPlan(q: ResearchQuery): { query: string; phrase: string; fill: { query: string; phrase: string } | null } | null {
+  const query = newsQueries(q).industry;
+  if (!query) return null;
+  const item = itemWord(q), word = industryWord(q);
+  const fill = item && word && squash(word) !== squash(item) ? { query: [word, ...q.keywords].join(" "), phrase: word } : null;
+  return { query, phrase: item || word, fill };
+}
+
+/** 낱말이 모두 들어 있나(띄어쓰기·대소문자 무시) — 「자동차 브래킷」은 「자동차용 강철 브래킷」에도 맞는다. */
+function hasWords(text: string, phrase: string): boolean {
+  const hay = squash(text);
+  return phrase.split(/\s+/).filter(Boolean).every((w) => hay.includes(squash(w)));
+}
+
+/**
+ * 업종이슈 기사 고르기(2026-12-02 운영 실측) — ① 제목에 말이 다 든 기사 → ② 요약에 구절이 그대로 든 기사, 단계마다 최근 것부터.
+ * 네이버는 낱말이 제목·요약 어디에 흩어져 있어도 돌려주므로(100건 중 99~100건) 요약은 구절로만 센다. 둘 다 아니면 뺀다.
+ * skip = 이미 고른 원문 주소(채울 때 겹치지 않게).
+ */
+export function pickTopicNews(items: readonly ResearchNewsItem[], phrase: string, limit: number, skip: ReadonlySet<string> = new Set()): ResearchNewsItem[] {
+  const p = squash(phrase);
+  if (!p || limit <= 0) return [];
+  const seen = new Set(skip);
+  const fresh = items.filter((i) => {
+    if (seen.has(i.link)) return false;
+    seen.add(i.link);
+    return true;
+  });
+  const newest = (a: ResearchNewsItem, b: ResearchNewsItem) => b.date.localeCompare(a.date);
+  const inTitle = fresh.filter((i) => hasWords(i.title, phrase));
+  const inSummary = fresh.filter((i) => !inTitle.includes(i) && squash(i.summary).includes(p));
+  return [...inTitle.sort(newest), ...inSummary.sort(newest)].slice(0, limit);
+}
+
 const ENTITY: Record<string, string> = { "&quot;": '"', "&amp;": "&", "&lt;": "<", "&gt;": ">", "&#39;": "'", "&apos;": "'", "&nbsp;": " " };
 /** 검색 API 가 붙여 주는 <b> 표시와 HTML 엔티티만 걷어 낸다(글자는 그대로). */
 export function plainText(s = ""): string {
