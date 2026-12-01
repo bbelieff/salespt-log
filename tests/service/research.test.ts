@@ -88,6 +88,21 @@ describe("국민연금 가입 사업장", () => {
     process.env.DATA_GO_KR_SERVICE_KEY = "k";
     expect(await searchNpsWorkplaces("가상", "", json({ response: { header: { resultCode: "30" } } }))).toEqual({ kind: "error" });
   });
+  it("03(결과 없음)은 실패가 아니라 0곳 · 감싸개 없는 {header, body} 도 읽는다", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "k";
+    expect(await searchNpsWorkplaces("가상", "", json({ response: { header: { resultCode: "03" } } }))).toEqual({ kind: "ok", items: [] });
+    const bare = json({ header: { resultCode: "00" }, body: { items: { item: { seq: "7", wkplNm: "예시상사" } } } });
+    expect(await searchNpsWorkplaces("예시상사", "", bare)).toMatchObject({ kind: "ok", items: [{ seq: "7", wkplNm: "예시상사" }] });
+    expect(await searchNpsWorkplaces("가상", "", json({ header: { resultCode: "30" } }))).toEqual({ kind: "error" });
+  });
+  it("0건은 결과 코드 00 + 빈 items 로 온다 — 0곳 · 관문 거절(400)은 오류", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "k";
+    expect(await searchNpsWorkplaces("가상", "123456", json({ response: { header: { resultCode: "00" }, body: { items: {}, totalCount: 0 } } }))).toEqual({ kind: "ok", items: [] });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const denied = json({ OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: "INVALID_REQUEST_PARAMETER_ERROR", returnReasonCode: "10" } } }, 400);
+    expect(await searchNpsWorkplaces("가상", "", denied)).toEqual({ kind: "error" });
+    expect(warn).toHaveBeenCalledWith("[nps] 조회 실패", "getBassInfoSearchV2", 400, "INVALID_REQUEST_PARAMETER_ERROR");
+  });
 });
 
 describe("서비스", () => {
@@ -98,6 +113,21 @@ describe("서비스", () => {
     const r = await researchBusiness({ ...EMPTY_QUERY, company: "예시정밀(주)", bizNo: "220-81-62517" });
     expect(r).toMatchObject({ status: "ok", nts: { status: "no_key" }, nps: { status: "no_key" }, web: { naver: { status: "no_key" }, daum: { status: "no_key" } } });
     expect(r.status === "ok" && r.links.map((l) => l.label)).toEqual(["사람인", "잡코리아"]);
+  });
+  it("국민연금: 사업자번호가 맞으면 앞 6자리로 좁혀 찾고, 틀리면 업체명만", async () => {
+    process.env.DATA_GO_KR_SERVICE_KEY = "k";
+    const f = json({ response: { header: { resultCode: "00" }, body: { items: {}, totalCount: 0 } } });
+    vi.stubGlobal("fetch", f);
+    try {
+      const { researchBusiness } = await import("@/service/research");
+      const npsUrl = () => (f.mock.calls as unknown as [string][]).map((c) => String(c[0])).filter((u) => u.includes("getBassInfoSearchV2")).pop() ?? "";
+      await researchBusiness({ ...EMPTY_QUERY, company: "예시정밀(주)", bizNo: "220-81-62517" });
+      expect(npsUrl()).toContain("bzowrRgstNo=220816");
+      await researchBusiness({ ...EMPTY_QUERY, company: "예시정밀(주)", bizNo: "220-81-62518" });
+      expect(npsUrl()).not.toContain("bzowrRgstNo");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("뉴스: 재료 없으면 no_input, 키 없으면 no_key", async () => {
     const { researchNews } = await import("@/service/research");

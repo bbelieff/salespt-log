@@ -22,10 +22,13 @@ async function ntsPart(digits: string): Promise<ResearchNts> {
   return { status: "ok", bizNo: digits, state: r.state, taxType: r.taxType, closedAt: r.closedAt, entityGuess: entityFromBizNo(digits) };
 }
 
-/** 국민연금 — 업체명으로(개인·법인 구분 없이), 사업자번호 앞 6자리가 맞는 곳을 앞에. */
+/**
+ * 국민연금 — 업체명으로(개인·법인 구분 없이). 사업자번호가 맞으면 앞 6자리로 좁혀 찾는다
+ * (이름만이면 7~10초에 다른 회사까지 잔뜩, 함께 주면 0.4초에 그 사업자만 — 2026-12-01 실측).
+ */
 async function npsPart(name: string, digits: string): Promise<ResearchNps> {
   if (!name) return { status: "no_input" };
-  const r = await searchNpsWorkplaces(name, "");
+  const r = await searchNpsWorkplaces(name, isValidBizNo(digits) ? digits.slice(0, 6) : "");
   if (r.kind === "no_key") return { status: "no_key" };
   if (r.kind === "error") return { status: "error" };
   const picked = pickWorkplaces(r.items, digits);
