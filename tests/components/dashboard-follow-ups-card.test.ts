@@ -59,7 +59,7 @@ const chips = () => [...card().querySelectorAll<HTMLButtonElement>(".tz-chip")];
 const chip = (label: string) => chips().find((c) => c.textContent!.trim().startsWith(label)) ?? null;
 const steps = () => [...card().querySelectorAll<HTMLButtonElement>(".tz-step")];
 const upcoming = () => card().querySelector<HTMLButtonElement>("[data-upcoming-trigger]");
-const dialogLinks = () => [...document.querySelectorAll("[role=dialog] a")].map((a) => a.getAttribute("href"));
+const dialogLinks = () => [...document.querySelectorAll("[role=dialog] .ft-table a")].map((a) => a.getAttribute("href"));
 const click = (el: Element | null) => act(() => (el as HTMLElement).click());
 
 /** 7일 넘게 밀림 1(푸른제작 계약 후 10일) · 밀림 3(할 일 3일·미팅 2일·재연락 1일) · 오늘 1 · 예정 1. */
