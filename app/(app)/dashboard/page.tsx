@@ -92,7 +92,7 @@ export default function DashboardPage() {
             <div className="dash-hero-money surface-hero min-w-0" data-tz-after="1">
               {dash.data && (
                 <div role="group" aria-label="매출·비용 기간" data-testid="dashboard-period-chips"
-                  className="relative isolate flex flex-wrap items-center gap-1.5 px-3 pt-3 pc:ml-auto pc:justify-end pc:py-2 pc:pl-0">
+                  className="flex flex-wrap items-center gap-1.5 px-3 pt-3 pc:ml-auto pc:justify-end pc:py-2 pc:pl-0">
                   <PeriodPicker
                     slidingIndicator
                     period={financePeriod.period}
