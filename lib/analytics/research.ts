@@ -108,15 +108,16 @@ export function matchCompany(q: ResearchQuery): GrantMatchCompany {
     대분류: q.industry,
     업태: p.업태 || q.industryText,
     업종주생산품목: p.업종주생산품목 || q.industryText,
+    주생산품목: q.item,
     사업자구분: q.entity || p.사업자구분 || "",
     과년도매출: sales !== null ? String(sales) : p.과년도매출 ?? "",
   };
 }
 
-/** 대분류(칸) 우선, 없으면 업종 글에서. */
+/** 대분류(칸) 우선, 없으면 업종·아이템 글에서. */
 export function queryIndustry(q: ResearchQuery): string {
   if ((대분류_목록 as readonly string[]).includes(q.industry)) return q.industry;
-  return deriveIndustry(q.industryText);
+  return deriveIndustry(q.industryText, "", q.item);
 }
 
 // ── 뉴스 ─────────────────────────────────────────────────
@@ -132,13 +133,19 @@ export function regionWord(q: ResearchQuery): string {
   return q.sigungu.split(/\s+/)[0] || q.sido;
 }
 
-/** 업종이슈 = 업종 + 키워드, 지역이슈 = 지역 + 업종 + 키워드. 재료가 없으면 "". */
+/** 아이템 첫 항목(「포장용 필름, 비닐봉투」 → 「포장용 필름」). */
+export function itemWord(q: ResearchQuery): string {
+  return q.item.split(/[,/·()|]/)[0]?.trim() ?? "";
+}
+
+/** 업종이슈 = (아이템, 없으면 업종) + 키워드, 지역이슈 = 지역 + 업종 + 키워드. 재료가 없으면 "". */
 export function newsQueries(q: ResearchQuery): { industry: string; region: string } {
   const word = industryWord(q);
+  const topic = itemWord(q) || word;
   const kw = q.keywords;
   const region = regionWord(q);
   return {
-    industry: word ? [word, ...kw].join(" ") : "",
+    industry: topic ? [topic, ...kw].join(" ") : "",
     region: region ? [region, word, ...kw].filter(Boolean).join(" ") : "",
   };
 }
@@ -226,9 +233,9 @@ export function dday(deadlineDate: string, today: string): number | null {
 }
 
 // ── 기록 → 검색 조건(DB에서 불러오기) ─────────────────────
-/** 판정에 쓰는 업체정보 키(화면 칸에는 없음). 주민등록번호는 보내지 않고 출생 연도만 넘긴다. */
+/** 판정에 쓰는 업체정보 키(화면 칸에는 없음 — 주생산품목은 「아이템」 칸). 주민등록번호는 보내지 않고 출생 연도만 넘긴다. */
 const PROFILE_KEYS = [
-  "개업일", "사업자구분", "소재지", "업태", "업종주생산품목", "주생산품목", "특허및인증", "사대보험직원", "제외업종", "공고특성",
+  "개업일", "사업자구분", "소재지", "업태", "업종주생산품목", "특허및인증", "사대보험직원", "제외업종", "공고특성",
   "과년도매출", "과년도매출Y2", "매출Y1상", "매출Y1하", "금년도매출",
 ] as const;
 
@@ -243,7 +250,7 @@ export function queryFromRecord(name: string, ci: RecordInfo = {}, lead: RecordL
   for (const [k, v] of Object.entries(ci)) if (typeof v === "string" && v.trim()) info[k] = v.trim();
   info.소재지 = info.소재지 || s(lead.address);
   const g = grantProfile(info);
-  const industryText = s(ci.업종주생산품목) || s(ci.주생산품목) || s(ci.업태) || s(lead.industry);
+  const industryText = s(ci.업종주생산품목) || s(ci.업태) || s(lead.industry);
   const industry = g.industry || deriveIndustry(s(lead.industry));
   const salesM = annualSalesMillion(info);
   const kind = s(ci.사업자구분);
@@ -259,6 +266,7 @@ export function queryFromRecord(name: string, ci: RecordInfo = {}, lead: RecordL
     sigungu: g.region.시군구,
     industry,
     industryText,
+    item: s(ci.주생산품목),
     sales: salesM !== null ? millionLabel(salesM) : s(lead.sales),
     credit: s(ci.신용점수) || s(lead.credit),
     entity: /법인/.test(kind) ? "법인" : /개인/.test(kind) ? "개인" : entityFromBizNo(biz),
@@ -267,4 +275,4 @@ export function queryFromRecord(name: string, ci: RecordInfo = {}, lead: RecordL
   };
 }
 
-export const EMPTY_QUERY: ResearchQuery = { company: "", bizNo: "", sido: "", sigungu: "", industry: "", industryText: "", sales: "", credit: "", entity: "", keywords: [], profile: {} };
+export const EMPTY_QUERY: ResearchQuery = { company: "", bizNo: "", sido: "", sigungu: "", industry: "", industryText: "", item: "", sales: "", credit: "", entity: "", keywords: [], profile: {} };

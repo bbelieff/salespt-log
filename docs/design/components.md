@@ -2035,7 +2035,7 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 | 컴포넌트 | 설명 |
 |---|---|
 | **ResearchPanel** | 업무도구 화면 본문(시안 B). 위 `surface-panel` = 검색 조건(검색 뒤 한 줄로 접힘), 아래 `surface-panel` = PC 는 ResearchWorkbench, `pc` 미만은 ResearchStack. 서랍의 「전체 화면으로」가 `sessionStorage`(`research:handoff`)에 맡긴 조건으로 시작. 검색 전에는 조건 판만. |
-| **ResearchForm · ResearchSummary** | 조건 칸 — 업체명 · 사업자번호(검증식이 틀리면 rose 테두리) · 지역(시·도/시·군·구 select) · 개인/법인(두 칸 토글) · 업종(대분류 select + 세부 글) · 연매출 · 신용점수 · 추가 키워드(칩, Enter/쉼표로 더하고 ✕·Backspace 로 빼기, 모두 AND). 「DB에서 불러오기」(보조) + 「검색」(`btn-depth-blue`). `narrow` = 서랍 두 칸. Summary = 칩 한 줄 + 「조건 수정」. |
+| **ResearchForm · ResearchSummary** | 조건 칸 — 업체명 · 사업자번호(검증식이 틀리면 rose 테두리) · 지역(시·도/시·군·구 select) · 개인/법인(두 칸 토글) · 업종(대분류 select + 종목 글) · 아이템 · 연매출 · 신용점수 · 추가 키워드(칩, Enter/쉼표로 더하고 ✕·Backspace 로 빼기, 모두 AND — PC 는 한 줄 전체). 「DB에서 불러오기」(보조) + 「검색」(`btn-depth-blue`). `narrow` = 서랍 두 칸. Summary = 칩 한 줄 + 「조건 수정」. |
 | **ResearchWorkbench** | PC 작업대 — 분야(왼쪽 `w-52`, 이름 + 건수/상태 칩, 도착 전 회전 표시) → 결과(가운데) → 공고 상세(오른쪽 `w-80`/wide `w-96`: 판정·기관·제목·지역·대상·한도·금리·마감·신청·성격, 확인 필요면 「확인할 것」, 「원문」). 한 판 안에서 세로선으로만 나눈다. 기본 분야 = 정책자금. |
 | **ResearchStack** | 서랍·폰 — 분야 여섯 줄을 접었다 편다(`DisclosureChevron`), 줄 머리에 건수·상태. |
 | **ResearchDrawer** | 시안 C 서랍(오른쪽 `max-w-md`, 280ms 밀려 들어옴·동작 줄이기면 없음). DB정보 창 머리 「사전조사」와 주간보드 미팅 창 「업체정보 \| 길찾기 \| 사전조사」가 연다 — 기록된 업체정보(`queryFromRecord`)로 칸을 채운 채 열리고 「검색」을 누르면 돈다. 「전체 화면으로」·닫기. `role=dialog` + Esc 전파 멈춤(주간보드 창이 함께 닫히지 않게). |

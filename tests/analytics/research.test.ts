@@ -66,6 +66,9 @@ describe("뉴스", () => {
   it("업종 글이 없으면 대분류, 지역이 없으면 지역이슈 없음", () => {
     expect(newsQueries(q({ industryText: "", sido: "", sigungu: "" }))).toEqual({ industry: "제조", region: "" });
   });
+  it("아이템이 있으면 업종이슈는 아이템 첫 항목으로(지역이슈는 그대로 업종)", () => {
+    expect(newsQueries(q({ item: "자동차 부품, 브래킷", keywords: ["수출"] }))).toEqual({ industry: "자동차 부품 수출", region: "안산시 금속 가공 수출" });
+  });
   it("<b>·엔티티만 걷고 출처는 원문 주소의 도메인", () => {
     expect(plainText("<b>스마트공장</b> &quot;확대&quot; &amp; 지원")).toBe('스마트공장 "확대" & 지원');
     expect(newsItem({ title: "<b>가상</b> 기사", originallink: "https://www.example.invalid/a/1", link: "https://n.news.example.invalid/1", description: "요약", pubDate: "Mon, 30 Nov 2026 07:30:00 +0900" }))
@@ -97,6 +100,13 @@ describe("공고 분류·키워드·정렬", () => {
     expect(r.funds.items.map((i) => i.title)).toEqual(["안산 스마트공장 자금"]);
     expect(r.national).toMatchObject({ items: [], withoutKeywords: 1 });
   });
+  it("연매출 「15억」 = 1,500백만원 — 「10억 미만」 공고는 빠지고 「30억 이하」는 남는다, 비우면 확인 필요", () => {
+    const list = [ann({ 사업명: "가상 자금(연 매출 10억 미만)" }), ann({ 사업명: "가상 자금(매출 30억 이하)" })];
+    expect(researchGrants(list, q({ sales: "15억" }), TODAY).funds.items.map((i) => i.title)).toEqual(["가상 자금(매출 30억 이하)"]);
+    const blank = researchGrants(list, q({ sales: "" }), TODAY).funds.items;
+    expect(blank).toHaveLength(2);
+    expect(blank.every((i) => i.verdict === "check" && i.reasons.includes("매출 확인 필요"))).toBe(true);
+  });
   it("맞음 → 소진 임박 → 마감 순", () => {
     const base = { id: "", title: "", agency: "", regionText: "", kind: "", maxAmount: "", target: "", rate: "", apply: "", deadlineText: "", reasons: [], link: "" };
     const items = [
@@ -119,6 +129,13 @@ describe("DB에서 불러오기", () => {
     expect(r).toMatchObject({ company: "예시정밀(주)", bizNo: "220-81-62517", sido: "경기", sigungu: "안산시", industry: "제조업", industryText: "금속 가공", sales: "18억", credit: "NICE 820", entity: "법인" });
     expect(r.profile).toMatchObject({ 개업일: "19.03.11", 사대보험직원: "12명", 대표자생년월일: "1985" });
     expect(r.profile).not.toHaveProperty("주민등록번호");
+  });
+  it("업체정보 「아이템」(주생산품목)은 아이템 칸으로 — 업종 칸과 섞지 않고, 판정에도 쓴다", () => {
+    const r = queryFromRecord("예시정밀(주)", { 업태: "제조", 업종주생산품목: "금속 가공", 주생산품목: "자동차 부품" });
+    expect(r).toMatchObject({ industryText: "금속 가공", item: "자동차 부품" });
+    expect(r.profile).not.toHaveProperty("주생산품목");
+    expect(matchCompany(r)).toMatchObject({ 주생산품목: "자동차 부품" });
+    expect(queryFromRecord("가상상사", { 주생산품목: "포장용 필름" })).toMatchObject({ industryText: "", item: "포장용 필름" });
   });
   it("업체정보가 비면 DB 줄(주소·업종·매출·신용·사업자번호)", () => {
     const r = queryFromRecord("가상카페", {}, { biz: "123-45-67890", address: "서울특별시 마포구 가상로 2", industry: "카페", sales: "3억", credit: "KCB 700" });

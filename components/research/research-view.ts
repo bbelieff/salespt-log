@@ -18,7 +18,7 @@ export type DomainView =
   | { kind: "loading" }
   | { kind: "miss"; text: string; retry: boolean }
   | { kind: "business"; data: BusinessOk }
-  | { kind: "news"; items: ResearchNewsItem[] }
+  | { kind: "news"; query: string; items: ResearchNewsItem[] }
   | { kind: "grants"; list: ResearchGrantList; keywords: boolean };
 
 const NO_INPUT: Partial<Record<ResearchDomain, string>> = { business: "업체명·사업자번호 없음", industryNews: "업종 없음", regionNews: "지역 없음" };
@@ -33,7 +33,7 @@ export function domainView(key: ResearchDomain, results: ResearchResults, query:
   if (key === "industryNews" || key === "regionNews") {
     const r = results[key];
     if (!r) return { kind: "loading" };
-    return r.status === "ok" ? { kind: "news", items: r.items } : miss(key, r.status);
+    return r.status === "ok" ? { kind: "news", query: r.query, items: r.items } : miss(key, r.status);
   }
   const r = results.grants;
   if (!r) return { kind: "loading" };
