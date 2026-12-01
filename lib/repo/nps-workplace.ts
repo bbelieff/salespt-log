@@ -3,7 +3,7 @@
  * 업체명(+ 사업자번호 앞 6자리)으로 사업장을 찾고, 식별번호(seq)로 가입자 수·업종·등록일을 읽는다. 개인·법인 구분 없이 찾는다
  * (공개 범위는 법인 3인 이상·개인 10인 이상). 키: DATA_GO_KR_SERVICE_KEY(국세청과 같은 키). 응답 원문은 로그에 남기지 않는다.
  */
-import { NPS_WORKPLACE_URL, RESEARCH_TIMEOUT_MS } from "@/config/research";
+import { NPS_TIMEOUT_MS, NPS_WORKPLACE_URL } from "@/config/research";
 import { dataGoKrKey } from "./nts-business";
 
 export interface NpsBasic {
@@ -43,9 +43,14 @@ async function call(path: string, params: Record<string, string>, f: typeof fetc
   const key = dataGoKrKey();
   const qs = new URLSearchParams({ ...params, dataType: "json" });
   const res = await f(`${NPS_WORKPLACE_URL}/${path}?serviceKey=${key}&${qs}`, {
-    headers: { Accept: "application/json" }, signal: AbortSignal.timeout(RESEARCH_TIMEOUT_MS), cache: "no-store",
+    headers: { Accept: "application/json" }, signal: AbortSignal.timeout(NPS_TIMEOUT_MS), cache: "no-store",
   });
-  if (!res.ok) { console.warn("[nps] 조회 실패", path, res.status); return null; }
+  if (!res.ok) {
+    // 관문 거절 사유 이름만(예: INVALID_REQUEST_PARAMETER_ERROR) — 응답 원문은 남기지 않는다.
+    const reason = (await res.text().catch(() => "")).match(/"errMsg"\s*:\s*"([A-Z_]+)"|<errMsg>([A-Z_]+)</);
+    console.warn("[nps] 조회 실패", path, res.status, reason?.[1] ?? reason?.[2] ?? "");
+    return null;
+  }
   const j = (await res.json().catch(() => null)) as Body | null;
   const code = j ? rootOf(j).header?.resultCode : undefined;
   if (!j || (code && !OK_CODES.has(code))) { console.warn("[nps] 응답 코드", path, code ?? "없음"); return null; }

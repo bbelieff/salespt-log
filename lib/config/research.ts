@@ -20,6 +20,8 @@ export const KAKAO_WEB_URL = "https://dapi.kakao.com/v2/search/web";
 export const RESEARCH_WEB_COUNT = 5;
 /** 분야마다 외부 호출 제한 시간 — 넘으면 그 분야만 「오류」. */
 export const RESEARCH_TIMEOUT_MS = 8000;
+/** 국민연금 — 업체명만으로 찾으면 7~10초(사업자번호 앞 6자리를 함께 주면 0.4초, 2026-12-01 실측). */
+export const NPS_TIMEOUT_MS = 15000;
 /** 뉴스 한 분야에 보이는 건수. */
 export const RESEARCH_NEWS_COUNT = 10;
 /** 같은 검색어 뉴스 재사용 시간(초) — 저장 대신 짧은 캐시. */
