@@ -21,10 +21,10 @@ export function naverNewsConfigured(): boolean {
   return !!(process.env.NAVER_API_HUB_CLIENT_ID?.trim() && process.env.NAVER_API_HUB_CLIENT_SECRET?.trim());
 }
 
-export async function searchNaverNews(query: string, f: typeof fetch = fetch, sort: NaverNewsSort = "date"): Promise<NaverNews> {
+export async function searchNaverNews(query: string, f: typeof fetch = fetch, sort: NaverNewsSort = "date", display: number = RESEARCH_NEWS_COUNT): Promise<NaverNews> {
   const id = process.env.NAVER_API_HUB_CLIENT_ID?.trim(), secret = process.env.NAVER_API_HUB_CLIENT_SECRET?.trim();
   if (!id || !secret) return { kind: "no_key" };
-  const qs = new URLSearchParams({ query, display: String(RESEARCH_NEWS_COUNT), start: "1", sort, format: "json" });
+  const qs = new URLSearchParams({ query, display: String(display), start: "1", sort, format: "json" });
   try {
     const res = await f(`${NAVER_HUB_NEWS_URL}?${qs}`, {
       headers: { "X-NCP-APIGW-API-KEY-ID": id, "X-NCP-APIGW-API-KEY": secret, Accept: "application/json" },

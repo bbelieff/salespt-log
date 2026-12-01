@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_QUERY, companyCore, companyLinks, compareGrant, dday, pickWorkplaces, toWorkplace, entityFromBizNo, formatBizNo, grantBucket, isValidBizNo, keywordHit, matchCompany,
-  newsItem, newsQueries, plainText, queryFromRecord, researchGrants, salesToMillion,
+  industryNewsPlan, newsItem, newsQueries, pickTopicNews, plainText, queryFromRecord, researchGrants, salesToMillion,
 } from "@/lib/analytics/research";
 import { toAnnouncement } from "@/lib/analytics/policy-announcement";
 import { PolicyNewsRow } from "@/types/policy-news";
@@ -74,6 +74,28 @@ describe("뉴스", () => {
   });
   it("아이템이 있으면 업종이슈는 아이템 첫 항목으로(지역이슈는 그대로 업종)", () => {
     expect(newsQueries(q({ item: "자동차 부품, 브래킷", keywords: ["수출"] }))).toEqual({ industry: "자동차 부품 수출", region: "안산시 금속 가공 수출" });
+  });
+  it("업종이슈 고르는 말 — 아이템이 있으면 아이템, 모자라면 넓힐 업종 말(+키워드)", () => {
+    expect(industryNewsPlan(q({ item: "자동차 브래킷, 하우징", keywords: ["수출"] }))).toEqual({
+      query: "자동차 브래킷 수출", phrase: "자동차 브래킷", fill: { query: "금속 가공 수출", phrase: "금속 가공" },
+    });
+    expect(industryNewsPlan(q())).toEqual({ query: "금속 가공", phrase: "금속 가공", fill: null });
+    expect(industryNewsPlan(q({ item: "금속가공" }))?.fill).toBeNull(); // 띄어쓰기만 다르면 같은 말
+    expect(industryNewsPlan(q({ industry: "", industryText: "", item: "" }))).toBeNull();
+  });
+  it("기사 고르기 — 제목에 낱말이 다 든 기사 → 요약에 구절이 그대로 든 기사, 단계마다 최근 것부터 · 둘 다 아니면 뺀다", () => {
+    const n = (title: string, date: string, summary = "") => ({ title, source: "a.invalid", date, summary, link: `https://a.invalid/${title}` });
+    const items = [
+      n("철강값 오른다", "2026-11-30", "자동차 업계와 브래킷 업체가 함께"), // 낱말만 흩어짐 → 뺀다
+      n("요약에만 든 기사", "2026-11-29", "자동차 브래킷 수요가 늘었다"),
+      n("옛 자동차용 강철 브래킷 소식", "2026-09-01"),
+      n("새 자동차 브래킷 수출", "2026-11-20"),
+    ];
+    expect(pickTopicNews(items, "자동차 브래킷", 10).map((i) => i.title)).toEqual(["새 자동차 브래킷 수출", "옛 자동차용 강철 브래킷 소식", "요약에만 든 기사"]);
+    expect(pickTopicNews(items, "자동차 브래킷", 1).map((i) => i.title)).toEqual(["새 자동차 브래킷 수출"]);
+    expect(pickTopicNews(items, "자동차 브래킷", 10, new Set(["https://a.invalid/새 자동차 브래킷 수출"])).map((i) => i.title)).toEqual(["옛 자동차용 강철 브래킷 소식", "요약에만 든 기사"]);
+    expect(pickTopicNews([...items, items[3]!], "자동차 브래킷", 10)).toHaveLength(3); // 같은 원문은 한 번
+    expect(pickTopicNews(items, "", 10)).toEqual([]);
   });
   it("<b>·엔티티만 걷고 출처는 원문 주소의 도메인", () => {
     expect(plainText("<b>스마트공장</b> &quot;확대&quot; &amp; 지원")).toBe('스마트공장 "확대" & 지원');

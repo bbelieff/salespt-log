@@ -64,7 +64,10 @@ export function research(kind, query, { noKey }) {
     const first = (t) => String(t ?? "").split(/[,/·()|]/)[0].trim();
     const word = first(query.industryText).split(/\s+/).slice(0, 2).join(" ");
     const topic = region ? [String(query.sigungu ?? "").split(/\s+/)[0] || query.sido, word] : [first(query.item) || word];
-    return { status: "ok", query: [...topic, ...kw].filter(Boolean).join(" "), total: items.length, items };
+    const out = { status: "ok", query: [...topic, ...kw].filter(Boolean).join(" "), total: items.length, items };
+    // 아이템이 좁으면(합성: 「브래킷」) 아이템 기사 1건 + 업종 말로 넓혀 채운 기사(lib/service/research.ts industryNews 의 fill 모양).
+    if (!region && /브래킷/.test(first(query.item)) && word) return { ...out, items: items.slice(0, 1), fill: { query: [word, ...kw].join(" "), items: news(5, false).map((n, i) => ({ ...n, link: `${n.link}-fill${i}` })) } };
+    return out;
   }
   if (kind === "grants") {
     const empty = kw.includes("관광");

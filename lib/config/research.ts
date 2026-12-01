@@ -24,5 +24,7 @@ export const RESEARCH_TIMEOUT_MS = 8000;
 export const NPS_TIMEOUT_MS = 15000;
 /** 뉴스 한 분야에 보이는 건수. */
 export const RESEARCH_NEWS_COUNT = 10;
+/** 업종이슈 후보 수(네이버 한 번에 최대 100) — 이 안에서 아이템이 제목·요약에 든 기사만 고른다. */
+export const RESEARCH_NEWS_POOL = 100;
 /** 같은 검색어 뉴스 재사용 시간(초) — 저장 대신 짧은 캐시. */
 export const RESEARCH_NEWS_REVALIDATE = 600;

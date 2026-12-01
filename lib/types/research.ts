@@ -81,7 +81,9 @@ export interface ResearchNewsItem {
   summary: string;
   link: string;
 }
-export type ResearchNews = ResearchMiss | { status: "ok"; query: string; total: number; items: ResearchNewsItem[] };
+/** 업종이슈가 아이템 기사로 모자랄 때 업종 말로 넓혀 찾아 채운 기사(query = 넓힌 검색어). */
+export interface ResearchNewsFill { query: string; items: ResearchNewsItem[] }
+export type ResearchNews = ResearchMiss | { status: "ok"; query: string; total: number; items: ResearchNewsItem[]; fill?: ResearchNewsFill };
 
 export interface ResearchGrantItem {
   id: string;

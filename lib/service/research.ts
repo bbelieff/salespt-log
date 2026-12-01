@@ -9,7 +9,8 @@ import { searchNaverNews } from "@/repo/naver-news";
 import { searchDaumWeb, searchNaverWeb, type WebResult } from "@/repo/web-search";
 import { readPolicyNewsDays } from "@/repo/policy-news";
 import { mergeAnnouncements } from "@/lib/analytics/policy-announcement";
-import { bizDigits, companyCore, companyLinks, entityFromBizNo, formatBizNo, isValidBizNo, newsItem, newsQueries, pickWorkplaces, researchGrants, toWorkplace, webItem } from "@/lib/analytics/research";
+import { bizDigits, companyCore, companyLinks, entityFromBizNo, formatBizNo, industryNewsPlan, isValidBizNo, newsItem, newsQueries, pickTopicNews, pickWorkplaces, researchGrants, toWorkplace, webItem } from "@/lib/analytics/research";
+import { RESEARCH_NEWS_COUNT, RESEARCH_NEWS_POOL } from "@/config/research";
 import type { ResearchBusiness, ResearchFetch, ResearchGrants, ResearchNews, ResearchNps, ResearchNts, ResearchQuery, ResearchWeb } from "@/types/research";
 
 async function ntsPart(digits: string): Promise<ResearchNts> {
@@ -60,18 +61,33 @@ export async function researchBusiness(q: ResearchQuery): Promise<ResearchBusine
 }
 
 /**
- * 업종이슈 = 정확도순 10건을 날짜순으로(품목·업종에 맞는 기사 먼저 고르고, 보이기는 최근 것부터) ·
- * 지역이슈 = 최신순 그대로(지역 소식은 새것이 중요).
+ * 업종이슈 = 정확도순 후보 100건에서 아이템(없으면 업종)이 제목 → 요약에 든 기사만, 단계마다 최근 것부터(pickTopicNews).
+ * 10건이 안 되면 업종 말로 한 번 더 찾아 같은 방식으로 채운다(fill) — 채우기가 실패하면 아이템 기사만.
  */
-export async function researchNews(q: ResearchQuery, scope: "industry" | "region"): Promise<ResearchNews> {
-  const query = newsQueries(q)[scope];
-  if (!query) return { status: "no_input" };
-  const r = await searchNaverNews(query, fetch, scope === "industry" ? "sim" : "date");
+async function industryNews(q: ResearchQuery): Promise<ResearchNews> {
+  const plan = industryNewsPlan(q);
+  if (!plan) return { status: "no_input" };
+  const r = await searchNaverNews(plan.query, fetch, "sim", RESEARCH_NEWS_POOL);
   if (r.kind === "no_key") return { status: "no_key" };
   if (r.kind === "error") return { status: "error" };
-  const items = r.items.map(newsItem);
-  if (scope === "industry") items.sort((a, b) => b.date.localeCompare(a.date));
-  return { status: "ok", query, total: r.total, items };
+  const items = pickTopicNews(r.items.map(newsItem), plan.phrase, RESEARCH_NEWS_COUNT);
+  const base = { status: "ok" as const, query: plan.query, total: r.total, items };
+  if (items.length >= RESEARCH_NEWS_COUNT || !plan.fill) return base;
+  const f = await searchNaverNews(plan.fill.query, fetch, "sim", RESEARCH_NEWS_POOL);
+  if (f.kind !== "ok") return base;
+  const more = pickTopicNews(f.items.map(newsItem), plan.fill.phrase, RESEARCH_NEWS_COUNT - items.length, new Set(items.map((i) => i.link)));
+  return more.length > 0 ? { ...base, fill: { query: plan.fill.query, items: more } } : base;
+}
+
+/** 업종이슈 = industryNews · 지역이슈 = 최신순 10건 그대로(지역 소식은 새것이 중요). */
+export async function researchNews(q: ResearchQuery, scope: "industry" | "region"): Promise<ResearchNews> {
+  if (scope === "industry") return industryNews(q);
+  const query = newsQueries(q).region;
+  if (!query) return { status: "no_input" };
+  const r = await searchNaverNews(query, fetch, "date");
+  if (r.kind === "no_key") return { status: "no_key" };
+  if (r.kind === "error") return { status: "error" };
+  return { status: "ok", query, total: r.total, items: r.items.map(newsItem) };
 }
 
 /** 최근 14게시일 피드(30분 캐시) × 검색 조건. 피드를 못 받으면 오류. */
