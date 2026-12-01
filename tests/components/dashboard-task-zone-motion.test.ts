@@ -274,11 +274,24 @@ describe("② 기간 칩(PeriodPicker) — 선택 사항", () => {
     const mark = host.querySelector(".slide-thumb")!;
     expect(mark.getAttribute("data-tone")).toBe("accent");
     expect(mark.getAttribute("aria-hidden")).toBe("true");
-    expect(host.firstElementChild!.firstElementChild).toBe(mark);
+    // 칩만 제 묶음으로 싼다 — 표시는 그 묶음의 첫 자식.
+    const group = host.querySelector("[data-period-chips]")!;
+    expect(group.className).toContain("relative isolate");
+    expect(group.firstElementChild).toBe(mark);
     expect(host.querySelectorAll("button")).toHaveLength(4);
     expect(host.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.className).toContain("border-blue-500 bg-blue-50 text-blue-700");
     const page = readFileSync("app/(app)/dashboard/page.tsx", "utf8");
     expect(page.match(/slidingIndicator/g)).toHaveLength(1);
-    expect(page).toMatch(/data-testid="dashboard-period-chips"\s+className="relative isolate /);
+    // 띠의 바깥 묶음은 층을 격리하지 않는다 — 격리하면 날짜 입력의 달력이 갇혀 아래 「오늘 챙길 일」 구역에 가린다(2026-12-01).
+    expect(page).toMatch(/data-testid="dashboard-period-chips"\s+className="flex flex-wrap /);
+  });
+
+  it("직접 설정의 날짜 입력은 격리된 칩 묶음 밖에 있다 — 달력이 아래 구역에 가리지 않는다", () => {
+    show({ slidingIndicator: true, period: "custom" });
+    const group = host.querySelector("[data-period-chips]")!;
+    const inputs = [...host.querySelectorAll(".custom-date-wrapper")];
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) expect(group.contains(input)).toBe(false);
+    expect(group.querySelectorAll("button[data-period]")).toHaveLength(4);
   });
 });
