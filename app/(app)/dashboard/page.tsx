@@ -14,6 +14,7 @@ import { computeCourseBanner } from "./_lib/course-banner";
 import { useFollowUpMeetingResult } from "./_lib/useFollowUpMeetingResult";
 import { useFollowUpLeadContact } from "./_lib/useFollowUpLeadContact";
 import { useFollowUpStalledWork } from "./_lib/useFollowUpStalledWork";
+import { useFollowUpTodo } from "./_lib/useFollowUpTodo";
 import TopHeader from "@/components/TopHeader";
 import { useMe } from "@/query/me-hook";
 import { useDashboard } from "@/query/dashboard-hooks";
@@ -49,6 +50,7 @@ export default function DashboardPage() {
   const meetingResult = useFollowUpMeetingResult(today);
   const leadContact = useFollowUpLeadContact();
   const stalledWork = useFollowUpStalledWork();
+  const todoWork = useFollowUpTodo();
   const weeks = courseWeeksForCohort(me.data?.cohort);
 
   // 진행도 라벨 — 더미 날짜 fallback 은 G5 가드 위반이라 제거(R4 W1-3).
@@ -161,8 +163,8 @@ export default function DashboardPage() {
             <FirstStepsCard view={dash.data} />
             {/* 구역 아래 묶음의 data-tz-after 순번 = 할 일 구역 높이가 바뀌는 전환에서 함께 움직일 이름(dashboard-task-zone.css). 겹치면 안 된다. */}
             {/* 할 일 구역(2026-11-24) — 폭 전체. 관리자가 다른 사람 화면을 볼 때는 이 기기의 「오늘 N건 처리」를 세지 않는다. */}
-            <DashboardFollowUps todayISO={today} trackHandled={Boolean(me.data?.email) && !me.data?.impersonating} handledScope={me.data?.email} renderInline={item => meetingResult.render(item) ?? leadContact.render(item) ?? stalledWork.render(item)} />
-            {meetingResult.elements}{leadContact.elements}{stalledWork.elements}
+            <DashboardFollowUps todayISO={today} trackHandled={Boolean(me.data?.email) && !me.data?.impersonating} handledScope={me.data?.email} renderInline={item => meetingResult.render(item) ?? leadContact.render(item) ?? stalledWork.render(item) ?? todoWork.render(item)} />
+            {meetingResult.elements}{leadContact.elements}{stalledWork.elements}{todoWork.elements}
             <PushPrompt />
             <h2 className="section-head dash-after px-1" data-tz-after="2">성과 <small className="text-xs font-medium text-slate-500">{weeks}주 누적</small></h2>
             <div className="dash-after" data-tz-after="3">
