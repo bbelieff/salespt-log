@@ -26,6 +26,11 @@ export function installErrorLog(): void {
   });
 }
 
+/** 화면 오류 경계(app/(app)/error.tsx)가 잡은 오류 — 창 오류 이벤트로 안 올라오므로 직접 남긴다. */
+export function recordError(message: string): void {
+  push(message || "화면 오류");
+}
+
 export function recentErrors(): string[] {
   return [...recent];
 }

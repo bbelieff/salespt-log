@@ -17,7 +17,7 @@ const mocks={
 
  '@/query/me-hook':`export const useMe=()=>({data:{name:'연습사용자',cohort:'샘플',email:'mock@example.invalid',sessionRole:'student'},isLoading:false});`,
  '@/query/announcements-hook':`export const useAnnouncements=()=>({data:{latestPr:0,announcements:[],activeAnchor:null}});`,
- '@/analytics':`export const identifyUser=()=>{};export const resetUser=()=>{};export const markInternal=()=>{};export const clearInternal=()=>{};`,
+ '@/analytics':`export const identifyUser=()=>{};export const resetUser=()=>{};export const markInternal=()=>{};export const clearInternal=()=>{};export const track=()=>{};export const EVENTS=new Proxy({},{get:(_,k)=>String(k)});`,
  'next-auth/react':`export const signOut=()=>{};`,
 };
 const database=new PGlite();
@@ -48,6 +48,14 @@ if(process.env.DB_SHEET_LIVE_SEED==='1'){
  if(seed.status!==200)throw new Error('seed import failed '+seed.status+' '+await seed.text());
  const meeting=(id,company,date)=>({id,예약일:date,예약시각:'10:00',미팅날짜:date,미팅시간:'14:00',channel:'매입DB',업체명:company,장소:'합성 장소',예약비고:'',상태:'예약',계약여부:false,수임비:0,미팅사유:'',계약조건:''});
  for(const m of [meeting('00000000-0000-4000-8000-0000000000b1','㈜ 예시상사',day),meeting('00000000-0000-4000-8000-0000000000b2','예시상사 2호점',day)])await database.query("insert into sheet_rows(cohort,email,spreadsheet_id,tab,row_key,payload) values('0','fixture@example.test','fixture-sheet','meetings',$1,$2::jsonb)",[m.id,JSON.stringify(m)]);
+}
+// DB_SHEET_LIVE_MANY=190: 합성 업체 N곳(상담메모 입력 속도 확인용, 2026-12-03). 실제 이름·전화 없음.
+if(Number(process.env.DB_SHEET_LIVE_MANY)>0){
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(new Date());
+ const n=Number(process.env.DB_SHEET_LIVE_MANY),pad=i=>String(i).padStart(12,'0');
+ const leads=Array.from({length:n},(_,i)=>({id:`00000000-0000-4000-8000-${pad(i+100)}`,supplier:'합성공급처',date:day,channel:'매입DB',company:`합성업체${i+1}`,owner:`가상${i+1}`,phone:`010-0000-${String(i).padStart(4,'0')}`,contact:{companyName:`합성업체${i+1}`,note:i%3?'':'합성 메모 한 줄'}}));
+ const seed=await api.POST(new NextRequest('http://localhost/api/db-sheet',{method:'POST',body:JSON.stringify({action:'import',batchId:'00000000-0000-4000-8000-0000000000ab',leads}),headers:{'content-type':'application/json'}}));
+ if(seed.status!==200)throw new Error('seed import failed '+seed.status+' '+await seed.text());
 }
 const ctx=await context({entryPoints:['tests/browser/db-sheet-live/App.tsx'],bundle:true,outfile:join(dir,'app.js'),platform:'browser',jsx:'automatic',define:{'process.env':'{}','process.env.NODE_ENV':'"development"'},plugins:[{name:'isolated-mock',setup(b){
  b.onResolve({filter:/.*/},args=>{if(mocks[args.path])return {path:args.path,namespace:'mock'};if(/^next\/(link|navigation)$/.test(args.path))return{path:'navigation',namespace:'mock'};if(args.path.endsWith('auth/RoleViewSwitch'))return{path:'role',namespace:'mock'};if(args.path.endsWith('announcements/AnnouncementsGate'))return{path:'ann',namespace:'mock'};});
