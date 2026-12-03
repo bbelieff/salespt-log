@@ -1,12 +1,13 @@
 "use client";
 /**
  * 할 일 구역의 한 줄 — 밀린 날수 배지 · (PC) 종류 칩 · 업체명(줄바꿈) · 해야 할 일 · 「STEP n 단계 · 기준일 · 기관」 · (넓은 PC) 이유 칩 · 「열기」.
+ * 폰(1024px 미만)은 배지 + 「업체 · 할 일 · 왜 떴는지」 세 줄짜리 링크(.tz-tap) 하나만 보인다 — 펼침·「열기」 없음(2026-12-02).
  * 줄 하나가 컴포넌트 하나이고 key 는 item.key 로 고정이다 — 이어지는 전환(useZoneTransition)이 줄마다 고유 이름으로 자리를 잇는다.
  */
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { ArrowRightCircle, ArrowUpRight, CalendarDays, PencilLine, Phone, SquareCheck, Users, type LucideIcon } from "lucide-react";
+import { ArrowRightCircle, ArrowUpRight, CalendarDays, ChevronRight, PencilLine, Phone, SquareCheck, Users, type LucideIcon } from "lucide-react";
 import DisclosureChevron from "@/components/ui/DisclosureChevron";
 import { followUpBadgeLabel, type FollowUpItem, type FollowUpStep } from "@/lib/analytics/dashboard-follow-ups";
 import { followUpReasonChips, followUpWorkKind, FOLLOW_UP_WORK_KIND_LABEL, type FollowUpWorkKind } from "@/lib/analytics/follow-up-work-kind";
@@ -19,6 +20,17 @@ export const WORK_KIND_ICON: Record<FollowUpWorkKind, LucideIcon> = { call: Phon
 export function followUpDetailNotes(item: Pick<FollowUpItem, "detail" | "reasons" | "action" | "facts" | "dueISO">): string[] {
   const shown = new Set([...item.reasons, item.action, item.dueISO ?? "", ...item.facts.flatMap(f => [f.value, `${f.label} ${f.value}`])]);
   return [...new Set(item.detail.split(" · ").map(part => part.trim()).filter(part => part !== "" && !shown.has(part)))];
+}
+
+/**
+ * 폰 줄의 셋째 줄 「왜 떴는지」(belie 2026-12-02 모바일 단순화) — 쉬운 말 이유 두 개까지.
+ * 이유가 없거나 할 일과 같은 말뿐인 단순 일정은 다른 데 없는 조각(시간·장소·채널), 그것도 없으면 기준일. 밀린 일만 late(붉게).
+ */
+export function followUpPhoneReason(item: FollowUpItem): { text: string; late: boolean } {
+  const due = item.dueISO ? item.dueISO.slice(5).replace("-", ".") : "날짜 확인";
+  const chips = followUpReasonChips(item).filter(chip => chip !== item.action); // 「오늘 미팅 / 오늘 미팅」처럼 할 일과 같은 말은 빼고
+  const text = chips.join(" · ") || followUpDetailNotes(item).join(" · ") || due;
+  return { text, late: item.group === "overdue" || item.group === "long-overdue" };
 }
 
 /**
@@ -56,6 +68,7 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
   const context = item.facts.find(f => /기관/.test(f.label))?.value ?? item.facts.find(f => /상태/.test(f.label))?.value;
   const kind = followUpWorkKind(item), KindIcon = WORK_KIND_ICON[kind], chips = followUpReasonChips(item);
   const due = item.dueISO ? `기준일 ${item.dueISO.slice(5).replace("-", ".")}` : "날짜 확인";
+  const phone = followUpPhoneReason(item);
   return <li className="tz-row" data-group={item.group} data-expanded={expanded} style={transitionName ? { "--tz-vt-name": transitionName } as CSSProperties : undefined}>
     <span className="ft-badge" data-tone={item.group}>{followUpBadgeLabel(item.badge)}</span>
     {/* 종류 칩 — PC 에서만(폰 줄은 이미 세 줄 높이). 색 없이 아이콘 + 두세 글자, 같은 폭이라 세로로 훑는다. */}
@@ -70,6 +83,15 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
     {/* 이유 칩 — 넓은 PC 에서만, 최대 두 개. 좁으면 빠지고 줄을 펼치면 전부 보인다. */}
     {chips.length > 0 && <span className="tz-reasons" aria-label="이 일이 생긴 이유">{chips.map(chip => <span key={chip}>{chip}</span>)}</span>}
     <Link href={item.href as Route} className={primary ? "tz-go btn-depth-blue" : "tz-go"} aria-label={`${item.company} ${item.action} 열기`}>열기<ArrowUpRight size={13} aria-hidden /></Link>
+    {/* 폰 줄(1024px 미만) — 펼침·「열기」 대신 줄 전체가 링크. 업체 · 할 일 · 왜 떴는지 세 줄. PC 에서는 숨긴다. */}
+    <Link href={item.href as Route} className="tz-tap" aria-label={`${item.company} ${item.action} 열기`}>
+      <span className="tz-tap-text">
+        <strong>{item.company}</strong>
+        <span>{item.action}</span>
+        <small data-late={phone.late || undefined}>{phone.text}</small>
+      </span>
+      <ChevronRight size={16} aria-hidden />
+    </Link>
     {expanded && <FollowUpDetail item={item} />}
   </li>;
 }
