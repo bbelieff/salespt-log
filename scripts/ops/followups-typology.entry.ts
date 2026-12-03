@@ -41,17 +41,19 @@ export async function run(opts: { cohorts: string[] }): Promise<void> {
       scanned++;
       let urgent = 0;
       for (const item of summary.items) {
-        const kind = FOLLOW_UP_WORK_KIND_LABEL[followUpWorkKind(item)];
+        const workKind = followUpWorkKind(item), kind = FOLLOW_UP_WORK_KIND_LABEL[workKind];
+        // 직접 적은 할 일은 제목이 수강생 자유 입력이라 공개 로그에 남기지 않는다 — 건수로만 센다(2026-12-03 사고).
+        const action = workKind === "todo" ? "직접 적은 할 일(제목 생략)" : item.action;
         bump(ages, ageBucket(item));
         if (item.group === "upcoming") { upcomingTotal++; continue; }
         urgent++; urgentTotal++;
-        bump(kindAction, `${kind} | ${item.action}`);
+        bump(kindAction, `${kind} | ${action}`);
         bump(kindGroup, `${kind} | ${item.group}`);
         bump(stepKind, `STEP ${item.step} | ${kind}`);
-        if (item.deferred) bump(deferred, `${kind} | ${item.action}`);
+        if (item.deferred) bump(deferred, `${kind} | ${action}`);
         const labels = followUpReasonLabels(item);
         for (const l of labels) bump(reasons, `${kind} | ${l}`);
-        bump(combos, `${kind} | ${item.action} | ${labels.join(" + ") || "(이유 없음)"}`);
+        bump(combos, `${kind} | ${action} | ${labels.join(" + ") || "(이유 없음)"}`);
       }
       bump(cohortUrgent, cohort, urgent);
       perUser.push(urgent);
