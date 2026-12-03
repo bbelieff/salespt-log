@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CalendarDays, ChevronRight, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, FileKey2, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
 import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolGroupId, type WorkToolId } from "@/config/work-tools";
@@ -113,7 +113,7 @@ function SideLink({
 
 /** 업무도구 줄 아이콘 — 이름·순서·묶음은 lib/config/work-tools.ts(안내 페이지와 같은 원천). */
 const WORK_TOOL_ICON: Record<WorkToolId, typeof Wrench> = {
-  research: ScanSearch, news: Newspaper, "simple-auth": ShieldCheck, "business-plan": FileStack,
+  research: ScanSearch, news: Newspaper, "simple-auth": ShieldCheck, "cert-docs": FileKey2, "business-plan": FileStack,
   drive: FolderOpen, "training-log": NotebookPen, manual: BookOpen, cafe: MessagesSquare,
 };
 

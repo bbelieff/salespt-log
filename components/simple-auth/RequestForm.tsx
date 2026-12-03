@@ -19,7 +19,7 @@ import { formatBizNo } from "@/lib/document-ocr/bizno";
 type AuthMethod = (typeof SIMPLE_AUTH_APPS)[number];
 type DocKey = SimpleAuthDocKey;
 const AUTH_METHODS = SIMPLE_AUTH_APPS, TELECOMS = SIMPLE_AUTH_TELECOMS, DOCS = SIMPLE_AUTH_DOCS;
-type Mode = "simple" | "cert";
+export type Mode = "simple" | "cert";
 
 /** 파일 → base64(앞의 data: 머리 없이). */
 const toBase64 = (f: File) => new Promise<string>((resolve, reject) => {
@@ -49,15 +49,15 @@ function birthError(v: string): string {
   return "";
 }
 
-export default function RequestForm({ onSend, busy }: { onSend: (body: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
+export default function RequestForm({ onSend, busy, initialMode = "simple", onModeChange }: { onSend: (body: Record<string, unknown>) => Promise<boolean>; busy: boolean; initialMode?: Mode; onModeChange?: (m: Mode) => void }) {
   const id = useId();
-  const [mode, setMode] = useState<Mode>("simple");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [owner, setOwner] = useState("");
   const [birth, setBirth] = useState("");
   const [phone, setPhone] = useState("");
   const [telecom, setTelecom] = useState("");
   const [method, setMethod] = useState<AuthMethod>("카카오톡");
-  const [docs, setDocs] = useState<DocKey[]>([...SIMPLE_AUTH_DEFAULT_DOCS]);
+  const [docs, setDocs] = useState<DocKey[]>(() => [...(initialMode === "cert" ? SIMPLE_AUTH_CERT_DEFAULT_DOCS : SIMPLE_AUTH_DEFAULT_DOCS)]);
   const [rrnBack, setRrnBack] = useState("");
   const [address, setAddress] = useState<SimpleAuthAddress | null>(null);
   const [bizText, setBizText] = useState("");
@@ -90,7 +90,7 @@ export default function RequestForm({ onSend, busy }: { onSend: (body: Record<st
     if (c?.kind === "npki" && c.info?.kind === "개인" && !owner.trim()) setOwner(c.info.name);
   }
   function switchMode(m: Mode) {
-    setMode(m); setTried(false);
+    setMode(m); setTried(false); onModeChange?.(m);
     setDocs([...(m === "cert" ? SIMPLE_AUTH_CERT_DEFAULT_DOCS : SIMPLE_AUTH_DEFAULT_DOCS)]);
   }
 

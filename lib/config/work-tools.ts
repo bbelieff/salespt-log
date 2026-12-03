@@ -1,11 +1,11 @@
 /**
- * 업무도구 안내(/work-tools, belie 2026-12-03) — 도구 8개의 이름·한 줄 설명·묶음·가는 곳.
+ * 업무도구 안내(/work-tools, belie 2026-12-03) — 도구 9개의 이름·한 줄 설명·묶음·가는 곳.
  * 사이드바(DesktopNav WorkTools)도 이 목록·순서·묶음으로 그린다(2026-12-03) — 한 곳만 고치면 둘 다 바뀐다.
  * 구글드라이브는 사람마다 주소가 달라(피드백 폴더) 화면이 정한다. 묶음 순서 = 영업 흐름(준비 → 실무 → 배우기).
  */
 import { SALESPT_CAFE_URL, WORK_MANUAL_URL } from "./links";
 
-export type WorkToolId = "research" | "news" | "simple-auth" | "business-plan" | "drive" | "training-log" | "manual" | "cafe";
+export type WorkToolId = "research" | "news" | "simple-auth" | "cert-docs" | "business-plan" | "drive" | "training-log" | "manual" | "cafe";
 export type WorkToolGroupId = "prepare" | "practice" | "learn";
 
 export type WorkTool = {
@@ -18,9 +18,11 @@ export const WORK_TOOL_GROUPS: ReadonlyArray<{ id: WorkToolGroupId; label: strin
   { id: "prepare", label: "미팅 전 준비", tools: [
     { id: "research", label: "맞춤검색엔진", description: "사업자번호 하나로 업종·지역·업계 소식을 미리 조사해요", kind: "internal", href: "/work-tools/research" },
     { id: "news", label: "정책자금뉴스", description: "새로 나온 정책자금 공고와 소식을 날짜별로 모아 봐요", kind: "internal", href: "/payment/news" },
+    // 간편인증·공동인증은 한 화면(탭 2개)이지만 쓰는 때가 달라 사이드바에서는 따로 들어간다(belie 2026-12-04).
+    { id: "simple-auth", label: "간편인증 서류 조회", description: "대표 휴대폰 승인 한 번으로 홈택스·정부24 서류를 받아요", kind: "internal", href: "/work-tools/simple-auth" },
   ] },
   { id: "practice", label: "계약 후 실무", tools: [
-    { id: "simple-auth", label: "간편인증 서류 조회", description: "대표 휴대폰 승인 한 번으로 홈택스·정부24 서류를 받아요", kind: "internal", href: "/work-tools/simple-auth" },
+    { id: "cert-docs", label: "공동인증 서류 조회", description: "고객 공동인증서로 승인 없이 서류를 한 번에 가져와요", kind: "internal", href: "/work-tools/cert-docs" },
     { id: "business-plan", label: "사업계획서 작성도구", description: "고객사 자료로 사업계획서 꾸러미를 만들어요", kind: "internal", href: "/work-tools/business-plan" },
     { id: "drive", label: "구글드라이브", description: "내 피드백 폴더를 열어요", kind: "drive" },
   ] },

@@ -5,7 +5,7 @@
  * 진행 중(승인 대기·받는 중)인 요청이 있으면 3초마다 목록을 다시 읽는다.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import RequestForm from "./RequestForm";
+import RequestForm, { type Mode } from "./RequestForm";
 import RequestList from "./RequestList";
 import DocBox, { type LinkTo } from "./DocBox";
 import { toView, type AuthRequest } from "./view";
@@ -18,7 +18,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return j as T;
 }
 
-export default function SimpleAuthPanel() {
+export default function SimpleAuthPanel({ initialMode, onModeChange }: { initialMode?: Mode; onModeChange?: (m: Mode) => void } = {}) {
   const [items, setItems] = useState<AuthRequest[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -93,7 +93,7 @@ export default function SimpleAuthPanel() {
       <div className="flex flex-col gap-4 pc:flex-row pc:items-start">
         <div className="flex flex-col gap-3 pc:w-96 pc:shrink-0 wide:w-1/3">
           {!ready && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">서류 조회 연결을 준비하고 있어요. 연결되면 바로 보낼 수 있어요.</p>}
-          <RequestForm onSend={send} busy={busy || !ready} />
+          <RequestForm onSend={send} busy={busy || !ready} initialMode={initialMode} onModeChange={onModeChange} />
         </div>
         <div className="min-w-0 flex-1">
           {loadError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{loadError}</p>}
