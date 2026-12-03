@@ -1,13 +1,13 @@
 /**
  * Layer: analytics(순수) — 맞춤검색엔진(2026-11-30 1단계). 계획: docs/plans/active/research-engine.md.
- * 사업자번호 검사·개인/법인 추정 · 뉴스 검색어 · 공고 분류(지자체/정부/정책자금)·키워드 거르기·정렬 · 기록된 업체정보 → 검색 조건.
+ * 사업자번호 검사·개인/법인 추정 · 뉴스 검색어·기사 고르기(미팅 주제 칸) · 공고 분류(지자체/정부/정책자금)·키워드 거르기·정렬 · 기록된 업체정보 → 검색 조건.
  * 공고 판정은 lib/analytics/grant-match.ts matchAnnouncement 그대로(안 맞음은 뺀다). 저장 없음.
  */
 import { deriveIndustry, grantProfile, 대분류_목록 } from "@/lib/analytics/company-grant";
 import { annualSalesMillion, birthYear, matchAnnouncement, wonToMillion, type GrantMatchCompany } from "@/lib/analytics/grant-match";
 import { isClosed, type PolicyAnnouncement } from "@/lib/analytics/policy-announcement";
-import { COMPANY_SEARCH_LINKS } from "@/config/research";
-import type { ResearchEntity, ResearchGrantItem, ResearchGrantList, ResearchLink, ResearchNewsItem, ResearchQuery, ResearchWebItem, ResearchWorkplace } from "@/types/research";
+import { COMPANY_SEARCH_LINKS, FOREIGN_TITLE, NEWS_SAME_STORY, NEWS_TOPICS, NEWS_WIDER_BY_INDUSTRY, NEWS_WIDER_BY_TEXT } from "@/config/research";
+import type { ResearchEntity, ResearchGrantItem, ResearchGrantList, ResearchLink, ResearchNewsItem, ResearchNewsTopic, ResearchQuery, ResearchWorkplace } from "@/types/research";
 
 // ── 사업자번호 ───────────────────────────────────────────
 export const bizDigits = (text = ""): string => String(text).replace(/\D/g, "");
@@ -127,12 +127,12 @@ export function queryIndustry(q: ResearchQuery): string {
 }
 
 // ── 뉴스 ─────────────────────────────────────────────────
+const industryHead = (q: ResearchQuery) => q.industryText.split(/[,/·()|]/)[0]?.trim().split(/\s+/).slice(0, 2).join(" ") ?? "";
+const industryBig = (q: ResearchQuery) => queryIndustry(q).replace(/업$/, "").replace("·", " ");
+
 /** 업종 글의 앞 낱말 두 개(「금속 가공·CNC 부품」 → 「금속 가공」), 없으면 대분류에서 「업」을 뗀 말. */
 export function industryWord(q: ResearchQuery): string {
-  const head = q.industryText.split(/[,/·()|]/)[0]?.trim().split(/\s+/).slice(0, 2).join(" ") ?? "";
-  if (head) return head;
-  const big = queryIndustry(q);
-  return big ? big.replace(/업$/, "").replace("·", " ") : "";
+  return industryHead(q) || industryBig(q);
 }
 
 export function regionWord(q: ResearchQuery): string {
@@ -144,7 +144,7 @@ export function itemWord(q: ResearchQuery): string {
   return q.item.split(/[,/·()|]/)[0]?.trim() ?? "";
 }
 
-/** 업종이슈 = (아이템, 없으면 업종) + 키워드, 지역이슈 = 지역 + 업종 + 키워드. 재료가 없으면 "". */
+/** 업계 동향 = (아이템, 없으면 업종) + 키워드, 지역이슈 = 지역 + 업종 + 키워드. 재료가 없으면 "". */
 export function newsQueries(q: ResearchQuery): { industry: string; region: string } {
   const word = industryWord(q);
   const topic = itemWord(q) || word;
@@ -157,7 +157,7 @@ export function newsQueries(q: ResearchQuery): { industry: string; region: strin
 }
 
 /**
- * 업종이슈 고르는 말 — phrase(아이템, 없으면 업종)가 든 기사만 보인다.
+ * 업계 동향 고르는 말 — phrase(아이템, 없으면 업종)가 든 기사만 보인다.
  * 아이템으로 찾았고 업종 말이 따로 있으면 fill(업종 + 키워드)로 넓혀 채울 수 있다. 재료가 없으면 null.
  */
 export function industryNewsPlan(q: ResearchQuery): { query: string; phrase: string; fill: { query: string; phrase: string } | null } | null {
@@ -168,6 +168,86 @@ export function industryNewsPlan(q: ResearchQuery): { query: string; phrase: str
   return { query, phrase: item || word, fill };
 }
 
+// ── 미팅 주제 칸(belie 2026-12-03) ─────────────────────────
+/** 제목에 나라·해외·글로벌이 든 해외 소식인가(lib/config/research.ts FOREIGN_TITLE). */
+export function isForeignTitle(title: string): boolean {
+  return FOREIGN_TITLE.test(title);
+}
+
+const bigrams = (title: string) => {
+  const s = title.replace(/[^가-힣A-Za-z0-9]/g, "").toLowerCase();
+  const out = new Set<string>();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+};
+/** 언론사만 다른 같은 사건 기사인가 — 제목 두 글자 묶음 겹침(자카드)이 NEWS_SAME_STORY 이상. */
+export function sameStory(a: string, b: string): boolean {
+  const A = bigrams(a), B = bigrams(b);
+  let n = 0;
+  for (const x of A) if (B.has(x)) n++;
+  const union = A.size + B.size - n;
+  return union > 0 && n / union >= NEWS_SAME_STORY;
+}
+
+/** 앞에서부터 limit 건 — 같은 원문·같은 사건(taken 포함)은 처음 것 하나만. */
+export function distinctStories(items: readonly ResearchNewsItem[], limit: number, taken: readonly ResearchNewsItem[] = []): ResearchNewsItem[] {
+  const kept = [...taken];
+  const out: ResearchNewsItem[] = [];
+  for (const i of items) {
+    if (out.length >= limit) break;
+    if (kept.some((k) => k.link === i.link || sameStory(k.title, i.title))) continue;
+    kept.push(i);
+    out.push(i);
+  }
+  return out;
+}
+
+/** 「이 회사」 검색어 = 상호 핵심(두 글자 이상). 없으면 "". */
+export function companyNewsWord(q: ResearchQuery): string {
+  const core = companyCore(q.company);
+  return core.length >= 2 ? core : "";
+}
+
+/** 주제 칸의 업종 말 = 업종 글 앞 낱말 → 아이템 첫 항목 → 대분류. */
+export function topicWord(q: ResearchQuery): string {
+  return industryHead(q) || itemWord(q) || industryBig(q);
+}
+
+/** 넓혀 찾는 윗말 — 업종·아이템 글에 맞는 말(금속·금형… → 뿌리산업)이 먼저, 없으면 대분류(제조업·외식업 …). */
+export function widerWord(q: ResearchQuery): string {
+  const text = `${q.industryText} ${q.item}`;
+  const hit = NEWS_WIDER_BY_TEXT.find((w) => w.test.test(text));
+  return hit?.word ?? NEWS_WIDER_BY_INDUSTRY[queryIndustry(q)] ?? "";
+}
+
+export interface TopicNewsPlan { word: string; queries: string[]; hits: readonly string[]; wider: { word: string; queries: string[] } | null }
+/**
+ * 주제 칸 검색 계획 — 「업종 말 + 찾는 말」 여러 개, 제목에 업종 말과 고르는 말이 함께 든 기사만.
+ * 윗말이 업종 말과 같은 말이면(「제조」 ↔ 「제조업」) 넓히지 않는다. 업종 재료가 없으면 null. 키워드는 넣지 않는다(주제 말이 이미 좁힌다).
+ */
+export function topicNewsPlan(q: ResearchQuery, topic: ResearchNewsTopic): TopicNewsPlan | null {
+  const word = topicWord(q);
+  if (!word) return null;
+  const t = NEWS_TOPICS[topic];
+  const up = widerWord(q);
+  const wider = up && !hasWords(word, up) && !hasWords(up, word) ? { word: up, queries: t.search.map((s) => `${up} ${s}`) } : null;
+  return { word, queries: t.search.map((s) => `${word} ${s}`), hits: t.hits, wider };
+}
+
+/**
+ * 제목으로 고르기 — 제목에 word 낱말이 다 들고, hits 가 있으면 그중 하나도 든 기사만, 최근 것부터, 같은 사건은 하나만.
+ * 해외 소식은 뺀다(keepForeign = 「이 회사」 칸만). taken = 이미 고른 기사(넓혀 채울 때 겹치지 않게).
+ */
+export function pickHeadlines(items: readonly ResearchNewsItem[], word: string, hits: readonly string[], limit: number, taken: readonly ResearchNewsItem[] = [], keepForeign = false): ResearchNewsItem[] {
+  if (!squash(word) || limit <= 0) return [];
+  const hitKeys = hits.map(squash);
+  const fit = items.filter((i) => {
+    const t = squash(i.title);
+    return hasWords(i.title, word) && (hitKeys.length === 0 || hitKeys.some((h) => t.includes(h))) && (keepForeign || !isForeignTitle(i.title));
+  });
+  return distinctStories([...fit].sort((a, b) => b.date.localeCompare(a.date)), limit, taken);
+}
+
 /** 낱말이 모두 들어 있나(띄어쓰기·대소문자 무시) — 「자동차 브래킷」은 「자동차용 강철 브래킷」에도 맞는다. */
 function hasWords(text: string, phrase: string): boolean {
   const hay = squash(text);
@@ -175,23 +255,18 @@ function hasWords(text: string, phrase: string): boolean {
 }
 
 /**
- * 업종이슈 기사 고르기(2026-12-02 운영 실측) — ① 제목에 말이 다 든 기사 → ② 요약에 구절이 그대로 든 기사, 단계마다 최근 것부터.
+ * 업계 동향 기사 고르기(2026-12-02 운영 실측) — ① 제목에 말이 다 든 기사 → ② 요약에 구절이 그대로 든 기사, 단계마다 최근 것부터.
  * 네이버는 낱말이 제목·요약 어디에 흩어져 있어도 돌려주므로(100건 중 99~100건) 요약은 구절로만 센다. 둘 다 아니면 뺀다.
- * skip = 이미 고른 원문 주소(채울 때 겹치지 않게).
+ * 해외 소식은 빼고 같은 사건은 하나만(2026-12-03). taken = 이미 고른 기사(채울 때 겹치지 않게).
  */
-export function pickTopicNews(items: readonly ResearchNewsItem[], phrase: string, limit: number, skip: ReadonlySet<string> = new Set()): ResearchNewsItem[] {
+export function pickTopicNews(items: readonly ResearchNewsItem[], phrase: string, limit: number, taken: readonly ResearchNewsItem[] = []): ResearchNewsItem[] {
   const p = squash(phrase);
   if (!p || limit <= 0) return [];
-  const seen = new Set(skip);
-  const fresh = items.filter((i) => {
-    if (seen.has(i.link)) return false;
-    seen.add(i.link);
-    return true;
-  });
+  const fresh = items.filter((i) => !isForeignTitle(i.title));
   const newest = (a: ResearchNewsItem, b: ResearchNewsItem) => b.date.localeCompare(a.date);
   const inTitle = fresh.filter((i) => hasWords(i.title, phrase));
   const inSummary = fresh.filter((i) => !inTitle.includes(i) && squash(i.summary).includes(p));
-  return [...inTitle.sort(newest), ...inSummary.sort(newest)].slice(0, limit);
+  return distinctStories([...inTitle.sort(newest), ...inSummary.sort(newest)], limit, taken);
 }
 
 const ENTITY: Record<string, string> = { "&quot;": '"', "&amp;": "&", "&lt;": "<", "&gt;": ">", "&#39;": "'", "&apos;": "'", "&nbsp;": " " };
@@ -208,11 +283,6 @@ function ymd(pubDate: string): string {
   const d = new Date(pubDate);
   if (Number.isNaN(d.getTime())) return "";
   return new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10); // KST 날짜
-}
-
-/** 포털 웹문서 한 줄 — <b>·엔티티만 걷고 출처는 도메인. */
-export function webItem(raw: { title: string; link: string; description: string }): ResearchWebItem {
-  return { title: plainText(raw.title), source: hostOf(raw.link), summary: plainText(raw.description), link: raw.link };
 }
 
 export function newsItem(raw: { title: string; originallink: string; link: string; description: string; pubDate: string }): ResearchNewsItem {

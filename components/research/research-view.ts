@@ -3,25 +3,30 @@
  * 문구는 짧게: 멈춘 이유는 두세 낱말, 설명 줄 없음(belie 2026-11-30 문구 다이어트).
  */
 import type { ResearchResults } from "@/lib/query/research-hooks";
-import { RESEARCH_DOMAINS, type ResearchBusiness, type ResearchDomain, type ResearchFetch, type ResearchGrantList, type ResearchNewsFill, type ResearchNewsItem, type ResearchQuery } from "@/types/research";
+import { RESEARCH_DOMAINS, type ResearchBusiness, type ResearchDomain, type ResearchFetch, type ResearchGrantList, type ResearchNewsFetch, type ResearchNewsFill, type ResearchNewsItem, type ResearchQuery } from "@/types/research";
 
 export const DOMAINS = RESEARCH_DOMAINS;
 export const DOMAIN_LABEL: Record<ResearchDomain, string> = {
-  business: "사업자정보", industryNews: "업종이슈", regionNews: "지역이슈", local: "지자체사업", national: "정부지원사업", funds: "정책자금",
+  business: "사업자정보", companyNews: "이 회사", industryNews: "업계 동향", policyNews: "정부 시각", costNews: "원가 부담", riskNews: "위험 신호",
+  opinionNews: "여론·소비자", regionNews: "지역이슈", local: "지자체사업", national: "정부지원사업", funds: "정책자금",
 };
 export const DOMAIN_FETCH: Record<ResearchDomain, ResearchFetch> = {
-  business: "business", industryNews: "industryNews", regionNews: "regionNews", local: "grants", national: "grants", funds: "grants",
+  business: "business", companyNews: "companyNews", industryNews: "industryNews", policyNews: "policyNews", costNews: "costNews", riskNews: "riskNews",
+  opinionNews: "opinionNews", regionNews: "regionNews", local: "grants", national: "grants", funds: "grants",
 };
+/** 묶음(업체 · 뉴스 · 공고)이 새로 시작하는 분야 — 목록에 구분선. */
+export const GROUP_START: ReadonlySet<ResearchDomain> = new Set(["companyNews", "local"]);
+const isNews = (k: ResearchDomain): k is ResearchNewsFetch => k !== "business" && DOMAIN_FETCH[k] !== "grants";
 
 export type BusinessOk = Extract<ResearchBusiness, { status: "ok" }>;
 export type DomainView =
   | { kind: "loading" }
   | { kind: "miss"; text: string; retry: boolean }
   | { kind: "business"; data: BusinessOk }
-  | { kind: "news"; query: string; items: ResearchNewsItem[]; fill?: ResearchNewsFill }
+  | { kind: "news"; query: string; items: ResearchNewsItem[]; fill?: ResearchNewsFill; fillLabel: string }
   | { kind: "grants"; list: ResearchGrantList; keywords: boolean };
 
-const NO_INPUT: Partial<Record<ResearchDomain, string>> = { business: "업체명·사업자번호 없음", industryNews: "업종 없음", regionNews: "지역 없음" };
+const NO_INPUT: Partial<Record<ResearchDomain, string>> = { business: "업체명·사업자번호 없음", companyNews: "업체명 없음", regionNews: "지역 없음" };
 
 export function domainView(key: ResearchDomain, results: ResearchResults, query: ResearchQuery | null): DomainView {
   if (key === "business") {
@@ -30,10 +35,12 @@ export function domainView(key: ResearchDomain, results: ResearchResults, query:
     if (r.status === "ok") return { kind: "business", data: r };
     return miss(key, r.status);
   }
-  if (key === "industryNews" || key === "regionNews") {
+  if (isNews(key)) {
     const r = results[key];
     if (!r) return { kind: "loading" };
-    return r.status === "ok" ? { kind: "news", query: r.query, items: r.items, ...(r.fill ? { fill: r.fill } : {}) } : miss(key, r.status);
+    // 넓혀 채운 기사 머리 — 업계 동향은 아이템 → 업종, 주제 칸은 업종 → 윗말
+    const fillLabel = key === "industryNews" ? "업종으로 넓혀서" : "넓혀서";
+    return r.status === "ok" ? { kind: "news", query: r.query, items: r.items, fillLabel, ...(r.fill ? { fill: r.fill } : {}) } : miss(key, r.status);
   }
   const r = results.grants;
   if (!r) return { kind: "loading" };
@@ -42,7 +49,7 @@ export function domainView(key: ResearchDomain, results: ResearchResults, query:
 
 function miss(key: ResearchDomain, status: "no_key" | "no_input" | "error"): DomainView {
   if (status === "no_key") return { kind: "miss", text: "연결 전", retry: false };
-  if (status === "no_input") return { kind: "miss", text: NO_INPUT[key] ?? "조건 없음", retry: false };
+  if (status === "no_input") return { kind: "miss", text: NO_INPUT[key] ?? (isNews(key) ? "업종 없음" : "조건 없음"), retry: false };
   return { kind: "miss", text: "불러오지 못함", retry: true };
 }
 
