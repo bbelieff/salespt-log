@@ -8,7 +8,7 @@ import { readNpsDetail, searchNpsWorkplaces } from "@/repo/nps-workplace";
 import { searchNaverNews, type NaverNews } from "@/repo/naver-news";
 import { readPolicyNewsDays } from "@/repo/policy-news";
 import { mergeAnnouncements } from "@/lib/analytics/policy-announcement";
-import { bizDigits, companyCore, companyLinks, companyNewsWord, entityFromBizNo, industryNewsPlan, isValidBizNo, newsItem, pickHeadlines, pickTopicNews, pickWorkplaces, regionNewsPlan, researchGrants, toWorkplace, topicNewsPlan, type NewsPick } from "@/lib/analytics/research";
+import { bizDigits, companyCore, companyLinks, companyNewsWord, entityFromBizNo, industryNewsPlan, isValidBizNo, newsItem, pickHeadlines, pickTopicNews, pickWorkplaces, regionNewsPlan, researchGrants, toWorkplace, topicNewsPlan, topicNewsSince, type NewsPick } from "@/lib/analytics/research";
 import { RESEARCH_NEWS_COUNT, RESEARCH_NEWS_POOL, RESEARCH_TOPIC_COUNT, RESEARCH_TOPIC_MIN } from "@/config/research";
 import type { ResearchBusiness, ResearchFetch, ResearchGrants, ResearchNews, ResearchNewsItem, ResearchNewsFetch, ResearchNewsTopic, ResearchNps, ResearchNts, ResearchQuery } from "@/types/research";
 
@@ -65,26 +65,28 @@ async function companyNews(q: ResearchQuery): Promise<ResearchNews> {
 }
 
 /**
- * 제목으로 고르는 칸 = 찾는 말마다 정확도순 100건 → 제목으로 고른 국내 기사, 최근 것부터 5건(같은 사건은 하나).
+ * 제목으로 고르는 칸 = 찾는 말마다 정확도순 100건 → 최근 1년(topicNewsSince) 중 제목으로 고른 국내 기사, 최근 것부터 5건(같은 사건은 하나).
  * 3건이 안 되면 wider 로 한 번 더 찾아 채운다(fill) — 실패하면 있는 것만.
  */
-async function headlineNews(main: NewsPick, wider: NewsPick | null): Promise<ResearchNews> {
+async function headlineNews(main: NewsPick, wider: NewsPick | null, today: string): Promise<ResearchNews> {
+  const since = topicNewsSince(today);
+  const recent = (xs: ResearchNewsItem[]) => xs.filter((i) => i.date >= since);
   const r = await simMany(main.queries);
   if (r.kind !== "ok") return { status: r.kind };
-  const items = pickHeadlines(r.items, main.word, main.hits, RESEARCH_TOPIC_COUNT);
+  const items = pickHeadlines(recent(r.items), main.word, main.hits, RESEARCH_TOPIC_COUNT);
   const base = { status: "ok" as const, query: main.queries.join(" · "), total: r.total, items };
   if (items.length >= RESEARCH_TOPIC_MIN || !wider) return base;
   const w = await simMany(wider.queries);
   if (w.kind !== "ok") return base;
-  const more = pickHeadlines(w.items, wider.word, wider.hits, RESEARCH_TOPIC_COUNT - items.length, items);
+  const more = pickHeadlines(recent(w.items), wider.word, wider.hits, RESEARCH_TOPIC_COUNT - items.length, items);
   return more.length > 0 ? { ...base, fill: { query: wider.queries.join(" · "), items: more } } : base;
 }
 
 /** 주제 칸(정부 시각·원가 부담·위험 신호·여론·소비자) = 「업종 말 + 찾는 말」, 제목에 업종 말 + 고르는 말. 모자라면 윗말(뿌리산업·외식업 …)로 같은 찾는 말. */
-async function topicNews(q: ResearchQuery, topic: ResearchNewsTopic): Promise<ResearchNews> {
+async function topicNews(q: ResearchQuery, topic: ResearchNewsTopic, today: string): Promise<ResearchNews> {
   const plan = topicNewsPlan(q, topic);
   if (!plan) return { status: "no_input" };
-  return headlineNews({ word: plan.word, hits: plan.hits, queries: plan.queries }, plan.wider && { word: plan.wider.word, hits: plan.hits, queries: plan.wider.queries });
+  return headlineNews({ word: plan.word, hits: plan.hits, queries: plan.queries }, plan.wider && { word: plan.wider.word, hits: plan.hits, queries: plan.wider.queries }, today);
 }
 
 /**
@@ -107,17 +109,17 @@ async function industryNews(q: ResearchQuery): Promise<ResearchNews> {
 }
 
 /** 지역이슈 = 제목에 지역 말 + 업종 말, 모자라면 지역 말 + 윗말·지역 경제 말(regionNewsPlan). 옛 최신순 10건은 제목에 지역이 없는 기사가 잦았다. */
-async function regionNews(q: ResearchQuery): Promise<ResearchNews> {
+async function regionNews(q: ResearchQuery, today: string): Promise<ResearchNews> {
   const plan = regionNewsPlan(q);
-  return plan ? headlineNews(plan.main, plan.wider) : { status: "no_input" };
+  return plan ? headlineNews(plan.main, plan.wider, today) : { status: "no_input" };
 }
 
-export async function researchNews(q: ResearchQuery, kind: ResearchNewsFetch): Promise<ResearchNews> {
+export async function researchNews(q: ResearchQuery, kind: ResearchNewsFetch, today: string): Promise<ResearchNews> {
   switch (kind) {
     case "companyNews": return companyNews(q);
     case "industryNews": return industryNews(q);
-    case "regionNews": return regionNews(q);
-    default: return topicNews(q, kind);
+    case "regionNews": return regionNews(q, today);
+    default: return topicNews(q, kind, today);
   }
 }
 
@@ -132,6 +134,6 @@ export async function runResearch(fetchKind: ResearchFetch, q: ResearchQuery, to
   switch (fetchKind) {
     case "business": return researchBusiness(q);
     case "grants": return researchGrantsFor(q, today);
-    default: return researchNews(q, fetchKind);
+    default: return researchNews(q, fetchKind, today);
   }
 }

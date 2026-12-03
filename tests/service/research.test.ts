@@ -5,6 +5,7 @@ import { searchNaverNews } from "@/repo/naver-news";
 import { readNpsDetail, searchNpsWorkplaces } from "@/repo/nps-workplace";
 import { EMPTY_QUERY } from "@/lib/analytics/research";
 
+const TODAY = "2026-11-30";
 vi.mock("@/repo/policy-news", () => ({ readPolicyNewsDays: vi.fn(async () => []) }));
 
 const json = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
@@ -121,7 +122,7 @@ describe("서비스", () => {
     vi.stubGlobal("fetch", f);
     try {
       const { researchNews } = await import("@/service/research");
-      const industry = await researchNews({ ...EMPTY_QUERY, industry: "제조업", industryText: "플라스틱 제품", item: "포장용 필름" }, "industryNews");
+      const industry = await researchNews({ ...EMPTY_QUERY, industry: "제조업", industryText: "플라스틱 제품", item: "포장용 필름" }, "industryNews", TODAY);
       expect(industry).toMatchObject({ status: "ok", query: "포장용 필름" });
       expect(industry.status === "ok" && industry.items.map((i) => i.title).slice(0, 2)).toEqual(["포장용 필름 매출 신기록", "포장용 필름 물류 개선"]);
       expect(industry.status === "ok" && [industry.items.length, industry.fill]).toEqual([10, undefined]);
@@ -144,11 +145,11 @@ describe("서비스", () => {
     const q = { ...EMPTY_QUERY, industry: "제조업", industryText: "금속 가공", item: "자동차 브래킷" };
     try {
       const { researchNews } = await import("@/service/research");
-      const r = await researchNews(q, "industryNews");
+      const r = await researchNews(q, "industryNews", TODAY);
       expect(r.status === "ok" && r.items.map((i) => i.title)).toEqual(["자동차 브래킷 국산화"]);
       expect(r.status === "ok" && r.fill).toEqual({ query: "금속 가공", items: [expect.objectContaining({ title: "금속 가공 설비 투자" })] });
       f.mockImplementationOnce(async () => reply([item("자동차 브래킷 국산화")])).mockImplementationOnce(async () => new Response("", { status: 500 }));
-      const failed = await researchNews(q, "industryNews");
+      const failed = await researchNews(q, "industryNews", TODAY);
       expect(failed.status === "ok" && [failed.items.length, failed.fill]).toEqual([1, undefined]);
     } finally {
       vi.unstubAllGlobals();
@@ -156,11 +157,11 @@ describe("서비스", () => {
   });
   it("뉴스: 재료 없으면 no_input, 키 없으면 no_key", async () => {
     const { researchNews } = await import("@/service/research");
-    expect(await researchNews({ ...EMPTY_QUERY }, "regionNews")).toEqual({ status: "no_input" });
-    expect(await researchNews({ ...EMPTY_QUERY }, "companyNews")).toEqual({ status: "no_input" });
-    expect(await researchNews({ ...EMPTY_QUERY }, "costNews")).toEqual({ status: "no_input" });
-    expect(await researchNews({ ...EMPTY_QUERY, industry: "제조업" }, "industryNews")).toEqual({ status: "no_key" });
-    expect(await researchNews({ ...EMPTY_QUERY, industry: "제조업" }, "riskNews")).toEqual({ status: "no_key" });
+    expect(await researchNews({ ...EMPTY_QUERY }, "regionNews", TODAY)).toEqual({ status: "no_input" });
+    expect(await researchNews({ ...EMPTY_QUERY }, "companyNews", TODAY)).toEqual({ status: "no_input" });
+    expect(await researchNews({ ...EMPTY_QUERY }, "costNews", TODAY)).toEqual({ status: "no_input" });
+    expect(await researchNews({ ...EMPTY_QUERY, industry: "제조업" }, "industryNews", TODAY)).toEqual({ status: "no_key" });
+    expect(await researchNews({ ...EMPTY_QUERY, industry: "제조업" }, "riskNews", TODAY)).toEqual({ status: "no_key" });
   });
   it("주제 칸: 찾는 말마다 정확도순 100건 → 업종 말 + 고르는 말이 든 국내 기사 최근 5건, 3건이 안 되면 윗말로 넓혀 채운다", async () => {
     process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
@@ -179,7 +180,7 @@ describe("서비스", () => {
     try {
       const { researchNews } = await import("@/service/research");
       const q = { ...EMPTY_QUERY, industry: "제조업", industryText: "금속 가공", keywords: ["수출"] };
-      const r = await researchNews(q, "costNews");
+      const r = await researchNews(q, "costNews", TODAY);
       expect(r).toMatchObject({ status: "ok", query: "금속 가공 원자재 가격 · 금속 가공 인건비" });
       expect(r.status === "ok" && r.items.map((i) => i.title)).toEqual(["금속 가공 원자재 가격 급등"]);
       expect(r.status === "ok" && r.fill).toEqual({ query: "뿌리산업 원자재 가격 · 뿌리산업 인건비", items: [expect.objectContaining({ title: "뿌리산업 인력난에 인건비 부담" })] });
@@ -204,20 +205,20 @@ describe("서비스", () => {
     try {
       const { researchNews } = await import("@/service/research");
       const q = { ...EMPTY_QUERY, company: "예시정밀(주)", industry: "음식·숙박업", industryText: "베이커리" };
-      const risk = await researchNews(q, "riskNews");
+      const risk = await researchNews(q, "riskNews", TODAY);
       expect(risk.status === "ok" && risk.items.map((i) => i.title).sort()).toEqual(["베이커리 매장 오븐 화재 사고", "베이커리 원산지 표시 위반 적발", "베이커리 위생 단속 결과"]);
       expect(risk.status === "ok" && risk.fill).toBeUndefined(); // 3건이면 넓히지 않는다
       f.mockImplementation(async () => new Response("", { status: 500 }));
-      expect(await researchNews(q, "riskNews")).toEqual({ status: "error" });
+      expect(await researchNews(q, "riskNews", TODAY)).toEqual({ status: "error" });
       f.mockImplementation(async (url: string) => (new URL(url).searchParams.get("query") === "예시정밀" ? reply([item("예시정밀, 베트남 공장 착공"), item("정밀 기계 시장")]) : reply([])));
-      const company = await researchNews(q, "companyNews");
+      const company = await researchNews(q, "companyNews", TODAY);
       expect(company).toMatchObject({ status: "ok", query: "예시정밀" });
       expect(company.status === "ok" && company.items.map((i) => i.title)).toEqual(["예시정밀, 베트남 공장 착공"]);
     } finally {
       vi.unstubAllGlobals();
     }
   });
-  it("지역이슈: 제목에 지역 말 + 업종 말이 든 국내 기사, 3건이 안 되면 지역 말 + 윗말·지역 경제 말로 넓혀 채운다", async () => {
+  it("지역이슈: 제목에 지역 말 + 업종 말이 든 최근 1년 국내 기사, 3건이 안 되면 지역 말 + 윗말·지역 경제 말로 넓혀 채운다", async () => {
     process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
     const item = (t: string, d = "Mon, 30 Nov 2026 09:00:00 +0900") => ({ title: t, originallink: `https://a.invalid/${t}`, link: "", description: "", pubDate: d });
     const reply = (items: unknown[]) => new Response(JSON.stringify({ total: items.length, items }), { status: 200 });
@@ -225,7 +226,7 @@ describe("서비스", () => {
     const f = vi.fn(async (url: string) => {
       const query = new URL(url).searchParams.get("query") ?? "";
       asked.push(query);
-      if (query === "안산 금속 가공") return reply([item("안산 금속가공 업체 인력난"), item("안산 금속 가공 해외 바이어 상담회"), item("금속 가공 업계 원가 부담"), item("안산 초등학교 개교")]);
+      if (query === "안산 금속 가공") return reply([item("안산 금속가공 업체 인력난"), item("안산 금속가공공장 가건물 붕괴", "Thu, 28 Nov 2019 09:00:00 +0900"), item("안산 금속 가공 해외 바이어 상담회"), item("금속 가공 업계 원가 부담"), item("안산 초등학교 개교")]);
       if (query === "안산 뿌리산업") return reply([item("안산 뿌리산업 기술인력 양성", "Sun, 29 Nov 2026 09:00:00 +0900")]);
       if (query === "안산 기업") return reply([item("안산 반월산단 주차난", "Sat, 28 Nov 2026 09:00:00 +0900"), item("안산 맛집 축제")]);
       return new Response("", { status: 500 }); // 「안산 경제」 실패 — 받은 것만
@@ -233,7 +234,7 @@ describe("서비스", () => {
     vi.stubGlobal("fetch", f);
     try {
       const { researchNews } = await import("@/service/research");
-      const r = await researchNews({ ...EMPTY_QUERY, sido: "경기", sigungu: "안산시", industry: "제조업", industryText: "금속 가공", keywords: ["수출"] }, "regionNews");
+      const r = await researchNews({ ...EMPTY_QUERY, sido: "경기", sigungu: "안산시", industry: "제조업", industryText: "금속 가공", keywords: ["수출"] }, "regionNews", TODAY);
       expect(r).toMatchObject({ status: "ok", query: "안산 금속 가공" });
       expect(r.status === "ok" && r.items.map((i) => i.title)).toEqual(["안산 금속가공 업체 인력난"]);
       expect(r.status === "ok" && r.fill).toEqual({
