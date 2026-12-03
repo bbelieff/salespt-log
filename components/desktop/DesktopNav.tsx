@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, CalendarDays, ChevronRight, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
-import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolId } from "@/config/work-tools";
+import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolGroupId, type WorkToolId } from "@/config/work-tools";
 import { useMe } from "@/query/me-hook";
 import StepBadge, { type StepId } from "@/components/ui/StepBadge";
 import SideIdentity from "./SideIdentity";
@@ -118,6 +118,16 @@ const WORK_TOOL_ICON: Record<WorkToolId, typeof Wrench> = {
 };
 
 /**
+ * 업무도구 묶음 칩(2026-12-03 belie 「칩으로 구분력」) — 안내 페이지 입체 아이콘 판과 같은 색(준비 파랑·실무 초록·배우기 주황).
+ * 영업 STEP 배지(「STEP n」 네모 알약)와 헷갈리지 않게 점 + 이름 모양. 접혔을 때는 같은 색 선.
+ */
+const TOOL_GROUP_CHIP: Record<WorkToolGroupId, { chip: string; dot: string; line: string }> = {
+  prepare: { chip: "bg-blue-50 text-blue-800 ring-1 ring-blue-200", dot: "bg-blue-500", line: "border-blue-300" },
+  practice: { chip: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200", dot: "bg-emerald-500", line: "border-emerald-300" },
+  learn: { chip: "bg-amber-50 text-amber-800 ring-1 ring-amber-200", dot: "bg-amber-500", line: "border-amber-300" },
+};
+
+/**
  * 업무도구는 영업 단계와 독립된 묶음. 쓰는 때(미팅 전 준비 → 계약 후 실무 → 배우고 묻기) 순서로,
  * 펼쳤을 때는 작은 묶음 이름을, 접혔을 때는 가는 선만 둔다(belie 2026-12-03). 새 탭으로 열리는 것에만 ↗.
  */
@@ -162,8 +172,8 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
       {WORK_TOOL_GROUPS.map(group => (
         <div key={group.id} role="group" aria-label={group.label} data-tool-group={group.id}>
           {compact
-            ? <div className="mx-2 my-1 border-t border-slate-300/70" aria-hidden="true" />
-            : <p className="px-2 pb-0.5 pt-2 text-xs font-semibold text-slate-500" aria-hidden="true">{group.label}</p>}
+            ? <div className={`mx-2 my-1 border-t-2 ${TOOL_GROUP_CHIP[group.id].line}`} aria-hidden="true" />
+            : <p className="px-1 pb-1 pt-2" aria-hidden="true"><span className={`inline-flex items-center gap-1.5 rounded-full py-0.5 pl-1.5 pr-2 text-xs font-bold ${TOOL_GROUP_CHIP[group.id].chip}`}><span className={`h-1.5 w-1.5 rounded-full ${TOOL_GROUP_CHIP[group.id].dot}`} />{group.label}</span></p>}
           {group.tools.map(row)}
         </div>
       ))}

@@ -1696,7 +1696,7 @@ button:focus, input:focus, select:focus {
 - **업무도구 상자 제목 줄**(2026-12-03 belie): 「업무도구 · 전체 보기 ›」가 `/work-tools` 안내 페이지 링크(SideLink, 그 페이지에 있으면 흰 바탕·파랑 글자). 접힌 사이드바에서는 상자 맨 위 공구(Wrench) 아이콘 한 칸.
 - **업무도구 8개**는 영업 단계 바깥의 음영 라운드 박스로 묶는다(2026-12-03 belie: 안내 페이지와 같은 순서·묶음).
   이름·순서·묶음·주소는 `lib/config/work-tools.ts` `WORK_TOOL_GROUPS` 한 곳 — 사이드바는 종류(`internal`·`external`·`drive`)로만 그린다.
-  펼침: 묶음마다 작은 이름(`text-xs font-semibold text-slate-500`) 「미팅 전 준비 · 계약 후 실무 · 배우고 묻기」. 축소: 묶음 사이 가는 선, 아이콘만.
+  펼침: 묶음마다 칩(점 + 이름, 2026-12-03 belie 「칩으로 구분력」) — 입체 아이콘 판과 같은 색: 미팅 전 준비 = 파랑(blue-50/800·ring-blue-200), 계약 후 실무 = 초록(emerald), 배우고 묻기 = 주황(amber). 영업 STEP 배지(「STEP n」)와 헷갈리지 않게 점 모양. 축소: 묶음 사이 같은 색 2px 선, 아이콘만. 안내 페이지 묶음 제목도 같은 칩(`.wt-chip[data-group]`, --ui-* 변수).
 
   | 묶음 | 소탭 | 이동 | 표시 |
   |---|---|---|---|
