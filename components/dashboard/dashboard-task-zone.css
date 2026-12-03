@@ -213,3 +213,19 @@ html.tz-vt::view-transition-old(tz-zone), html.tz-vt::view-transition-new(tz-zon
 .tz-inline-open:hover { color:var(--ui-accent-strong); }
 button.tz-tap { width:100%; text-align:left; }
 @media (min-width:1024px) { .tz-row > .tz-inline { grid-column:3 / -1; max-width:34rem; } }
+
+/* 연락 줄 입력칸(2026-12-04, useFollowUpLeadContact) — 미팅 창의 결과 칸·저장 버튼(week-board.css wb-*)을 그대로 쓰고 6칸만 3열로. */
+.tz-lead-who { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:8px 0 0; font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; color:var(--ui-text); }
+.tz-lead-call { color:var(--ui-accent-strong); font-variant-numeric:tabular-nums; text-decoration:underline; text-underline-offset:3px; }
+.tz-lead-acts { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+.tz-lead-acts .wb-act[data-tone="absent"] { --wb-a: var(--ui-text-subtle); }
+.tz-lead-acts .wb-act[data-tone="reject"] { --wb-a: rgb(239 68 68); }
+.tz-lead-acts .wb-act[data-tone="recall"] { --wb-a: rgb(168 85 247); }
+.tz-lead-acts .wb-act[data-tone="book"] { --wb-a: rgb(22 163 74); }
+.tz-lead-acts .wb-act[data-tone="done"] { --wb-a: rgb(251 146 60); }
+.tz-lead-acts .wb-act[data-tone="as"] { --wb-a: rgb(59 130 246); }
+.tz-lead-nexthead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+.tz-lead-picks { display:inline-flex; gap:4px; }
+.tz-lead-picks button { height:28px; padding:0 10px; border-radius:8px; border:1px solid var(--ui-border); background:var(--ui-surface); color:var(--ui-text-body); font:inherit; font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; cursor:pointer; }
+.tz-lead-picks button[aria-pressed="true"] { border-color:var(--ui-accent); color:var(--ui-accent-strong); background:var(--ui-accent-soft); }
+@media (max-width:1023px) { .tz-lead-picks button { height:36px; padding:0 12px; } }

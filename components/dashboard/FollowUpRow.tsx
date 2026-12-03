@@ -100,7 +100,7 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
     {expanded && <FollowUpDetail item={item} />}
     {inline && acting && <div className="tz-inline" role="region" aria-label={`${item.company} ${item.action}`}>
       {inline}
-      <Link href={item.href as Route} className="tz-inline-open">일정·계약 탭에서 보기<ArrowUpRight size={13} aria-hidden /></Link>
+      <Link href={item.href as Route} className="tz-inline-open">{FOLLOW_UP_STEP_LABEL[item.step]} 탭에서 보기<ArrowUpRight size={13} aria-hidden /></Link>
     </div>}
   </li>;
 }
