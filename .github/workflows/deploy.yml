@@ -65,6 +65,11 @@ jobs:
           # VPS 기존 값(또는 무값=false) 유지. BBE-56 레지스트리 읽기 flip 게이트
           # (lib/repo/db/registry-read.ts:registryDbReadEnabled — 정확히 "1"일 때만 ON).
           REGISTRY_DB_READ: ${{ vars.REGISTRY_DB_READ }}
+          # 맞춤검색엔진(2026-11-30) 외부 검색 키 — 미설정이면 스킵, 그 분야만 화면에 「연결 전」.
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+          NAVER_API_HUB_CLIENT_ID: ${{ secrets.NAVER_API_HUB_CLIENT_ID }}
+          NAVER_API_HUB_CLIENT_SECRET: ${{ secrets.NAVER_API_HUB_CLIENT_SECRET }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
         run: |
           # secret → VPS .env 자동 주입 (db-migration-pilot §3 원칙): 운영자가 SSH 작업 없이
           # GitHub Secrets 등록만으로 VPS .env 에 반영되게 한다.
@@ -81,7 +86,9 @@ jobs:
           #   - REGISTRY_DB_READ: BBE-56 레지스트리 읽기 게이트(Variables 소스, "1"일 때만 ON).
           #     롤백 = Variables 값을 "0"으로 바꾸고 재배포(빈 문자열은 injector 가 스킵해 옛 값이
           #     남으므로 반드시 명시적 "0" — REGISTRY_DB_READ 삭제가 아니라 값 교체로 끈다).
-          INJECT_KEYS="DATABASE_URL ADMIN_DRIVE_REFRESH_TOKEN NEXT_PUBLIC_GUIDE_URL REGISTRY_DB_READ"
+          #   - DATA_GO_KR_SERVICE_KEY(국세청 상태조회·국민연금 가입 사업장) · NAVER_API_HUB_CLIENT_ID/SECRET
+          #     (뉴스·웹문서) · KAKAO_REST_API_KEY(다음 웹문서): 맞춤검색엔진 사업자정보·뉴스 분야.
+          INJECT_KEYS="DATABASE_URL ADMIN_DRIVE_REFRESH_TOKEN NEXT_PUBLIC_GUIDE_URL REGISTRY_DB_READ DATA_GO_KR_SERVICE_KEY NAVER_API_HUB_CLIENT_ID NAVER_API_HUB_CLIENT_SECRET KAKAO_REST_API_KEY"
           SSH_OPTS="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -i $HOME/.ssh/id_ed25519"
           # IPv4 실패 시 IPv6(VPS_HOST_V6, 설정된 경우) 교대 시도 — GH IP대역 한정 차단
           # 우회용(2026-08-06 SSH 장애 조사). 미설정이면 기존과 동일하게 IPv4만 사용.

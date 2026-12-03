@@ -849,6 +849,12 @@ DB_SHEET_MEETING_STAGE와 DB_SHEET_MEETING_DELETED를 서비스·저장소에서
 
 - `DbSheetTrashItem`(2026-10-26, `lib/types/db-sheet.ts`): 휴지통 한 줄 요약(id·업체·대표·전화·유형·공급처·유입일·deletedAt). 보관본 = `sheet_rows`(tab `db_sheet_trash`, row_key = DB id, mirror_pending=false — 시트 미러 아님) payload `{lead, contacts, history, deletedAt}`.
 
+## 맞춤검색엔진 (2026-11-30, `lib/types/research.ts`)
+
+- `ResearchQuery`: 검색 조건 — company · bizNo · sido · sigungu · industry(대분류) · industryText(업종 종목) · item(아이템 = 업체정보 주생산품목, 있으면 업계 동향 뉴스 검색어) · sales · credit · `ResearchEntity`(""·개인·법인) · keywords(최대 8, AND) · profile(DB에서 불러온 업체정보 중 공고 판정용 글 — 주민등록번호는 넣지 않고 출생 연도만). `ResearchRequest` = { `ResearchFetch`(business · companyNews · industryNews · policyNews · costNews · riskNews · opinionNews · regionNews · grants), query }. 주제 칸 키 = `RESEARCH_NEWS_TOPICS`(policyNews·costNews·riskNews·opinionNews, 찾는 말·고르는 말은 `lib/config/research.ts` NEWS_TOPICS).
+- 결과(저장 없음): 사업자정보 = 국세청 상태 + `ResearchWorkplace`(국민연금 가입 사업장: 이름·개인/법인·업종·가입자 수·등록일·주소·가입 여부·자료 월) 목록 + `ResearchLink`(사람인·잡코리아 검색 바로가기) — 사업자번호 웹문서(`ResearchWebItem`)는 2026-12-03 뺐다. 뉴스 = `ResearchNewsItem`(제목·출처 도메인·날짜·요약·원문), 모든 뉴스 칸에서 언론사만 다른 같은 사건(제목 두 글자 묶음 겹침 ≥ `NEWS_SAME_STORY`)은 하나만, 「이 회사」 밖에서는 제목에 나라·해외·글로벌이 든 기사(`FOREIGN_TITLE`)를 뺀다. 이 회사 = 상호로 찾아 제목에 상호가 든 기사 최근 5건. 업계 동향은 정확도순 후보 100건 중 아이템(없으면 업종)이 제목 → 요약(구절 그대로)에 든 기사만 단계마다 최근 것부터, 10건이 안 되면 업종 말로 넓혀 찾은 기사를 `ResearchNewsFill`(넓힌 검색어 + 기사)로 따로 둔다. 주제 칸(정부 시각·원가 부담·위험 신호·여론·소비자)은 「업종 말 + 찾는 말」 2~3개를 정확도순 100건씩 찾아 제목에 업종 말과 고르는 말이 함께 든 기사 최근 5건, 3건이 안 되면 윗말(금속·금형… → 뿌리산업, 아니면 대분류별 말)로 같은 찾는 말을 다시 찾아 `ResearchNewsFill` 로 채운다. 지역이슈는 최신순 10건. 공고 = `ResearchGrantList`(`ResearchGrantItem` 목록 + 키워드 빼기 전 수) × 지자체·정부·정책자금.
+- 분야 하나가 키 없음·입력 없음·오류로 멈춰도 나머지는 돈다(`ResearchMiss`). 계획: `docs/plans/active/research-engine.md`.
+
 ## 트레이닝일지 (2026-10-30, `lib/types/training-log.ts`)
 
 - `TrainingLogItem`: 노션 기수 「[○○N기] 트레이닝 일지」 DB 의 내 행 한 줄(id·title·week(제목의 N주차, 없으면 null)·createdTime). `TrainingLogDetail` = Item + `blocks: LogBlock[]`(노션 블록을 화면용으로 줄인 모양, `LogText` 글자 조각 — 굵게·기울임·취소선·밑줄·코드·링크 + 노션 색 `color`/`bg`(`LogColor` 9종)·`mention`. 블록도 `color`/`bg`, 콜아웃 `icon`/`iconUrl`, 제목 토글 `level`, 코드 `lang`, 표 `headRow`/`headCol`, 단 나눔 `columns`→`column`(`ratio`)을 가진다). `TrainingLogList` = `{status, items}` — status `ok`·`not_configured`(NOTION_TOKEN 없음)·`no_cohort`·`no_database`·`unavailable`. 저장 없음(노션 읽기 전용, 서버 5분 캐시). 소유 판정 = 레지스트리 기수·이름(서버), 계획 `docs/plans/completed/training-log-own-only.md`.

@@ -18,6 +18,8 @@ import { dayLabelKO, parseISO } from "../../_lib/week";
 import AddMeetingForm from "../AddMeetingForm";
 import BasicEditDetails from "../BasicEditDetails";
 import BoardCompanyRoute from "./BoardCompanyRoute";
+import ResearchDrawer from "@/components/research/ResearchDrawer";
+import { queryFromRecord } from "@/lib/analytics/research";
 import { useBoardPopWide } from "./BoardPopover";
 import MeetingNameFix from "./MeetingNameFix";
 
@@ -47,6 +49,7 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   const [edit, setEdit] = useState(false); // 계약 결과 고치기
   const [basic, setBasic] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [research, setResearch] = useState(false); // 맞춤검색엔진 서랍(2026-11-30)
   const [nameFix, setNameFix] = useState(false); // 결과가 난 미팅의 업체명·장소 고치기
   const [ciDraft, setCiDraft] = useState<CompanyInfo | undefined>(m.업체정보);
   const [ciTouched, setCiTouched] = useState(false);
@@ -116,7 +119,8 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   return (
     <div>
       <CarryoverBadge 구분={m.구분} variant="note" />
-      <BoardCompanyRoute meetingId={m.id} place={m.장소} info={ciDraft} editing={ciEdit} onEdit={() => setCiEdit((v) => !v)} onSaveAddress={saveAddress} />
+      <BoardCompanyRoute meetingId={m.id} place={m.장소} info={ciDraft} editing={ciEdit} onEdit={() => setCiEdit((v) => !v)} onSaveAddress={saveAddress} onResearch={() => setResearch(true)} />
+      {research && <ResearchDrawer initial={queryFromRecord(m.업체명.replace(/^\(변경\)\s*/, ""), ciDraft ?? {})} onClose={() => setResearch(false)} />}
       {ciEdit && (
         <div className="mt-2" id="wb-qinfo">
           {/* value 는 고치던 값(ciDraft) — 입력칸을 닫았다 다시 열어도 적던 내용이 그대로 보인다. */}

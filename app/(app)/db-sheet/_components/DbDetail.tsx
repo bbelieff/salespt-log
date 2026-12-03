@@ -14,6 +14,9 @@ import {ContactPanel,ContactDraft} from './ContactPanel';
 import {memoSuggestion} from '@/lib/analytics/db-sheet-memo';
 import {todayKST} from '@/util/week';
 import {PortalTargetContext,useTopLayerDialog} from '@/components/ui/top-layer';
+import {ScanSearch} from 'lucide-react';
+import ResearchDrawer from '@/components/research/ResearchDrawer';
+import {queryFromRecord} from '@/lib/analytics/research';
 function PanelGrip({label,value,min,max,scale=1,readValue,onChange}:{label:string;value:number;min:number;max:number;scale?:number|(()=>number);readValue?:()=>number;onChange:(n:number)=>void}){
  const start=useRef<{x:number;value:number}|null>(null);
  const apply=(n:number)=>onChange(Math.max(min,Math.min(max,n)));
@@ -25,6 +28,8 @@ const INFO_ORDER_BUSINESS:Key[]=['channel','supplier','company','biz','industry'
 const INFO_ORDER_DATES:Key[]=['date','first','next'];
 export function DbDetail({onStage,onAbsence,onLink,row,draft,onChange,onEdit,onResult,onRegister,onOpen,onClose,onDelete,onRestored,onAsInfo,onInflowChange,callBar,bookMeeting=false}:{/** 표에서 컨택결과 「미팅예약」을 골라 열었다 — 미팅예약 칸부터 연다(2026-11-08). */bookMeeting?:boolean;/** 통화 정리(켜진 사람만) — 전화 걸기·녹음 올리기 줄. */callBar?:React.ReactNode;onStage?:(stage:DbSheetManualStage)=>Promise<unknown>;onAbsence?:(entry:DbSheetAbsence,remove?:boolean)=>Promise<unknown>;onLink?:(meetingId:string|null)=>Promise<unknown>;row:Row;draft:ContactDraft;onChange:(v:ContactDraft)=>void;onEdit:(k:Key,v:string)=>void;onResult:(v:string,date:string)=>void;onRegister:()=>void;onOpen:()=>void;onClose:()=>void;onDelete:()=>void;onAsInfo:(v:{asReceived?:boolean;asNote?:string})=>void;onRestored?:()=>void|Promise<void>;onInflowChange?:(value:boolean)=>Promise<void>}){
  const [book,setBook]=useState(bookMeeting);
+ // 맞춤검색엔진 서랍(2026-11-30 belie) — 이 업체의 기록(업체정보 + DB 칸)으로 검색 칸을 채워 연다.
+ const [research,setResearch]=useState(false);
  const [contact,setContact]=useState(bookMeeting||meetingUnregistered(row));
  // 미팅예약은 결과만 따로 저장하지 않는다 — 미팅예약 칸을 열고 예약 등록이 결과까지 함께 저장한다(2026-11-08 belie).
  const pickResult=(v:string,date:string)=>{if(v==='컨택진행'&&!row.meetingId){setBook(true);setContact(true);return;}setBook(false);onResult(v,date);};
@@ -57,7 +62,7 @@ export function DbDetail({onStage,onAbsence,onLink,row,draft,onChange,onEdit,onR
  const memo=memoSuggestion(row,todayKST());
  return <dialog ref={dialogRef} className="sheet-overlay sheet-detail-overlay top-layer-plain" aria-modal="true" aria-label="DB정보" onCancel={onCancel} onClose={onDialogClose} onPointerDown={e=>{downOnBackdrop.current=e.target===e.currentTarget;}} onClick={e=>{const onBackdrop=e.target===e.currentTarget&&downOnBackdrop.current;downOnBackdrop.current=false;if(onBackdrop)finishClose();}}><PortalTargetContext.Provider value={host}><section className={`db-detail-shell focus:outline-none ${contact?'with-contact':''}`} ref={shell} tabIndex={-1} style={{"--db-panel-width":`${contact?left+right+1:left}px`,"--db-left-width":`${left}px`,"--db-right-width":`${right}px`} as React.CSSProperties}>
   <div className="db-outer-grip"><PanelGrip label="좌열 왼쪽 바깥 테두리 너비 조절" value={left} readValue={()=>left} min={360} max={maxLeft} scale={-1} onChange={changeLeft}/></div>
-  <header className="db-detail-header"><div><span className="sheet-eyebrow">DB정보</span><div className="db-detail-title"><h2>{row.company}</h2></div></div><button className="sheet-text-btn db-width-toggle" disabled={maxLeft<=440} onClick={()=>changeLeft(left<=440?640:440)}>{left<=440?"기본 너비":"좁게 보기"}</button>{/* 유입 반영은 닫기 바로 왼쪽, 세로선으로 구분(2026-11-01 belie). */}<div className="db-title-inflow"><span>유입 반영</span><InflowStatusCell row={row} onToggle={onInflowChange} onPendingChange={setWriting}/></div><button className="sheet-btn" disabled={writing} aria-label="DB정보 닫기" onClick={finishClose}>✕</button></header>
+  <header className="db-detail-header"><div><span className="sheet-eyebrow">DB정보</span><div className="db-detail-title"><h2>{row.company}</h2><button type="button" className="sheet-text-btn db-research-btn" onClick={()=>setResearch(true)}><ScanSearch size={15} strokeWidth={1.75} aria-hidden="true"/>사전조사</button></div></div><button className="sheet-text-btn db-width-toggle" disabled={maxLeft<=440} onClick={()=>changeLeft(left<=440?640:440)}>{left<=440?"기본 너비":"좁게 보기"}</button>{/* 유입 반영은 닫기 바로 왼쪽, 세로선으로 구분(2026-11-01 belie). */}<div className="db-title-inflow"><span>유입 반영</span><InflowStatusCell row={row} onToggle={onInflowChange} onPendingChange={setWriting}/></div><button className="sheet-btn" disabled={writing} aria-label="DB정보 닫기" onClick={finishClose}>✕</button></header>
   <div className="db-detail-columns"><section className="db-info-pane">
    {/* 칸 순서(2026-10-25·26 belie 확정): 공급처 → 사업자 → 매출·필요자금·주소 → 대표자 → 체납 → 원본 메모 → 날짜 셋(강조, 유입 › 최초상담 › 다음 연락) → 컨택결과 묶음. */}
    <div className="db-info-fields">{INFO_ORDER_BUSINESS.map(k=>columns.find(c=>c.key===k)!).map(infoField)}</div>
@@ -67,5 +72,5 @@ export function DbDetail({onStage,onAbsence,onLink,row,draft,onChange,onEdit,onR
    <div className="db-contact-bottom">{callBar}<label className="db-note-label db-contact-memo">상담메모<textarea aria-label="상담메모" className="sheet-input" rows={2} placeholder="통화 내용·요청사항" value={draft.note} onChange={e=>onChange({...draft,note:e.target.value})}/></label>{onAbsence&&row.result==='부재'&&<AbsenceLog row={row} onAbsence={onAbsence} suggested={memo.absenceDates}/>}<DbContactActions suggestion={memo.result} onNext={v=>onEdit('next',v)} row={row} contact={contact} onResult={pickResult} onAsInfo={onAsInfo} onToggleContact={()=>setContact(!contact)} onStage={onStage}/>{onLink&&<MeetingLinkPanel row={row} onLink={onLink}/>}</div>
    <div className="db-detail-bottom-actions"><button className="sheet-text-btn dbs-delete" onClick={onDelete}>삭제</button></div>
   </section>{contact&&<div className="db-split-grip"><PanelGrip label="우열 중앙 경계 너비 조절" value={right} readValue={()=>right} min={400} max={maxRight} scale={-1} onChange={changeRight}/></div>}{contact&&<section ref={contactPane} id="db-contact-pane" className="db-contact-pane"><div className="db-contact-header"><div><h3>업체정보 · 미팅예약</h3></div><button className="sheet-text-btn" onClick={()=>setContact(false)}>접기 <DisclosureChevron open /></button></div><ContactPanel onRestored={onRestored} onMeetingSaved={()=>{void onRestored?.();}} showContact={false} onCompany={v=>onEdit("company",v)} row={row} draft={draft} onChange={onChange} onResult={pickResult} onRegister={onRegister} onOpen={onOpen} book={book}/></section>}</div>
- </section></PortalTargetContext.Provider></dialog>;
+ </section>{research&&<ResearchDrawer initial={queryFromRecord(row.company,draft.ci,row)} onClose={()=>setResearch(false)}/>}</PortalTargetContext.Provider></dialog>;
 }

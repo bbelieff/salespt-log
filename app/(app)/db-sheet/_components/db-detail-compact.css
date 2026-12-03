@@ -99,3 +99,6 @@ body.db-sheet-route .db-detail-shell .db-info-dates .db-date-head{flex-wrap:wrap
 @container (min-width:520px){body.db-sheet-route .db-detail-shell .db-info-dates>label:not(:last-child)::after{grid-row:2/3;grid-column:1/2;top:50%;bottom:auto;transform:translateY(-50%)}}
 @media(max-width:699px){.db-date-head{min-height:26px}}
 .db-next-hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 사전조사(맞춤검색엔진 서랍, 2026-11-30) — 업체명 옆 글자 버튼. */
+.db-research-btn{display:inline-flex;align-items:center;gap:4px;flex:none}

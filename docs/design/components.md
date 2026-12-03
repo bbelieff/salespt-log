@@ -1897,7 +1897,7 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
   1. 이어지는 전환 `useZoneTransition`: View Transitions(`document.startViewTransition` + `flushSync`). 펼침/접기·0건 접힘(과 반대)은 구역 상자까지(`html.tz-vt.tz-vt-zone`), 칩·단계 필터는 줄만(`html.tz-vt`) — 남는 줄은 미끄러지고 빠지는 줄은 사라지고 새 줄은 나타난다. 240ms `cubic-bezier(0.2, 0.8, 0.2, 1)`. 전환 중에만 클래스가 붙고 root 는 전환에서 뺀다(페이지 전체 깜빡임 없음, 다른 화면 영향 없음). 줄 이름 = `followUpTransitionName(item.key)`, 앞쪽 6줄만. 연타하면 앞 전환을 건너뛴다. **미지원 브라우저·동작 줄이기 = 즉시 전환.** 구역 아래 구역들은 전환에 넣지 않아 높이가 바뀌면 즉시 옮겨 간다.
      - 구역 높이가 바뀌는 전환(`tz-vt-zone`)에서는 구역 아래 묶음도 이름을 받아 함께 움직인다(2026-11-25): 대시보드 page 의 `data-tz-after="1~5"`(폰 매출 띠·성과 제목·성과 묶음·차트·수료생 목표) + `.push-prompt`. 순번은 겹치면 안 된다(겹치면 전환 전체 취소 — 시험으로 고정).
      - 좁혀 둔 조건(칩·단계)에 맞던 일이 조회 변화로 하나도 안 남으면 조건을 풀고 목록을 접는다(2026-11-25). 사용자가 직접 고른 0건 조건은 그대로 두고 「전체」 안내를 보여 준다.
-  2. 선택 바탕이 옮겨 가는 칩 `useSlidingThumb` + `components/motion/sliding-thumb.css`: 눌린 칩의 자리·크기를 재서 표시(`.slide-thumb`, 장식 `aria-hidden`)를 옮긴다(transform·width·height 220ms, 동작 줄이기 = 즉시). 층 = 칩 흰 바탕(`::before`) → 표시 → 글자, 칩 묶음은 `position:relative; isolation:isolate`. 못 재면 표시 없이 칩이 제 바탕을 쓴다. 적용: 급한 정도 칩(`data-tone="ink"`), 대시보드 기간 칩(`PeriodPicker slidingIndicator`, `data-tone="accent"` — **기본 꺼짐**, 실무/수납·DB관리 유입일은 그대로).
+  2. 선택 바탕이 옮겨 가는 칩 `useSlidingThumb` + `components/motion/sliding-thumb.css`: 눌린 칩의 자리·크기를 재서 표시(`.slide-thumb`, 장식 `aria-hidden`)를 옮긴다(transform·width·height 220ms, 동작 줄이기 = 즉시). 층 = 칩 흰 바탕(`::before`) → 표시 → 글자, 칩 묶음은 `position:relative; isolation:isolate`. 못 재면 표시 없이 칩이 제 바탕을 쓴다. 적용: 급한 정도 칩(`data-tone="ink"`), 대시보드 기간 칩(`PeriodPicker slidingIndicator`, `data-tone="accent"` — **기본 꺼짐**, 실무/수납·DB관리 유입일은 그대로). 기간 칩(`PeriodPicker slidingIndicator`)은 칩만 제 묶음(`[data-period-chips]`, `relative isolate`)으로 싸고 날짜 입력은 그 밖에 둔다 — 격리된 층 안에 두면 달력(`.date-pop`)이 갇혀 아래 「오늘 챙길 일」 구역에 가린다(2026-12-01 수정).
   - 0건이 된 순간의 체크는 기존 `fx-check-pop`.
 - **DashboardActionOverview**: 「성과」 묶음만 — DOM 순서 주간 목표 → 진행건(PC 숨김) → 생산성. PC 2단(`repeat(2, minmax(0,1fr))`). 수료생 예외(목표 카드 접힘·폰은 맨 아래) 유지.
 
@@ -2027,9 +2027,23 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 | **BizplanFiles** | 「1. 자료 올리기」 — 필수 6칸 + 추가 자료(여러 파일, 칸별 목록·빼기). 빈 필수 칸은 점선 회색, 맨 아래 빌더 줄(공식 판 자동 포함 / 준비 중이면 amber 점선). |
 | **BizplanOcr** | 「서류에서 숫자 읽기」(2026-11-24) — 사업자등록증·재무제표·부가세 칸의 사진·PDF 를 기존 서류 OCR(`lib/document-ocr`, 브라우저 안)로 읽어 팩트시트 칸 제안 목록(체크박스·지금 적힌 값·경고·파일 이름)을 보여 주고 「고른 N칸 채우기」. 빈칸만 기본 체크, 진행 막대(blue-700)·「그만 읽기」. 같은 파일은 다시 읽지 않는다(WeakMap). 변환 = `lib/document-ocr/bizplan-map.ts`, 실행 = `components/bizplan/ocr-run.ts`. |
 | **BizplanFactsForm** | 「2. 팩트시트」 — 회사 7칸, 재무 3개년 + 부가세 과세표준 표(백만원, 1280 미만은 칸 `w-24` 가로 넘김, 매출·과세표준 ▲초록 ▼빨강 증감), 매출처·매입처 TOP3, 신청 자금, 매출 흐름 선택, 주안점. |
-| **BizplanKitPanel** | 「사업계획서 만들기」(2026-11-24 개편) — 「추가 비용 0원」 한 줄 + ②③ 준비 중 한 줄, 빠진 것 목록(팩트시트를 하나라도 채웠을 때만), 「자료 꾸러미 받기 (ZIP)」(300MB 넘으면 잠김), Claude·ChatGPT 탭별 번호 6단계(꾸러미 받기→압축 풀기→새 대화→파일 전부 넣기→「실행」→답하기, 5번 강조), 「실행」이 안 먹힐 때 「지시문 복사」 보조 링크, 공식 빌더 판·인터뷰지 양식·관리자 폴더 링크. |
-| **BizplanShowcase** | 「이렇게 만들어져요」 예시 진열대(2026-11-24) — 어두운 띠(slate-950 + 인디고 빛) 위에 공식 빌더로 만든 가상 회사 예시 PPT 슬라이드 그림이 3D 로 겹쳐 자동 넘김(마우스를 좌우로 움직이면 위치에 맞춰 1장→마지막 장 스크러빙·기울임·스와이프·이전/다음·진행 막대·장마다 「왜 이 장」 한 줄), 아래 결과물 카드 3개(PPT·슬라이드별 설명 워드·현장클리닉 보고서 — 실제 문서 그림 + 「받기」, 그림을 누르면 AppDialog 바둑판 미리보기 → 한 장 크게·이전/다음·받기). 움직임 줄이기면 3D·자동 넘김 끔. 목록 `lib/config/bizplan-sample.ts`, 파일 `public/bizplan-samples/`. |
+| **BizplanKitPanel** | 「사업계획서 만들기」(2026-11-24 개편, 2026-11-25 PC 두 칸: 왼쪽 받기·오른쪽 6단계) — 「추가 비용 0원」 한 줄 + ②③ 준비 중 한 줄, 빠진 것 목록(팩트시트를 하나라도 채웠을 때만), 「자료 꾸러미 받기 (ZIP)」(300MB 넘으면 잠김), Claude·ChatGPT 탭별 번호 6단계(꾸러미 받기→압축 풀기→새 대화→파일 전부 넣기→「실행」→답하기, 5번 강조), 「실행」이 안 먹힐 때 「지시문 복사」 보조 링크, 공식 빌더 판·인터뷰지 양식·관리자 폴더 링크. |
+| **BizplanShowcase** | 「이렇게 만들어져요」 예시 진열대(2026-11-24, 2026-11-25 PC 두 칸: 왼쪽 슬라이드 크게·오른쪽 결과물 3개 세로, 한 화면에 들어오게. 2026-11-26 와이드(1280+)는 본문 폭 가득 — 슬라이드·카드 미리보기 확대) — 어두운 띠(slate-950 + 인디고 빛) 위에 공식 빌더로 만든 가상 회사 예시 PPT 슬라이드 그림이 3D 로 겹쳐 자동 넘김(마우스를 좌우로 움직이면 위치에 맞춰 1장→마지막 장 스크러빙·기울임·스와이프·이전/다음·진행 막대·장마다 「왜 이 장」 한 줄), 아래 결과물 카드 3개(PPT·슬라이드별 설명 워드·현장클리닉 보고서 — 실제 문서 그림 + 「받기」, 그림을 누르면 AppDialog 바둑판 미리보기 → 한 장 크게·이전/다음·받기). 움직임 줄이기면 3D·자동 넘김 끔. 목록 `lib/config/bizplan-sample.ts`, 파일 `public/bizplan-samples/`. |
 | **pack-client** | 꾸러미 만들기(공식 파일 받아 `zip-store` 로 묶기)·파일 저장·양식 받기. 화면이 쓰는 타입(`KitInfo`·`SlotFiles`). |
+
+## 맞춤검색엔진 (2026-11-30, `components/research/`)
+
+`/work-tools/research`(업무도구 사이드 행 「맞춤검색엔진」, ScanSearch 아이콘) · [plan](../plans/active/research-engine.md). 미팅 전 업체 사전조사 — 조건 하나로 열한 분야(사업자정보 · 뉴스 7칸: 이 회사·업계 동향·정부 시각·원가 부담·위험 신호·여론·소비자·지역이슈 · 공고 3칸: 지자체사업·정부지원사업·정책자금)를 따로 부르고 따로 그린다(뉴스 주제 칸 belie 2026-12-03). 설명 문구 없음(belie 2026-11-30 문구 다이어트 — 「규칙 기반」「심사 결과 아님」「왜 이렇게」 같은 줄을 두지 않는다). 상태 칩은 `rounded px-1.5 py-0.5 text-px-11 font-bold ring-1`(맞음 emerald · 확인 필요 amber · 소진 임박 rose · 멈춤 slate).
+
+| 컴포넌트 | 설명 |
+|---|---|
+| **ResearchPanel** | 업무도구 화면 본문(시안 B). 위 `surface-panel` = 검색 조건(검색 뒤 한 줄로 접힘), 아래 `surface-panel` = PC 는 ResearchWorkbench, `pc` 미만은 ResearchStack. 서랍의 「전체 화면으로」가 `sessionStorage`(`research:handoff`)에 맡긴 조건으로 시작. 검색 전에는 조건 판만. |
+| **ResearchForm · ResearchSummary** | 조건 칸 — 업체명 · 사업자번호(검증식이 틀리면 rose 테두리) · 지역(시·도/시·군·구 select) · 개인/법인(두 칸 토글) · 업종(대분류 select + 종목 글) · 아이템 · 연매출 · 신용점수 · 추가 키워드(칩, Enter/쉼표로 더하고 ✕·Backspace 로 빼기, 모두 AND — PC 는 한 줄 전체). 「DB에서 불러오기」(보조) + 「검색」(`btn-depth-blue`). `narrow` = 서랍 두 칸. Summary = 칩 한 줄 + 「조건 수정」. |
+| **ResearchWorkbench** | PC 작업대 — 분야(왼쪽 `w-52`, 이름 + 건수/상태 칩, 도착 전 회전 표시, 업체·뉴스·공고 묶음 사이 가는 선 `GROUP_START`) → 결과(가운데) → 공고 상세(오른쪽 `w-80`/wide `w-96`: 판정·기관·제목·지역·대상·한도·금리·마감·신청·성격, 확인 필요면 「확인할 것」, 「원문」). 한 판 안에서 세로선으로만 나눈다. 기본 분야 = 정책자금. |
+| **ResearchStack** | 서랍·폰 — 분야 줄(열한 줄)을 접었다 편다(`DisclosureChevron`), 줄 머리에 건수·상태. |
+| **ResearchDrawer** | 시안 C 서랍(오른쪽 `max-w-md`, 280ms 밀려 들어옴·동작 줄이기면 없음). DB정보 창 머리 「사전조사」와 주간보드 미팅 창 「업체정보 \| 길찾기 \| 사전조사」가 연다 — 기록된 업체정보(`queryFromRecord`)로 칸을 채운 채 열리고 「검색」을 누르면 돈다. 「전체 화면으로」·닫기. `role=dialog` + Esc 전파 멈춤(주간보드 창이 함께 닫히지 않게). |
+| **ResearchDbPicker** | 「DB에서 불러오기」 창 — `GET /api/db-sheet` 목록(최근 유입순 80곳, 업체명·대표자·사업자번호로 찾기). 고르면 업체정보(미팅이 연결되면 미팅 업체정보) + DB 칸으로 조건을 채우고 닫힌다. |
+| **ResearchParts** | 결과 조각 — `ToneChip`·`VerdictBadge`·`GrantRow`(배지·제목·「지역 · 한도 · 마감 D-n」·확인 필요 이유 한 줄)·`NewsRow`(출처 도메인·날짜·제목·요약 2줄, 원문 새 탭 — 뉴스 목록 위 「검색어 ○○」 줄, 넓혀 채운 기사는 가는 선 아래 「업종으로 넓혀서 ○○」(업계 동향)·「넓혀서 ○○」(주제 칸) 줄과 따로 목록)·`BusinessView`(국세청 · 국민연금 가입 사업장 · 기업정보 바로가기 사람인/잡코리아 — 사업자번호 웹 검색은 2026-12-03 뺌)·`MissLine`(멈춘 이유 + 오류면 「다시」)·`DomainContent`. 화면 모델은 `research-view.ts`. 분야 아이콘 — 이 회사 Newspaper · 업계 동향 TrendingUp · 정부 시각 Scale · 원가 부담 Coins · 위험 신호 ShieldAlert · 여론·소비자 MessageCircle. |
 
 ## 트레이닝일지 (2026-10-30)
 

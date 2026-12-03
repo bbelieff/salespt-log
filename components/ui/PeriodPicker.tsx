@@ -26,7 +26,8 @@ interface Props {
   /** Separate-range callers opt out; all existing callers retain inline inputs. */
   showRangeInputs?: boolean;
   /**
-   * 선택 바탕이 옆 칩으로 미끄러진다(대시보드 맨 위 띠, 2026-11-24). 켜려면 칩을 감싼 부모가 `position: relative` 여야 한다.
+   * 선택 바탕이 옆 칩으로 미끄러진다(대시보드 맨 위 띠, 2026-11-24). 켜면 칩만 제 묶음(`relative isolate`)으로 싼다.
+   * 날짜 입력은 그 묶음 밖에 둔다 — 격리된 층 안에 있으면 달력(.date-pop)이 갇혀 아래 구역에 가린다(2026-12-01).
    * 기본은 꺼짐 — 다른 화면(실무/수납 성과 요약·DB관리 유입일)은 모양·동작이 그대로다.
    */
   slidingIndicator?: boolean;
@@ -36,8 +37,8 @@ export default function PeriodPicker({ period, from, to, onPeriod, onFrom, onTo,
   const slide = useSlidingThumb();
   return (
     <>
-      {slidingIndicator && <span ref={slide.thumb} className="slide-thumb" data-tone="accent" data-on={slide.on ? "" : undefined} style={slide.style} aria-hidden />}
-      {ORDER.map((p) => (
+      {(() => {
+        const chips = ORDER.map((p) => (
         <button
           key={p}
           data-period={p}
@@ -48,7 +49,11 @@ export default function PeriodPicker({ period, from, to, onPeriod, onFrom, onTo,
         >
           {labels?.[p] ?? PERIOD_LABEL[p]}
         </button>
-      ))}
+      ));
+        return slidingIndicator
+          ? <span data-period-chips className="relative isolate flex flex-wrap items-center gap-1.5"><span ref={slide.thumb} className="slide-thumb" data-tone="accent" data-on={slide.on ? "" : undefined} style={slide.style} aria-hidden />{chips}</span>
+          : chips;
+      })()}
       {period === "custom" && showRangeInputs && (
         <>
           <DateInputCustom compact clearable ariaLabel="조회 시작일" value={from} onChange={onFrom} className="h-7 !w-32 shrink-0 !rounded-md !border-slate-200 !px-1.5" />

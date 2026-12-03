@@ -34,7 +34,7 @@ export function followUpPhoneReason(item: FollowUpItem): { text: string; late: b
 }
 
 /**
- * 펼친 상세 —「이 일이 뜬 이유」(이유 목록)와 「정보」(이름표 위·값 아래 칸)를 나눠 보여 준다. 같은 말을 두 번 쓰지 않는다.
+ * 펼친 상세 — 「이 일이 뜬 이유」(이유 목록)와 「정보」(이름표 위·값 아래 칸)를 나눠 보여 준다. 같은 말을 두 번 쓰지 않는다.
  * 할 일 줄(FollowUpRow)과 「예정된 일」 창(FollowUpsDetailPanel)이 같이 쓴다. lead 는 정보 맨 앞에 더할 칸(창은 표가 잘려 업체·할 일을 다시 보인다).
  */
 export function FollowUpDetail({ item, lead = [] }: { item: FollowUpItem; lead?: Array<{ label: string; value: string }> }) {
