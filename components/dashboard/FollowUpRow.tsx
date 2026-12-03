@@ -2,9 +2,10 @@
 /**
  * 할 일 구역의 한 줄 — 밀린 날수 배지 · (PC) 종류 칩 · 업체명(줄바꿈) · 해야 할 일 · 「STEP n 단계 · 기준일 · 기관」 · (넓은 PC) 이유 칩 · 「열기」.
  * 폰(1024px 미만)은 배지 + 「업체 · 할 일 · 왜 떴는지」 세 줄짜리 링크(.tz-tap) 하나만 보인다 — 펼침·「열기」 없음(2026-12-02).
+ * inline(대시보드 페이지가 넘겨 줌)이 있는 줄은 「결과 입력」 단추로 그 자리에서 입력칸을 펼친다 — 폰은 줄 전체가 그 단추(2026-12-03).
  * 줄 하나가 컴포넌트 하나이고 key 는 item.key 로 고정이다 — 이어지는 전환(useZoneTransition)이 줄마다 고유 이름으로 자리를 잇는다.
  */
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowRightCircle, ArrowUpRight, CalendarDays, ChevronRight, PencilLine, Phone, SquareCheck, Users, type LucideIcon } from "lucide-react";
@@ -56,7 +57,7 @@ export function FollowUpDetail({ item, lead = [] }: { item: FollowUpItem; lead?:
   </div>;
 }
 
-export default function FollowUpRow({ item, primary, expanded, onToggle, transitionName }: {
+export default function FollowUpRow({ item, primary, expanded, onToggle, transitionName, inline, acting = false, onAct }: {
   item: FollowUpItem;
   /** 목록 맨 윗줄만 주 버튼. */
   primary: boolean;
@@ -64,11 +65,20 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
   onToggle: () => void;
   /** 이어지는 전환용 고유 이름(useZoneTransition) — 화면에 그려진 앞쪽 줄에만 준다. 전환이 도는 동안에만 CSS 가 쓴다. */
   transitionName?: string;
+  /** 그 자리에서 끝내는 입력칸(지금은 미팅 결과 입력) — 없으면 예전처럼 「열기」로 해당 탭에 간다. */
+  inline?: ReactNode;
+  acting?: boolean;
+  onAct?: () => void;
 }) {
   const context = item.facts.find(f => /기관/.test(f.label))?.value ?? item.facts.find(f => /상태/.test(f.label))?.value;
   const kind = followUpWorkKind(item), KindIcon = WORK_KIND_ICON[kind], chips = followUpReasonChips(item);
   const due = item.dueISO ? `기준일 ${item.dueISO.slice(5).replace("-", ".")}` : "날짜 확인";
   const phone = followUpPhoneReason(item);
+  const tapText = <span className="tz-tap-text">
+    <strong>{item.company}</strong>
+    <span>{item.action}</span>
+    <small data-late={phone.late || undefined}>{phone.text}</small>
+  </span>;
   return <li className="tz-row" data-group={item.group} data-expanded={expanded} style={transitionName ? { "--tz-vt-name": transitionName } as CSSProperties : undefined}>
     <span className="ft-badge" data-tone={item.group}>{followUpBadgeLabel(item.badge)}</span>
     {/* 종류 칩 — PC 에서만(폰 줄은 이미 세 줄 높이). 색 없이 아이콘 + 두세 글자, 같은 폭이라 세로로 훑는다. */}
@@ -82,16 +92,15 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
     </button>
     {/* 이유 칩 — 넓은 PC 에서만, 최대 두 개. 좁으면 빠지고 줄을 펼치면 전부 보인다. */}
     {chips.length > 0 && <span className="tz-reasons" aria-label="이 일이 생긴 이유">{chips.map(chip => <span key={chip}>{chip}</span>)}</span>}
-    <Link href={item.href as Route} className={primary ? "tz-go btn-depth-blue" : "tz-go"} aria-label={`${item.company} ${item.action} 열기`}>열기<ArrowUpRight size={13} aria-hidden /></Link>
+    {inline ? <button type="button" className={primary || acting ? "tz-go btn-depth-blue" : "tz-go"} aria-expanded={acting} onClick={onAct}>결과 입력<DisclosureChevron open={acting} /></button>
+      : <Link href={item.href as Route} className={primary ? "tz-go btn-depth-blue" : "tz-go"} aria-label={`${item.company} ${item.action} 열기`}>열기<ArrowUpRight size={13} aria-hidden /></Link>}
     {/* 폰 줄(1024px 미만) — 펼침·「열기」 대신 줄 전체가 링크. 업체 · 할 일 · 왜 떴는지 세 줄. PC 에서는 숨긴다. */}
-    <Link href={item.href as Route} className="tz-tap" aria-label={`${item.company} ${item.action} 열기`}>
-      <span className="tz-tap-text">
-        <strong>{item.company}</strong>
-        <span>{item.action}</span>
-        <small data-late={phone.late || undefined}>{phone.text}</small>
-      </span>
-      <ChevronRight size={16} aria-hidden />
-    </Link>
+    {inline ? <button type="button" className="tz-tap" aria-expanded={acting} onClick={onAct}>{tapText}<DisclosureChevron open={acting} /></button>
+      : <Link href={item.href as Route} className="tz-tap" aria-label={`${item.company} ${item.action} 열기`}>{tapText}<ChevronRight size={16} aria-hidden /></Link>}
     {expanded && <FollowUpDetail item={item} />}
+    {inline && acting && <div className="tz-inline" role="region" aria-label={`${item.company} ${item.action}`}>
+      {inline}
+      <Link href={item.href as Route} className="tz-inline-open">일정·계약 탭에서 보기<ArrowUpRight size={13} aria-hidden /></Link>
+    </div>}
   </li>;
 }

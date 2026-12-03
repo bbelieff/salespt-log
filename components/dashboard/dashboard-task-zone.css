@@ -204,3 +204,12 @@ html.tz-vt:not(.tz-vt-zone)::view-transition-old(*) { animation-duration:120ms; 
    무지개 빛 번짐(테두리 밖 23px)은 잘리지 않게 여유를 둔다. */
 html.tz-vt::view-transition-group(tz-zone) { overflow:clip; overflow-clip-margin:24px; }
 html.tz-vt::view-transition-old(tz-zone), html.tz-vt::view-transition-new(tz-zone) { height:100%; object-fit:none; object-position:top center; }
+
+/* 줄 안에서 끝내는 입력칸(2026-12-03, FollowUpRow inline) — 일정·계약 탭 미팅 창 본문(week-board.css)을 그대로 넣는다.
+   폰·PC 모두 보인다. 폰 줄의 .tz-tap::after(줄 전체 누름 영역)가 입력칸을 덮지 않게 위로 올린다. */
+.tz-inline { position:relative; z-index:1; grid-column:1 / -1; border:1px solid var(--ui-border); border-radius:12px; background:var(--ui-surface); padding:4px 14px 12px; }
+.tz-inline .wb-presets { display:flex; flex-wrap:wrap; gap:8px; }
+.tz-inline-open { display:flex; align-items:center; justify-content:center; gap:4px; margin-top:6px; min-height:32px; color:var(--ui-text-subtle); font-size:calc(max(11, var(--ui-fs-floor, 0)) * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; }
+.tz-inline-open:hover { color:var(--ui-accent-strong); }
+button.tz-tap { width:100%; text-align:left; }
+@media (min-width:1024px) { .tz-row > .tz-inline { grid-column:3 / -1; max-width:34rem; } }
