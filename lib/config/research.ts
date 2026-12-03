@@ -85,5 +85,14 @@ export const FOREIGN_TITLE =
  * 2026-12-03 운영 제목 실측: 같은 기사 12쌍 중 10쌍이 0.38 이상, 다른 기사 7쌍은 모두 0.32 이하(부산·충남 소방점검처럼 닮은 다른 사건).
  */
 export const NEWS_SAME_STORY = 0.35;
+/**
+ * 날짜가 가까운 같은 사건 — NEWS_NEAR_DAYS 일 안의 두 기사는 검색어(고른 제목에 다 든 말)를 뺀 제목 겹침이 NEWS_SAME_STORY_NEAR 이상이거나
+ * 같은 숫자(33곳·124억·7개사)가 들면 같은 사건. 2026-12-04 운영 제목 실측(검색어 뺌): 같은 무렵 같은 사건 11쌍 중 8쌍이 0.17~0.27, 나머지 중 2쌍은 같은 숫자,
+ * 같은 무렵 다른 기사 7쌍은 0~0.14 — 0.35 하나로는 「경기도 대형 베이커리 33곳 적발」이 한 칸에 4번 남았다.
+ */
+export const NEWS_NEAR_DAYS = 2;
+export const NEWS_SAME_STORY_NEAR = 0.15;
+/** 미팅 주제 칸·지역이슈는 이보다 오래된 기사(일)를 뺀다 — 2026-12-04 운영 실측: 여론 칸에 2014·2016년, 지역이슈에 2016~2018년 기사. */
+export const RESEARCH_TOPIC_MAX_DAYS = 365;
 /** 같은 검색어 뉴스 재사용 시간(초) — 저장 대신 짧은 캐시. */
 export const RESEARCH_NEWS_REVALIDATE = 600;

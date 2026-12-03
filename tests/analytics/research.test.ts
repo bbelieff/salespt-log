@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_QUERY, companyCore, companyLinks, compareGrant, dday, pickWorkplaces, toWorkplace, entityFromBizNo, formatBizNo, grantBucket, isValidBizNo, keywordHit, matchCompany,
   industryNewsPlan, industryQuery, newsItem, pickTopicNews, plainText, queryFromRecord, researchGrants, salesToMillion,
-  companyNewsWord, distinctStories, isForeignTitle, pickHeadlines, regionNewsPlan, regionStem, sameStory, topicNewsPlan, topicWord, widerWord,
+  companyNewsWord, distinctStories, isForeignTitle, pickHeadlines, regionNewsPlan, regionStem, sameStory, topicNewsPlan, topicNewsSince, topicWord, widerWord,
 } from "@/lib/analytics/research";
 import { toAnnouncement } from "@/lib/analytics/policy-announcement";
 import { PolicyNewsRow } from "@/types/policy-news";
@@ -168,6 +168,24 @@ describe("미팅 주제 칸(2026-12-03)", () => {
     expect(distinctStories([a, b, c], 5).map((i) => i.title)).toEqual([a.title, c.title]);
     expect(distinctStories([a, b, c], 1)).toEqual([a]);
     expect(distinctStories([b, c], 5, [a])).toEqual([c]); // 이미 고른 기사와 같은 사건도 뺀다
+  });
+  it("같은 사건 — 날짜가 이틀 안이면 검색어를 뺀 제목이 꽤 닮았거나 같은 숫자가 들어도 하나로, 멀면 따로(2026-12-04 운영 실측)", () => {
+    const a = n("가상도 대형 빵집 33곳 적발…불법행위 40건 확인", "2026-07-29");
+    const b = n("가상도 특사경, 대형 빵집 위법행위 무더기 적발", "2026-07-29"); // 빵집을 빼고 0.23
+    const d = n("원산지 속이고 소비기한 넘기고...대형 빵집 적발", "2026-07-30"); // 0.07 — 따로
+    expect(distinctStories([d, a, b], 5, [], "빵집").map((i) => i.title)).toEqual([d.title, a.title]);
+    expect(distinctStories([a, { ...b, date: "2026-05-02" }], 5, [], "빵집")).toHaveLength(2); // 석 달 떨어지면 따로
+    expect(distinctStories([a, { ...b, date: "" }], 5, [], "빵집")).toHaveLength(2); // 날짜를 모르면 가깝다고 보지 않는다
+    const x = n("[가상시] 일반기계부품 제조 7개사와 실크로드 시장 개척 외", "2026-05-09");
+    const y = n("가상시, 중동 무역사절단 파견...일반기계부품 분야 지역 7개사 참여", "2026-05-08"); // 덜 닮았지만 같은 7개사
+    expect(distinctStories([x, y], 5, [], "가상시 기계 부품")).toEqual([x]);
+    expect(distinctStories([x, { ...y, title: "가상시, 중동 무역사절단 파견...일반기계부품 분야 지역 업체 참여" }], 5, [], "가상시 기계 부품")).toHaveLength(2);
+    // 짧은 제목은 검색어만으로도 닮아 보인다 — 검색어를 빼고 재서 같은 날 다른 소식을 지우지 않는다
+    expect(distinctStories([n("예시정밀, 베트남 공장 착공"), n("예시정밀 신제품")], 5, [], "예시정밀")).toHaveLength(2);
+  });
+  it("주제 칸·지역이슈 기간 — 오늘에서 1년 전부터", () => {
+    expect(topicNewsSince("2026-12-04")).toBe("2025-12-04");
+    expect(topicNewsSince("")).toBe("");
   });
   it("제목 고르기 — 업종 말과 고르는 말이 함께 든 국내 기사만, 최근 것부터 · 이 회사는 해외도 남긴다", () => {
     const items = [

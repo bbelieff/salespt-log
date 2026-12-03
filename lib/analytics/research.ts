@@ -6,7 +6,7 @@
 import { deriveIndustry, grantProfile, 대분류_목록 } from "@/lib/analytics/company-grant";
 import { annualSalesMillion, birthYear, matchAnnouncement, wonToMillion, type GrantMatchCompany } from "@/lib/analytics/grant-match";
 import { isClosed, type PolicyAnnouncement } from "@/lib/analytics/policy-announcement";
-import { COMPANY_SEARCH_LINKS, FOREIGN_TITLE, NEWS_SAME_STORY, NEWS_TOPICS, NEWS_WIDER_BY_INDUSTRY, NEWS_WIDER_BY_TEXT, REGION_NEWS_HITS, REGION_NEWS_SEARCH, REGION_NEWS_SIDO_WORD } from "@/config/research";
+import { COMPANY_SEARCH_LINKS, FOREIGN_TITLE, NEWS_NEAR_DAYS, NEWS_SAME_STORY, NEWS_SAME_STORY_NEAR, NEWS_TOPICS, RESEARCH_TOPIC_MAX_DAYS, NEWS_WIDER_BY_INDUSTRY, NEWS_WIDER_BY_TEXT, REGION_NEWS_HITS, REGION_NEWS_SEARCH, REGION_NEWS_SIDO_WORD } from "@/config/research";
 import type { ResearchEntity, ResearchGrantItem, ResearchGrantList, ResearchLink, ResearchNewsItem, ResearchNewsTopic, ResearchQuery, ResearchWorkplace } from "@/types/research";
 
 // ── 사업자번호 ───────────────────────────────────────────
@@ -164,28 +164,51 @@ export function isForeignTitle(title: string): boolean {
   return FOREIGN_TITLE.test(title);
 }
 
-const bigrams = (title: string) => {
-  const s = title.replace(/[^가-힣A-Za-z0-9]/g, "").toLowerCase();
+const letters = (s: string) => s.replace(/[^가-힣A-Za-z0-9]/g, "").toLowerCase();
+/** 제목 두 글자 묶음 — drop 낱말(검색어처럼 고른 제목에 다 든 말)은 빼고, 빠진 자리를 건너 묶지 않는다. */
+const bigrams = (title: string, drop = "") => {
+  let s = letters(title);
+  for (const w of drop.split(/\s+/).map(letters).filter(Boolean)) s = s.split(w).join(" ");
   const out = new Set<string>();
-  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  for (const part of s.split(" ")) for (let i = 0; i < part.length - 1; i++) out.add(part.slice(i, i + 2));
   return out;
 };
-/** 언론사만 다른 같은 사건 기사인가 — 제목 두 글자 묶음 겹침(자카드)이 NEWS_SAME_STORY 이상. */
-export function sameStory(a: string, b: string): boolean {
-  const A = bigrams(a), B = bigrams(b);
+/** 제목 두 글자 묶음 겹침(자카드, 0~1). */
+function titleOverlap(a: string, b: string, drop = ""): number {
+  const A = bigrams(a, drop), B = bigrams(b, drop);
   let n = 0;
   for (const x of A) if (B.has(x)) n++;
   const union = A.size + B.size - n;
-  return union > 0 && n / union >= NEWS_SAME_STORY;
+  return union > 0 ? n / union : 0;
+}
+/** 언론사만 다른 같은 사건 기사인가 — 제목 두 글자 묶음 겹침(자카드)이 NEWS_SAME_STORY 이상. */
+export function sameStory(a: string, b: string): boolean {
+  return titleOverlap(a, b) >= NEWS_SAME_STORY;
 }
 
-/** 앞에서부터 limit 건 — 같은 원문·같은 사건(taken 포함)은 처음 것 하나만. */
-export function distinctStories(items: readonly ResearchNewsItem[], limit: number, taken: readonly ResearchNewsItem[] = []): ResearchNewsItem[] {
+const DAY_MS = 86_400_000;
+const FIGURE = /\d[\d,.]*\s*(?:개사|개소|곳|건|억|조|%)/g;
+const figures = (title: string) => new Set((title.match(FIGURE) ?? []).map((s) => s.replace(/[\s,]/g, "")));
+/**
+ * 같은 사건인가 — 같은 원문, 제목이 아주 닮았거나(sameStory), 날짜가 NEWS_NEAR_DAYS 일 안인데
+ * 검색어(shared)를 뺀 제목이 NEWS_SAME_STORY_NEAR 만큼 닮았거나 같은 숫자(33곳·124억)가 든다.
+ */
+function sameEvent(a: ResearchNewsItem, b: ResearchNewsItem, shared: string): boolean {
+  if (a.link === b.link || sameStory(a.title, b.title)) return true;
+  const gap = Math.abs(Date.parse(a.date) - Date.parse(b.date));
+  if (!(gap <= NEWS_NEAR_DAYS * DAY_MS)) return false; // 날짜를 모르면 NaN — 가깝다고 보지 않는다
+  if (titleOverlap(a.title, b.title, shared) >= NEWS_SAME_STORY_NEAR) return true;
+  const fa = figures(a.title);
+  return [...figures(b.title)].some((f) => fa.has(f));
+}
+
+/** 앞에서부터 limit 건 — 같은 원문·같은 사건(taken 포함)은 처음 것 하나만. shared = 고른 제목에 다 든 검색어(닮음을 잴 때 뺀다). */
+export function distinctStories(items: readonly ResearchNewsItem[], limit: number, taken: readonly ResearchNewsItem[] = [], shared = ""): ResearchNewsItem[] {
   const kept = [...taken];
   const out: ResearchNewsItem[] = [];
   for (const i of items) {
     if (out.length >= limit) break;
-    if (kept.some((k) => k.link === i.link || sameStory(k.title, i.title))) continue;
+    if (kept.some((k) => sameEvent(k, i, shared))) continue;
     kept.push(i);
     out.push(i);
   }
@@ -261,7 +284,13 @@ export function pickHeadlines(items: readonly ResearchNewsItem[], word: string, 
     const t = squash(i.title);
     return hasWords(i.title, word) && (hitKeys.length === 0 || hitKeys.some((h) => t.includes(h))) && (keepForeign || !isForeignTitle(i.title));
   });
-  return distinctStories([...fit].sort((a, b) => b.date.localeCompare(a.date)), limit, taken);
+  return distinctStories([...fit].sort((a, b) => b.date.localeCompare(a.date)), limit, taken, word);
+}
+
+/** 미팅 주제 칸·지역이슈에 남길 가장 오래된 날짜(YYYY-MM-DD) — 오늘에서 RESEARCH_TOPIC_MAX_DAYS 일 전. 오늘을 모르면 "" (거르지 않음). */
+export function topicNewsSince(today: string): string {
+  const t = Date.parse(today);
+  return Number.isNaN(t) ? "" : new Date(t - RESEARCH_TOPIC_MAX_DAYS * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** 낱말이 모두 들어 있나(띄어쓰기·대소문자 무시) — 「자동차 브래킷」은 「자동차용 강철 브래킷」에도 맞는다. */
@@ -282,7 +311,7 @@ export function pickTopicNews(items: readonly ResearchNewsItem[], phrase: string
   const newest = (a: ResearchNewsItem, b: ResearchNewsItem) => b.date.localeCompare(a.date);
   const inTitle = fresh.filter((i) => hasWords(i.title, phrase));
   const inSummary = fresh.filter((i) => !inTitle.includes(i) && squash(i.summary).includes(p));
-  return distinctStories([...inTitle.sort(newest), ...inSummary.sort(newest)], limit, taken);
+  return distinctStories([...inTitle.sort(newest), ...inSummary.sort(newest)], limit, taken, phrase);
 }
 
 const ENTITY: Record<string, string> = { "&quot;": '"', "&amp;": "&", "&lt;": "<", "&gt;": ">", "&#39;": "'", "&apos;": "'", "&nbsp;": " " };
