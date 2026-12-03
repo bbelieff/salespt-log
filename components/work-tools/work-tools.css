@@ -4,8 +4,8 @@
 /* 묶음 칩(2026-12-03) — 입체 아이콘 판과 같은 색, 점 + 이름. 사이드탭 묶음 칩과 같은 모양. */
 .wt-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:3px 10px 3px 8px; }
 .wt-chip::before { content:""; width:7px; height:7px; border-radius:999px; background:currentColor; opacity:.75; }
-.wt-chip[data-group="prepare"] { background:var(--ui-blue-25); color:var(--ui-blue-800); box-shadow:inset 0 0 0 1px var(--ui-blue-200); }
-.wt-chip[data-group="practice"] { background:var(--ui-emerald-50); color:var(--ui-emerald-800); box-shadow:inset 0 0 0 1px var(--ui-emerald-200); }
+.wt-chip[data-group="prepare"] { background:var(--ui-violet-50); color:var(--ui-violet-700); box-shadow:inset 0 0 0 1px var(--ui-violet-100); }
+.wt-chip[data-group="practice"] { background:var(--ui-rose-50); color:var(--ui-rose-700); box-shadow:inset 0 0 0 1px var(--ui-rose-200); }
 .wt-chip[data-group="learn"] { background:var(--ui-amber-50); color:var(--ui-amber-800); box-shadow:inset 0 0 0 1px var(--ui-amber-200); }
 .wt-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:0; padding:0; list-style:none; }
 .wt-grid > li { min-width:0; }
