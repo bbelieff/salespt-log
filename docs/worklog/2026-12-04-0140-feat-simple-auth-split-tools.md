@@ -5,3 +5,4 @@
 - 선행: 없음(master eab378fc 기준).
 - 검증: 관련 시험 6파일 통과·tsc, 라이브 셸 PC 1440 실화면.
 - 위험/복구: 새 주소 추가·표시만, 데이터·API 변경 없음. 문제 시 이 PR revert.
+- 추가(같은 PR): 사이드탭 메인은 4STEP — 단계 판·큰 행, 업무도구 묶음 접기(components/desktop/DesktopNav.tsx). 검증: 관련 시험·tsc, 라이브 셸 PC 1440 펼침·축소, 폰 375.

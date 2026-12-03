@@ -230,8 +230,12 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     ]);
     expect(links[2]!.getAttribute("href")).toBe("/weekly-goals");
     const tools = nav.querySelector('section[aria-label="업무도구"]')!;
-    expect(tools.className).toContain("rounded-xl");
-    expect(tools.className).toContain("bg-slate-200/65");
+    // 메인은 영업 4단계(belie 2026-12-04) — 단계는 판 하나에 큰 행, 업무도구는 바탕 없는 조용한 목록.
+    const stepPanel = nav.querySelector("[data-step-panel]")!;
+    expect(stepPanel.className).toContain("rounded-xl");
+    expect(stepPanel.querySelectorAll('a[aria-label^="STEP "]')).toHaveLength(4);
+    expect(stepPanel.querySelector("a")!.className).toContain("min-h-12");
+    expect(tools.className).not.toContain("bg-slate-200/65");
     // 맨 앞 = 「업무도구」 제목 줄(안내 페이지, belie 2026-12-03).
     expect(Array.from(tools.querySelectorAll("a")).map((link) => link.getAttribute("href"))).toEqual([
       "/work-tools", "/work-tools/research", "/payment/news", "/work-tools/simple-auth", "/work-tools/cert-docs", "/work-tools/business-plan", "/payment#drive-link", "/training-log", WORK_MANUAL_URL, SALESPT_CAFE_URL,
@@ -239,10 +243,32 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     // 쓰는 때 순서 묶음(belie 2026-12-03) — 안내 페이지와 같은 이름.
     expect(Array.from(tools.querySelectorAll("[data-tool-group]")).map((group) => group.getAttribute("aria-label"))).toEqual(["미팅 전 준비", "계약 후 실무", "배우고 묻기"]);
     // 묶음 칩 색 = 안내 페이지 아이콘 판 색(준비 파랑·실무 초록·배우기 주황).
-    expect(Array.from(tools.querySelectorAll("[data-tool-group] p > span")).map((chip) => chip.className.match(/bg-(\w+)-50/)?.[1])).toEqual(["blue", "emerald", "amber"]);
+    // 묶음 색 = 안내 페이지 아이콘 판 색(준비 파랑·실무 초록·배우기 주황) — 사이드탭에서는 점만.
+    expect(Array.from(tools.querySelectorAll("[data-tool-group] button > span[aria-hidden]")).map((dot) => dot.className.match(/bg-(\w+)-500/)?.[1])).toEqual(["blue", "emerald", "amber"]);
     expect(Array.from(tools.querySelectorAll('[data-tool-group="practice"] a')).map((link) => link.getAttribute("aria-label"))).toEqual(["공동인증 서류 조회", "사업계획서 작성도구", "구글드라이브 — 연결 필요"]);
     // 간편인증 = 미팅 전 준비, 공동인증 = 계약 후 실무 — 한 화면이지만 사이드바에서는 따로(belie 2026-12-04).
     expect(Array.from(tools.querySelectorAll('[data-tool-group="prepare"] a')).map((link) => link.getAttribute("aria-label"))).toEqual(["맞춤검색엔진", "정책자금뉴스", "간편인증 서류 조회"]);
+  });
+
+  it("업무도구 묶음은 기본 닫힘 — 지금 보는 도구가 든 묶음은 열리고, 눌러 연 묶음은 기억한다", () => {
+    localStorage.removeItem("salespt:desktop-nav:tool-groups");
+    state.pathname = "/work-tools/cert-docs";
+    render(createElement(DesktopNav));
+    const list = (id: string) => host.querySelector<HTMLElement>(`#nav-tools-${id}`)!;
+    const btn = (label: string) => host.querySelector<HTMLButtonElement>(`[data-tool-group][aria-label="${label}"] button`)!;
+    expect(list("prepare").hidden).toBe(true);
+    expect(list("practice").hidden).toBe(false);
+    expect(btn("계약 후 실무").getAttribute("aria-expanded")).toBe("true");
+    expect(btn("미팅 전 준비").getAttribute("aria-expanded")).toBe("false");
+    act(() => btn("미팅 전 준비").click());
+    expect(list("prepare").hidden).toBe(false);
+    expect(JSON.parse(localStorage.getItem("salespt:desktop-nav:tool-groups")!)).toEqual(["prepare"]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    state.pathname = "/dashboard";
+    render(createElement(DesktopNav));
+    expect(list("prepare").hidden).toBe(false);
+    expect(list("learn").hidden).toBe(true);
   });
 
   it("축소 시 단계 숫자와 전체 접근성 이름을 유지하고 다시 열어도 축소 상태를 복원한다", () => {

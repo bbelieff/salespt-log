@@ -1696,7 +1696,8 @@ button:focus, input:focus, select:focus {
 - **업무도구 상자 제목 줄**(2026-12-03 belie): 「업무도구 · 전체 보기 ›」가 `/work-tools` 안내 페이지 링크(SideLink, 그 페이지에 있으면 흰 바탕·파랑 글자). 접힌 사이드바에서는 상자 맨 위 공구(Wrench) 아이콘 한 칸.
 - **업무도구 9개**는 영업 단계 바깥의 음영 라운드 박스로 묶는다(2026-12-03 belie: 안내 페이지와 같은 순서·묶음).
   이름·순서·묶음·주소는 `lib/config/work-tools.ts` `WORK_TOOL_GROUPS` 한 곳 — 사이드바는 종류(`internal`·`external`·`drive`)로만 그린다.
-  펼침: 묶음마다 칩(점 + 이름, 2026-12-03 belie 「칩으로 구분력」) — 입체 아이콘 판과 같은 색: 미팅 전 준비 = 파랑(blue-50/800·ring-blue-200), 계약 후 실무 = 초록(emerald), 배우고 묻기 = 주황(amber). 영업 STEP 배지(「STEP n」)와 헷갈리지 않게 점 모양. 축소: 묶음 사이 같은 색 2px 선, 아이콘만. 안내 페이지 묶음 제목도 같은 칩(`.wt-chip[data-group]`, --ui-* 변수).
+  **메인은 영업 4단계**(2026-12-04 belie 「메인은 포스텝」): 4단계는 판 하나(`data-step-panel`, `rounded-xl border-slate-200 bg-slate-50 p-1`)에 모아 큰 행(`SideLink step` — min-h-12·text-base·늘 굵게), 지금 단계는 그 색 100 바탕(`STEP_ACTIVE`). 대시보드·캘린더·주간목표는 판 밖 보통 행 그대로.
+  업무도구는 바탕 없는 조용한 목록(위 가는 선, 회색 글자). 펼침: 묶음 이름 줄 = 버튼(색 점 + 이름 + 개수 + ›, `aria-expanded`) — 기본 닫힘, 지금 보는 도구가 든 묶음은 늘 열림, 눌러 연 묶음은 브라우저가 기억(`salespt:desktop-nav:tool-groups`). 점 색 = 입체 아이콘 판 색(준비 파랑·실무 초록·배우기 주황). 축소: 도구 아이콘 전부 + 묶음 사이 같은 색 2px 선. 안내 페이지 묶음 제목은 칩(`.wt-chip[data-group]`, --ui-* 변수).
 
   | 묶음 | 소탭 | 이동 | 표시 |
   |---|---|---|---|
