@@ -26,6 +26,7 @@ const VAR_CSS_FILES = [
   "components/dashboard/dashboard-task-zone.css",
   "components/motion/sliding-thumb.css",
   "components/training-log/training-log.css",
+  "components/work-tools/work-tools.css",
   "components/bug-report/bug-report.css",
   "components/push/push.css",
 ];

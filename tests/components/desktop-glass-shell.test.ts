@@ -232,8 +232,9 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     const tools = nav.querySelector('section[aria-label="업무도구"]')!;
     expect(tools.className).toContain("rounded-xl");
     expect(tools.className).toContain("bg-slate-200/65");
+    // 맨 앞 = 「업무도구」 제목 줄(안내 페이지, belie 2026-12-03).
     expect(Array.from(tools.querySelectorAll("a")).map((link) => link.getAttribute("href"))).toEqual([
-      "/payment#drive-link", "/payment/news", "/work-tools/research", "/training-log", "/work-tools/simple-auth", "/work-tools/business-plan", WORK_MANUAL_URL, SALESPT_CAFE_URL,
+      "/work-tools", "/payment#drive-link", "/payment/news", "/work-tools/research", "/training-log", "/work-tools/simple-auth", "/work-tools/business-plan", WORK_MANUAL_URL, SALESPT_CAFE_URL,
     ]);
   });
 
