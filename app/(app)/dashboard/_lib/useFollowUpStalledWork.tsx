@@ -3,7 +3,8 @@
  * 대시보드 「오늘 챙길 일」의 「진행기관과 다음 할 일 확인」·「다음 할 일 정하기」 줄을 그 자리에서 끝내기(2026-12-04 belie).
  * 실무/수납 탭 진행건 카드와 같은 입력: 진행기관(지난 기관 자동완성) · 할 일 추가(제목 · 날짜 · 시각, 기본 내일 09:00).
  * 저장도 그 탭과 같다 — 진행기관은 계약 PATCH(/api/contract-payment/:row, 그 진행건만 바꿈), 할 일은 POST /api/todos
- * (계약·기관·진행건 번호 연결). 끝난 진행건은 「중도중지로 바꾸기」(진행률 = 중도중지)로 목록에서 뺀다.
+ * (계약·기관·진행건 번호 연결). 끝난 진행건은 「중도중지로 바꾸기」(진행률 = 중도중지), 당분간 쉬는 업체는 「장기관리로」
+ * (실무/수납 탭 배너 토글과 같은 값, stagePatch)로 목록에서 뺀다.
  * 저장하면 줄이 빠지므로 토스트는 줄이 아니라 이 훅을 부르는 대시보드 페이지가 띄운다(elements).
  */
 import { useMemo, useState, type ReactNode } from "react";
@@ -11,6 +12,7 @@ import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
 import { HALTED_PROGRESS, type ContractPayment } from "@/types";
 import { slotOf, slotsOf, withSlot, type SlotNo } from "@/lib/analytics/contract-slots";
 import { contractRef } from "@/util/contract-ref";
+import { stagePatch } from "@/lib/analytics/long-term";
 import { useContractPayments, usePatchContractPayment } from "@/query/contract-payment-hooks";
 import { newTodoOperationId, useCreateTodo, type CreateTodoArgs } from "@/query/todos-hooks";
 import DateInputCustom from "@/components/ui/DateInputCustom";
@@ -24,7 +26,8 @@ export const isStalledWorkItem = (item: FollowUpItem) => item.kind === "stalled"
 
 export type StalledSave =
   | { kind: "plan"; institution: string; title: string; date: string; time: string; operationId: string }
-  | { kind: "halt" };
+  | { kind: "halt" }
+  | { kind: "longterm" };
 export interface StalledDeps {
   patch: (row: number, data: ContractPayment) => Promise<unknown>;
   createTodo: (args: CreateTodoArgs) => Promise<unknown>;
@@ -38,6 +41,10 @@ export async function saveStalledWork(cp: ContractPayment, slotNo: SlotNo, input
   if (input.kind === "halt") {
     await deps.patch(cp.row, withSlot(cp, slotNo, { ...slot, 진행률: HALTED_PROGRESS }));
     return `✓ 진행 ${slotNo}을 중도중지로 바꿨어요`;
+  }
+  if (input.kind === "longterm") {
+    await deps.patch(cp.row, { ...cp, ...stagePatch(cp, "장기관리") });
+    return `✓ ${cp.업체명} 장기관리로 옮겼어요`;
   }
   const saved = slot.진행기관.trim(), institution = saved || input.institution.trim();
   if (!institution) throw new Error("진행기관을 적어 주세요");
@@ -70,6 +77,12 @@ function StalledWorkPanel({ cp, slotNo, options, pending, onSave }: { cp: Contra
     setWarn("");
     try { await onSave({ kind: "halt" }); } catch (e) { fail(e); }
   };
+  const longTerm = async () => {
+    if (!window.confirm(`${cp.업체명}을 장기관리로 옮길까요?
+오늘 챙길 일에서 빠지고, 실무/수납 탭에서 다시 진행으로 바꿀 수 있어요.`)) return;
+    setWarn("");
+    try { await onSave({ kind: "longterm" }); } catch (e) { fail(e); }
+  };
   const listId = `tz-inst-${cp.row}-${slotNo}`;
   const facts = [`진행 ${slotNo}`, slot.진행상품.trim(), slot.진행률 ? `진행률 ${slot.진행률}` : ""].filter(Boolean).join(" · ");
   return <div className="tz-lead">
@@ -91,6 +104,7 @@ function StalledWorkPanel({ cp, slotNo, options, pending, onSave }: { cp: Contra
     </form>
     <div className="wb-links">
       <button type="button" disabled={pending} onClick={() => void halt()}>중도중지로 바꾸기</button>
+      <button type="button" disabled={pending} onClick={() => void longTerm()}>업체 장기관리로</button>
     </div>
   </div>;
 }

@@ -46,6 +46,14 @@ describe("saveStalledWork", () => {
     await saveStalledWork(cp("소진공"), 1, { kind: "halt" }, f.deps);
     expect(slotOf(f.patched[0]!, 1)).toMatchObject({ 진행률: HALTED_PROGRESS, 진행기관: "소진공" });
   });
+  it("업체 장기관리 — 진행건은 그대로, 관리상태만 장기관리", async () => {
+    const f = fake();
+    const msg = await saveStalledWork(cp("소진공"), 1, { kind: "longterm" }, f.deps);
+    expect(f.order).toEqual(["patch"]);
+    expect(f.patched[0]).toMatchObject({ 관리상태: "장기관리", 관리상태진행건: [1] });
+    expect(slotOf(f.patched[0]!, 1).진행기관).toBe("소진공");
+    expect(msg).toBe("✓ 샘플 가람상사 장기관리로 옮겼어요");
+  });
   it("진행건 번호가 있는 정체 줄만 입력칸 대상", () => {
     expect(isStalledWorkItem({ kind: "stalled", slot: 2 } as FollowUpItem)).toBe(true);
     expect(isStalledWorkItem({ kind: "stalled" } as FollowUpItem)).toBe(false);

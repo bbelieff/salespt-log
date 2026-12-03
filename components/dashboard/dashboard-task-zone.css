@@ -75,8 +75,7 @@
 .tz-tap-text > * { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .tz-tap-text strong { color:var(--ui-text); font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; line-height:1.4; }
 .tz-tap-text span { font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); line-height:1.4; }
-.tz-tap-text small { margin-top:1px; color:var(--ui-text-subtle); font-size:calc(max(11, var(--ui-fs-floor, 0)) * var(--app-px, 1px) * var(--font-scale, 1)); line-height:1.4; font-variant-numeric:tabular-nums; }
-.tz-tap-text small[data-late] { color:var(--ui-rose-700); font-weight:700; }
+.tz-tap-text small { color:var(--ui-text-subtle); font-size:calc(max(12, var(--ui-fs-floor, 0)) * var(--app-px, 1px) * var(--font-scale, 1)); font-variant-numeric:tabular-nums; }
 .tz-tap:active { background:var(--ui-surface-subtle); }
 .tz-row:has(> .tz-tap:focus-visible) { outline:2px solid var(--ui-accent); outline-offset:-2px; border-radius:6px; }
 .tz-tap:focus-visible { outline:none; }

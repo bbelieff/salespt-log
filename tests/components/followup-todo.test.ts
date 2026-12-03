@@ -5,13 +5,14 @@ import { describe, expect, it } from "vitest";
 import { isTodoItem, saveTodoFollowUp } from "@/app/(app)/dashboard/_lib/useFollowUpTodo";
 import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
 import type { CreateTodoArgs, PatchTodoArgs } from "@/query/todos-hooks";
-import type { Todo } from "@/types";
+import { ContractPayment, type Todo } from "@/types";
 
 const todo = { id: "t-1", contractRef: "2026-11-02|샘플 가람상사", institutionRef: "소진공", 업체명: "샘플 가람상사", type: "기타", 제목: "서류 요청", 예정일자: "2026-12-03", 예정시각: "10:00",
   장소: "", 상세: "", showOnCalendar: true, 완료여부: false, 생성시각: "", 분류: "", 기록종류: "todo", slot: 2, result: "", prevId: "" } as Todo;
 function fake() {
-  const patched: PatchTodoArgs[] = [], created: CreateTodoArgs[] = [], order: string[] = [];
-  return { patched, created, order, deps: {
+  const patched: PatchTodoArgs[] = [], created: CreateTodoArgs[] = [], contracts: ContractPayment[] = [], order: string[] = [];
+  return { patched, created, contracts, order, deps: {
+    patchContract: async (_row: number, data: ContractPayment) => { order.push("contract"); contracts.push(data); },
     patch: async (a: PatchTodoArgs) => { order.push("patch"); patched.push(a); },
     createTodo: async (a: CreateTodoArgs) => { order.push("todo"); created.push(a); },
   } };
@@ -49,6 +50,14 @@ describe("saveTodoFollowUp", () => {
     await expect(saveTodoFollowUp(todo, done("", "x", ""), f.deps)).rejects.toThrow("날짜");
     await expect(saveTodoFollowUp(todo, { kind: "move", date: "", time: "" }, f.deps)).rejects.toThrow("날짜");
     expect(f.order).toEqual([]);
+  });
+  it("업체 장기관리 — 할 일은 건드리지 않고 계약 관리상태만(지금 진행 중인 진행건 함께)", async () => {
+    const f = fake();
+    const cp = { ...ContractPayment.parse({ 계약일: "2026-11-02", 업체명: "샘플 가람상사", 수납2: { 진행기관: "소진공" } }), row: 7 };
+    const msg = await saveTodoFollowUp(todo, { kind: "longterm", cp }, f.deps);
+    expect(f.order).toEqual(["contract"]);
+    expect(f.contracts[0]).toMatchObject({ 업체명: "샘플 가람상사", 관리상태: "장기관리", 관리상태진행건: [2] });
+    expect(msg).toBe("✓ 샘플 가람상사 장기관리로 옮겼어요");
   });
   it("할 일 줄만 대상", () => {
     expect(isTodoItem({ key: "todo:t-1" } as FollowUpItem)).toBe(true);
