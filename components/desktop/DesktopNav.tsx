@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CalendarDays, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, X } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
 import { SALESPT_CAFE_URL, WORK_MANUAL_URL } from "@/config/links";
@@ -129,9 +129,15 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
   const researchActive = pathname.startsWith("/work-tools/research");
   const authDocActive = pathname.startsWith("/work-tools/simple-auth");
   const bizplanActive = pathname.startsWith("/work-tools/business-plan");
+  const toolsActive = pathname === "/work-tools";
   return (
     <section aria-label="업무도구" className={`mt-4 rounded-xl border border-slate-200/80 bg-slate-200/65 shadow-inner shadow-white/70 ${compact ? "p-1" : "p-2"}`}>
-      {!compact && <p className="px-2 pb-1 text-xs font-bold text-slate-600">업무도구</p>}
+      {/* 제목 줄 = 업무도구 안내(/work-tools) 링크(belie 2026-12-03). 접혔을 때는 공구 아이콘 한 칸. */}
+      <SideLink sub compact={compact} href={"/work-tools" as Route} active={toolsActive} label="업무도구 — 전체 보기" activeClass="bg-white font-bold text-blue-700 shadow-sm">
+        {compact
+          ? <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
+          : <span className="flex w-full items-center justify-between gap-2 text-xs font-bold">업무도구<span className="inline-flex items-center font-medium text-slate-500">전체 보기<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></span></span>}
+      </SideLink>
       {driveUrl ? (
         <a
           href={driveUrl}

@@ -1,0 +1,29 @@
+/* 업무도구 안내(/work-tools) — PC 카드(3열 → 2열), 640px 미만은 한 줄짜리 목록. 색·글자는 --ui-* 변수. */
+.wt-dir { display:grid; gap:22px; padding-block:6px 28px; }
+.wt-dir h2 { margin:0 2px 10px; color:var(--ui-text-muted); font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; }
+.wt-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+.wt-grid > li { min-width:0; }
+.wt-card { display:grid; grid-template-columns:48px minmax(0, 1fr) auto; align-items:center; gap:14px; height:100%; min-height:84px; border:1px solid var(--ui-border); border-radius:14px; background:var(--ui-surface); padding:14px 14px 14px 12px; color:var(--ui-text-body); transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.wt-card > svg { filter:drop-shadow(0 1px 0 color-mix(in srgb, var(--ui-text) 6%, transparent)); }
+.wt-card:hover { border-color:var(--ui-blue-200); box-shadow:0 6px 16px -10px color-mix(in srgb, var(--ui-blue-900) 45%, transparent); transform:translateY(-1px); }
+.wt-card:active { transform:translateY(0); }
+.wt-card:focus-visible { outline:2px solid var(--ui-accent-bright); outline-offset:2px; }
+.wt-text { display:grid; gap:2px; min-width:0; }
+.wt-text strong { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--ui-text); font-size:calc(15 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; line-height:1.4; }
+.wt-text > span { color:var(--ui-text-muted); font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); line-height:1.5; overflow-wrap:anywhere; }
+.wt-warn { border-radius:999px; background:var(--ui-amber-100); padding:0 7px; color:var(--ui-amber-800); font-size:calc(max(11, var(--ui-fs-floor, 0)) * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; }
+.wt-go { display:inline-flex; align-items:center; gap:2px; align-self:end; color:var(--ui-accent-strong); font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; white-space:nowrap; }
+@media (prefers-reduced-motion: reduce) { .wt-card { transition:none; } .wt-card:hover { transform:none; } }
+@media (max-width:1279.98px) { .wt-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+/* 폰: 묶음마다 한 장의 목록, 줄 전체가 링크, 오른쪽 화살표만 */
+@media (max-width:639.98px) {
+  .wt-dir { gap:18px; }
+  .wt-grid { grid-template-columns:minmax(0, 1fr); gap:0; overflow:hidden; border:1px solid var(--ui-border); border-radius:14px; background:var(--ui-surface); }
+  .wt-grid > li + li { border-top:1px solid var(--ui-surface-muted); }
+  .wt-card { grid-template-columns:40px minmax(0, 1fr) auto; gap:12px; min-height:64px; border:0; border-radius:0; padding:10px 12px; }
+  .wt-card > svg:first-child { width:40px; height:40px; }
+  .wt-card:hover { box-shadow:none; transform:none; }
+  .wt-card:active { background:var(--ui-surface-subtle); }
+  .wt-go { align-self:center; color:var(--ui-text-subtle); }
+  .wt-go-label { display:none; }
+}
