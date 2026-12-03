@@ -238,6 +238,8 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     ]);
     // 쓰는 때 순서 묶음(belie 2026-12-03) — 안내 페이지와 같은 이름.
     expect(Array.from(tools.querySelectorAll("[data-tool-group]")).map((group) => group.getAttribute("aria-label"))).toEqual(["미팅 전 준비", "계약 후 실무", "배우고 묻기"]);
+    // 묶음 칩 색 = 안내 페이지 아이콘 판 색(준비 파랑·실무 초록·배우기 주황).
+    expect(Array.from(tools.querySelectorAll("[data-tool-group] p > span")).map((chip) => chip.className.match(/bg-(\w+)-50/)?.[1])).toEqual(["blue", "emerald", "amber"]);
     expect(Array.from(tools.querySelectorAll('[data-tool-group="practice"] a')).map((link) => link.getAttribute("aria-label"))).toEqual(["간편인증 서류 조회", "사업계획서 작성도구", "구글드라이브 — 연결 필요"]);
   });
 

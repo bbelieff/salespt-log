@@ -37,7 +37,7 @@ export default function WorkToolsDirectory() {
   const driveUrl = feedbackDriveUrl(me.data?.feedbackFolderId, me.data?.driveLinkStatus ?? undefined);
   return <div className="wt-dir">
     {WORK_TOOL_GROUPS.map(group => <section key={group.id} aria-labelledby={`wt-${group.id}`}>
-      <h2 id={`wt-${group.id}`}>{group.label}</h2>
+      <h2 id={`wt-${group.id}`}><span className="wt-chip" data-group={group.id}>{group.label}</span></h2>
       <ul className="wt-grid">
         {group.tools.map(tool => <li key={tool.id}><ToolCard tool={tool} group={group.id} driveUrl={driveUrl} /></li>)}
       </ul>
