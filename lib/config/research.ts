@@ -23,7 +23,7 @@ export const NPS_TIMEOUT_MS = 15000;
 export const RESEARCH_NEWS_COUNT = 10;
 /** 뉴스 후보 수(네이버 한 번에 최대 100) — 이 안에서 제목에 말이 든 기사만 고른다. */
 export const RESEARCH_NEWS_POOL = 100;
-/** 미팅 주제 칸(이 회사·정부 시각·원가 부담·위험 신호·여론·소비자)마다 보이는 건수 · 이보다 적으면 넓혀 찾는 기준. */
+/** 미팅 주제 칸(이 회사·정부 시각·원가 부담·위험 신호·여론·소비자·지역이슈)마다 보이는 건수 · 이보다 적으면 넓혀 찾는 기준. */
 export const RESEARCH_TOPIC_COUNT = 5;
 export const RESEARCH_TOPIC_MIN = 3;
 
@@ -63,6 +63,15 @@ export const NEWS_WIDER_BY_TEXT: readonly { test: RegExp; word: string }[] = [
 export const NEWS_WIDER_BY_INDUSTRY: Readonly<Record<string, string>> = {
   제조업: "제조업", 건설업: "건설업", 운수업: "물류", 도소매업: "소상공인", "음식·숙박업": "외식업", 정보통신: "소프트웨어", "그 밖의 서비스업": "소상공인",
 };
+
+/**
+ * 지역이슈(belie 2026-12-03 「지역이슈도 같은 방식으로 좁혀줘」) — 제목에 지역 말 + 업종 말이 든 기사가 3건이 안 되면
+ * 「지역 + 윗말」「지역 + 찾는 말」로 다시 찾아, 제목에 지역 말과 윗말·고르는 말 하나가 든 지역 경제 기사로 채운다.
+ * 시·도만 고르면 그 이름으로 찾되, 「경기」(경기 침체)·「세종」(세종대왕)은 헷갈려 긴 이름으로.
+ */
+export const REGION_NEWS_SEARCH: readonly string[] = ["기업", "경제"];
+export const REGION_NEWS_HITS: readonly string[] = ["산업단지", "산단", "기업", "소상공인", "경제", "일자리", "상권", "공장"];
+export const REGION_NEWS_SIDO_WORD: Readonly<Record<string, string>> = { 경기: "경기도", 세종: "세종시" };
 
 /**
  * 해외 소식 — 제목에 나라·해외·글로벌이 든 기사는 미팅 재료가 아니라 뺀다(belie 2026-12-03 「국외 정보는 의미 없다」).

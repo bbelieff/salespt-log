@@ -111,7 +111,7 @@ describe("서비스", () => {
       vi.unstubAllGlobals();
     }
   });
-  it("뉴스: 업계 동향은 정확도순 100건에서 아이템이 든 기사만 최근 것부터, 지역이슈는 최신순 10건 그대로", async () => {
+  it("뉴스: 업계 동향은 정확도순 100건에서 아이템이 든 기사만 최근 것부터", async () => {
     process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
     const item = (t: string, d: string) => ({ title: t, originallink: `https://a.invalid/${t}`, link: "", description: "", pubDate: d });
     // 같은 사건으로 묶이지 않게 제목을 서로 다르게(lib/analytics/research.ts sameStory)
@@ -129,11 +129,6 @@ describe("서비스", () => {
       const url = String((f.mock.calls[0] as [string])[0]);
       expect(url).toContain("sort=sim");
       expect(url).toContain("display=100");
-      const region = await researchNews({ ...EMPTY_QUERY, sido: "경기", industry: "제조업" }, "regionNews");
-      expect(region.status === "ok" && region.items[0]?.title).toBe("주식 마감");
-      const regionUrl = String((f.mock.calls[1] as [string])[0]);
-      expect(regionUrl).toContain("sort=date");
-      expect(regionUrl).toContain("display=10&");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -222,14 +217,31 @@ describe("서비스", () => {
       vi.unstubAllGlobals();
     }
   });
-  it("지역이슈는 해외 소식만 뺀다", async () => {
+  it("지역이슈: 제목에 지역 말 + 업종 말이 든 국내 기사, 3건이 안 되면 지역 말 + 윗말·지역 경제 말로 넓혀 채운다", async () => {
     process.env.NAVER_API_HUB_CLIENT_ID = "id"; process.env.NAVER_API_HUB_CLIENT_SECRET = "s";
-    const item = (t: string) => ({ title: t, originallink: `https://a.invalid/${t}`, link: "", description: "", pubDate: "Mon, 30 Nov 2026 09:00:00 +0900" });
-    vi.stubGlobal("fetch", json({ total: 2, items: [item("안산 공단 해외 바이어 상담회"), item("안산 반월공단 주차난")] }));
+    const item = (t: string, d = "Mon, 30 Nov 2026 09:00:00 +0900") => ({ title: t, originallink: `https://a.invalid/${t}`, link: "", description: "", pubDate: d });
+    const reply = (items: unknown[]) => new Response(JSON.stringify({ total: items.length, items }), { status: 200 });
+    const asked: string[] = [];
+    const f = vi.fn(async (url: string) => {
+      const query = new URL(url).searchParams.get("query") ?? "";
+      asked.push(query);
+      if (query === "안산 금속 가공") return reply([item("안산 금속가공 업체 인력난"), item("안산 금속 가공 해외 바이어 상담회"), item("금속 가공 업계 원가 부담"), item("안산 초등학교 개교")]);
+      if (query === "안산 뿌리산업") return reply([item("안산 뿌리산업 기술인력 양성", "Sun, 29 Nov 2026 09:00:00 +0900")]);
+      if (query === "안산 기업") return reply([item("안산 반월산단 주차난", "Sat, 28 Nov 2026 09:00:00 +0900"), item("안산 맛집 축제")]);
+      return new Response("", { status: 500 }); // 「안산 경제」 실패 — 받은 것만
+    });
+    vi.stubGlobal("fetch", f);
     try {
       const { researchNews } = await import("@/service/research");
-      const r = await researchNews({ ...EMPTY_QUERY, sido: "경기", sigungu: "안산시", industry: "제조업" }, "regionNews");
-      expect(r.status === "ok" && r.items.map((i) => i.title)).toEqual(["안산 반월공단 주차난"]);
+      const r = await researchNews({ ...EMPTY_QUERY, sido: "경기", sigungu: "안산시", industry: "제조업", industryText: "금속 가공", keywords: ["수출"] }, "regionNews");
+      expect(r).toMatchObject({ status: "ok", query: "안산 금속 가공" });
+      expect(r.status === "ok" && r.items.map((i) => i.title)).toEqual(["안산 금속가공 업체 인력난"]);
+      expect(r.status === "ok" && r.fill).toEqual({
+        query: "안산 뿌리산업 · 안산 기업 · 안산 경제",
+        items: [expect.objectContaining({ title: "안산 뿌리산업 기술인력 양성" }), expect.objectContaining({ title: "안산 반월산단 주차난" })],
+      });
+      expect(asked).toEqual(["안산 금속 가공", "안산 뿌리산업", "안산 기업", "안산 경제"]);
+      for (const c of f.mock.calls as unknown as [string][]) expect(c[0]).toContain("sort=sim");
     } finally {
       vi.unstubAllGlobals();
     }

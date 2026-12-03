@@ -8,7 +8,7 @@ import { readNpsDetail, searchNpsWorkplaces } from "@/repo/nps-workplace";
 import { searchNaverNews, type NaverNews } from "@/repo/naver-news";
 import { readPolicyNewsDays } from "@/repo/policy-news";
 import { mergeAnnouncements } from "@/lib/analytics/policy-announcement";
-import { bizDigits, companyCore, companyLinks, companyNewsWord, distinctStories, entityFromBizNo, industryNewsPlan, isForeignTitle, isValidBizNo, newsItem, newsQueries, pickHeadlines, pickTopicNews, pickWorkplaces, researchGrants, toWorkplace, topicNewsPlan } from "@/lib/analytics/research";
+import { bizDigits, companyCore, companyLinks, companyNewsWord, entityFromBizNo, industryNewsPlan, isValidBizNo, newsItem, pickHeadlines, pickTopicNews, pickWorkplaces, regionNewsPlan, researchGrants, toWorkplace, topicNewsPlan, type NewsPick } from "@/lib/analytics/research";
 import { RESEARCH_NEWS_COUNT, RESEARCH_NEWS_POOL, RESEARCH_TOPIC_COUNT, RESEARCH_TOPIC_MIN } from "@/config/research";
 import type { ResearchBusiness, ResearchFetch, ResearchGrants, ResearchNews, ResearchNewsItem, ResearchNewsFetch, ResearchNewsTopic, ResearchNps, ResearchNts, ResearchQuery } from "@/types/research";
 
@@ -65,21 +65,26 @@ async function companyNews(q: ResearchQuery): Promise<ResearchNews> {
 }
 
 /**
- * 주제 칸(정부 시각·원가 부담·위험 신호·여론·소비자) = 「업종 말 + 찾는 말」 정확도순 100건씩 → 제목에 업종 말 + 고르는 말이 든 국내 기사, 최근 것부터 5건(같은 사건은 하나).
- * 3건이 안 되면 윗말(뿌리산업·외식업 …)로 같은 찾는 말을 한 번 더 찾아 채운다(fill) — 실패하면 있는 것만.
+ * 제목으로 고르는 칸 = 찾는 말마다 정확도순 100건 → 제목으로 고른 국내 기사, 최근 것부터 5건(같은 사건은 하나).
+ * 3건이 안 되면 wider 로 한 번 더 찾아 채운다(fill) — 실패하면 있는 것만.
  */
+async function headlineNews(main: NewsPick, wider: NewsPick | null): Promise<ResearchNews> {
+  const r = await simMany(main.queries);
+  if (r.kind !== "ok") return { status: r.kind };
+  const items = pickHeadlines(r.items, main.word, main.hits, RESEARCH_TOPIC_COUNT);
+  const base = { status: "ok" as const, query: main.queries.join(" · "), total: r.total, items };
+  if (items.length >= RESEARCH_TOPIC_MIN || !wider) return base;
+  const w = await simMany(wider.queries);
+  if (w.kind !== "ok") return base;
+  const more = pickHeadlines(w.items, wider.word, wider.hits, RESEARCH_TOPIC_COUNT - items.length, items);
+  return more.length > 0 ? { ...base, fill: { query: wider.queries.join(" · "), items: more } } : base;
+}
+
+/** 주제 칸(정부 시각·원가 부담·위험 신호·여론·소비자) = 「업종 말 + 찾는 말」, 제목에 업종 말 + 고르는 말. 모자라면 윗말(뿌리산업·외식업 …)로 같은 찾는 말. */
 async function topicNews(q: ResearchQuery, topic: ResearchNewsTopic): Promise<ResearchNews> {
   const plan = topicNewsPlan(q, topic);
   if (!plan) return { status: "no_input" };
-  const r = await simMany(plan.queries);
-  if (r.kind !== "ok") return { status: r.kind };
-  const items = pickHeadlines(r.items, plan.word, plan.hits, RESEARCH_TOPIC_COUNT);
-  const base = { status: "ok" as const, query: plan.queries.join(" · "), total: r.total, items };
-  if (items.length >= RESEARCH_TOPIC_MIN || !plan.wider) return base;
-  const w = await simMany(plan.wider.queries);
-  if (w.kind !== "ok") return base;
-  const more = pickHeadlines(w.items, plan.wider.word, plan.hits, RESEARCH_TOPIC_COUNT - items.length, items);
-  return more.length > 0 ? { ...base, fill: { query: plan.wider.queries.join(" · "), items: more } } : base;
+  return headlineNews({ word: plan.word, hits: plan.hits, queries: plan.queries }, plan.wider && { word: plan.wider.word, hits: plan.hits, queries: plan.wider.queries });
 }
 
 /**
@@ -101,14 +106,10 @@ async function industryNews(q: ResearchQuery): Promise<ResearchNews> {
   return more.length > 0 ? { ...base, fill: { query: plan.fill.query, items: more } } : base;
 }
 
-/** 지역이슈 = 최신순 10건(지역 소식은 새것이 중요) — 해외 소식은 빼고 같은 사건은 하나만. */
+/** 지역이슈 = 제목에 지역 말 + 업종 말, 모자라면 지역 말 + 윗말·지역 경제 말(regionNewsPlan). 옛 최신순 10건은 제목에 지역이 없는 기사가 잦았다. */
 async function regionNews(q: ResearchQuery): Promise<ResearchNews> {
-  const query = newsQueries(q).region;
-  if (!query) return { status: "no_input" };
-  const r = await searchNaverNews(query, fetch, "date");
-  if (r.kind === "no_key") return { status: "no_key" };
-  if (r.kind === "error") return { status: "error" };
-  return { status: "ok", query, total: r.total, items: distinctStories(r.items.map(newsItem).filter((i) => !isForeignTitle(i.title)), RESEARCH_NEWS_COUNT) };
+  const plan = regionNewsPlan(q);
+  return plan ? headlineNews(plan.main, plan.wider) : { status: "no_input" };
 }
 
 export async function researchNews(q: ResearchQuery, kind: ResearchNewsFetch): Promise<ResearchNews> {
