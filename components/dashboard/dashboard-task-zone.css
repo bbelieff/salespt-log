@@ -229,3 +229,6 @@ button.tz-tap { width:100%; text-align:left; }
 .tz-lead-picks button { height:28px; padding:0 10px; border-radius:8px; border:1px solid var(--ui-border); background:var(--ui-surface); color:var(--ui-text-body); font:inherit; font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; cursor:pointer; }
 .tz-lead-picks button[aria-pressed="true"] { border-color:var(--ui-accent); color:var(--ui-accent-strong); background:var(--ui-accent-soft); }
 @media (max-width:1023px) { .tz-lead-picks button { height:36px; padding:0 12px; } }
+/* 진행건 줄 입력칸(2026-12-04, useFollowUpStalledWork) — 연락 줄과 같은 머리 줄(.tz-lead-who)에 저장된 진행기관을 표시. */
+.tz-stalled-inst { color:var(--ui-accent-strong); }
+.tz-inline .wb-fld .time-select-wrapper { height:36px; }
