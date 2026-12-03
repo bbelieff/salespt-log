@@ -243,8 +243,9 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     // 쓰는 때 순서 묶음(belie 2026-12-03) — 안내 페이지와 같은 이름.
     expect(Array.from(tools.querySelectorAll("[data-tool-group]")).map((group) => group.getAttribute("aria-label"))).toEqual(["미팅 전 준비", "계약 후 실무", "배우고 묻기"]);
     // 묶음 칩 색 = 안내 페이지 아이콘 판 색(준비 파랑·실무 초록·배우기 주황).
-    // 묶음 색 = 안내 페이지 아이콘 판 색(준비 파랑·실무 초록·배우기 주황) — 사이드탭에서는 점만.
-    expect(Array.from(tools.querySelectorAll("[data-tool-group] button > span[aria-hidden]")).map((dot) => dot.className.match(/bg-(\w+)-500/)?.[1])).toEqual(["blue", "emerald", "amber"]);
+    // 묶음 색 = 쓰는 영업 단계 색(준비 보라 = STEP 3 · 실무 빨강 = STEP 4 · 배우기 주황), 안내 페이지 아이콘 판과 같은 색.
+    expect(Array.from(tools.querySelectorAll("[data-tool-group] button > span[aria-hidden]")).map((dot) => dot.className.match(/bg-(\w+)-500/)?.[1])).toEqual(["violet", "rose", "amber"]);
+    // 펼친 묶음(지금 도구가 든 묶음 포함)은 같은 색 띠로 영역을 나눈다.
     expect(Array.from(tools.querySelectorAll('[data-tool-group="practice"] a')).map((link) => link.getAttribute("aria-label"))).toEqual(["공동인증 서류 조회", "사업계획서 작성도구", "구글드라이브 — 연결 필요"]);
     // 간편인증 = 미팅 전 준비, 공동인증 = 계약 후 실무 — 한 화면이지만 사이드바에서는 따로(belie 2026-12-04).
     expect(Array.from(tools.querySelectorAll('[data-tool-group="prepare"] a')).map((link) => link.getAttribute("aria-label"))).toEqual(["맞춤검색엔진", "정책자금뉴스", "간편인증 서류 조회"]);
@@ -287,6 +288,7 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
       expect(opened()).toEqual(["false", "false", "false"]);
       act(() => { vi.advanceTimersByTime(60); });
       expect(opened()).toEqual(["true", "true", "true"]);
+      expect(Array.from(section.querySelectorAll<HTMLElement>("[data-tool-group]")).map(g => g.className.match(/bg-(\w+)-50/)?.[1])).toEqual(["violet", "rose", "amber"]);
       act(() => { pointer("pointerout"); pointer("pointerleave"); vi.advanceTimersByTime(310); });
       expect(opened()).toEqual(["false", "false", "false"]);
     } finally { vi.useRealTimers(); }
