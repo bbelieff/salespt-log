@@ -368,7 +368,16 @@ const server = createServer(async (req, res) => {
       const body = await readBody(req);
       const bump = (id, change) => { data.leads = data.leads.map((l) => (l.id === id ? { ...change(l), revision: l.revision + 1 } : l)); return data.leads.filter((l) => l.id === id); };
       if (body.action === "save") return reply({ leads: bump(body.lead.id, (l) => ({ ...l, ...body.lead, next:body.scheduleNext ? body.lead.next : l.next, followUp:body.scheduleNext ? { ...l.followUp,generation:(l.followUp?.generation??0)+1 } : l.followUp })) });
-      if (body.action === "contact") return reply({ leads: bump(body.id, (l) => ({ ...l, result: body.result, next:"", followUp:{generation:l.followUp?.generation??0,completedGeneration:l.followUp?.generation??0,lastContactDate:body.date}, contact: { ...l.contact, date: body.date, note: body.note } })) });
+      if (body.action === "contact") return reply({ leads: bump(body.id, (l) => ({ ...l, result: body.result, next: ["부재", "재통화"].includes(body.result) ? shift(body.date, 1) : "", followUp:{generation:l.followUp?.generation??0,completedGeneration:l.followUp?.generation??0,lastContactDate:body.date}, contact: { ...l.contact, date: body.date, note: body.note } })) });
+      // 대시보드 연락 줄 입력(2026-12-04) — 다음 연락일·장기관리·미팅예약도 서버 메모리에 남긴다(부재·재통화 자동 다음날은 서버 규칙과 같게).
+      if (body.action === "schedule") return reply({ leads: bump(body.id, (l) => ({ ...l, next: body.next, followUp: { ...l.followUp, generation: (l.followUp?.generation ?? 0) + 1 } })) });
+      if (body.action === "stage") return reply({ leads: bump(body.id, (l) => ({ ...l, manualStage: body.stage, stage: body.stage })) });
+      if (body.action === "meeting") {
+        const l = data.leads.find((x) => x.id === body.id), c = l.contact;
+        const id = `mtg-from-${body.id}`;
+        data.meetings.push({ ...data.meetings[0], id, 업체명: c.companyName || l.company, 미팅날짜: c.meetingDate, 미팅시간: c.time, 장소: body.place ?? "", 상태: "예약", 예약일: c.date, previousMeetingId: undefined });
+        return reply({ leads: bump(body.id, (x) => ({ ...x, result: "컨택진행", meetingId: id })) });
+      }
       return reply({ leads: [] });
     }
     return reply({ leads: data.leads });
