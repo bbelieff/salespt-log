@@ -125,7 +125,7 @@ const WORK_TOOL_ICON: Record<WorkToolId, typeof Wrench> = {
 
 /**
  * 업무도구 묶음 색 = 쓰는 영업 단계 색(belie 2026-12-04): 미팅 전 준비 보라(STEP 3 일정·계약) · 계약 후 실무 빨강(STEP 4 실무/수납) · 배우고 묻기 주황.
- * 안내 페이지 입체 아이콘 판도 같은 색. 닫혀 있을 때는 점만, 펼치면(마우스 올림·열어 둠) 묶음마다 같은 색 띠로 영역을 나눈다. 축소 사이드탭은 같은 색 선.
+ * 안내 페이지 입체 아이콘 판도 같은 색. 닫혀 있을 때는 점만, 펼치면(마우스 올림·열어 둠) 묶음 제목 줄만 같은 색 띠로 칠해 영역을 나눈다(belie 「제목행만」). 축소 사이드탭은 같은 색 선.
  */
 const TOOL_GROUP_CHIP: Record<WorkToolGroupId, { dot: string; line: string; band: string; label: string }> = {
   prepare: { dot: "bg-violet-500", line: "border-violet-300", band: "bg-violet-50 ring-violet-200", label: "text-violet-800" },
@@ -204,12 +204,12 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
         const open = compact || kept || peek;
         const listId = `nav-tools-${group.id}`;
         return (
-          <div key={group.id} role="group" aria-label={group.label} data-tool-group={group.id} data-band={!compact && open ? "on" : undefined}
-            className={compact ? undefined : `mt-1 rounded-lg ring-inset transition-[background-color,box-shadow] duration-200 motion-reduce:transition-none ${open ? `${TOOL_GROUP_CHIP[group.id].band} ring-1` : "ring-transparent"}`}>
+          <div key={group.id} role="group" aria-label={group.label} data-tool-group={group.id}
+            className={compact ? undefined : "mt-1"}>
             {compact
               ? <div className={`mx-2 my-1 border-t-2 ${TOOL_GROUP_CHIP[group.id].line}`} aria-hidden="true" />
               : <button type="button" onClick={() => toggleGroup(group.id)} aria-expanded={open} aria-controls={listId}
-                  className={`flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${open ? `font-bold ${TOOL_GROUP_CHIP[group.id].label} hover:bg-white/60` : "font-medium text-slate-600 hover:bg-slate-50"}`}>
+                  className={`flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-sm transition-[background-color,color,box-shadow] duration-200 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ring-inset ${open ? `font-bold ring-1 ${TOOL_GROUP_CHIP[group.id].band} ${TOOL_GROUP_CHIP[group.id].label}` : "font-medium text-slate-600 ring-transparent hover:bg-slate-50"}`}>
                   <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${TOOL_GROUP_CHIP[group.id].dot}`} />
                   {group.label}
                   <span className="ml-auto text-xs text-slate-400">{group.tools.length}</span>
