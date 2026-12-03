@@ -3,9 +3,11 @@
 import DashboardFollowUpsView from "./DashboardFollowUpsView";
 import { useTodayFollowUps } from "./useTodayFollowUps";
 import BadgeChip from "@/components/badges/BadgeChip";
+import type { ReactNode } from "react";
+import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
 
 /** trackHandled=false 면 이 기기의 「오늘 N건 처리」를 세지 않는다(관리자가 다른 사람 화면을 볼 때). handledScope 는 한 브라우저의 계정을 가른다. */
-export default function DashboardFollowUps({ todayISO, trackHandled = true, handledScope }: { todayISO: string; trackHandled?: boolean; handledScope?: string }) {
+export default function DashboardFollowUps({ todayISO, trackHandled = true, handledScope, renderInline }: { todayISO: string; trackHandled?: boolean; handledScope?: string; renderInline?: (item: FollowUpItem) => ReactNode }) {
   const { summary, loading, anyFailure, allFailed, hasRecords, retry } = useTodayFollowUps(todayISO);
   // 불러오는 동안 구역 자리(제목·건수·막대·줄 세 개)를 먼저 잡는다.
   if (loading) return <section data-dashboard-follow-ups aria-label="오늘 챙길 일" aria-busy="true" className="follow-ups-card ft-card tz-zone">
@@ -20,5 +22,5 @@ export default function DashboardFollowUps({ todayISO, trackHandled = true, hand
     {/* 배지 칩 — 승인 목업 2026-10-24: 챙길 일이 0건이어도 남는다 */}
     <BadgeChip />
   </>;
-  return <DashboardFollowUpsView items={summary.items} incomplete={anyFailure} firstRun={!hasRecords} todayISO={trackHandled ? todayISO : undefined} handledScope={handledScope} notice={notice} />;
+  return <DashboardFollowUpsView items={summary.items} incomplete={anyFailure} firstRun={!hasRecords} todayISO={trackHandled ? todayISO : undefined} handledScope={handledScope} notice={notice} renderInline={renderInline} />;
 }

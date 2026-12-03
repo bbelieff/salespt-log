@@ -38,7 +38,7 @@ const MANY = 15;
 type Popover = { step: string; group: FollowUpGroup | "all" | "step" };
 const hasUrgent = (list: readonly FollowUpItem[]) => list.some(i => i.group !== "upcoming");
 
-export default function DashboardFollowUpsView({ items: latest, notice, incomplete = false, firstRun = false, todayISO, handledScope }: {
+export default function DashboardFollowUpsView({ items: latest, notice, incomplete = false, firstRun = false, todayISO, handledScope, renderInline }: {
   items: FollowUpItem[];
   notice?: ReactNode;
   incomplete?: boolean;
@@ -48,12 +48,15 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
   todayISO?: string;
   /** 「오늘 N건 처리」를 계정별로 가르는 표시(해시해서만 저장). */
   handledScope?: string;
+  /** 줄 안에서 바로 끝내는 입력칸(FollowUpRow inline) — 대시보드 페이지가 넘긴다. null 이면 그 줄은 「열기」. */
+  renderInline?: (item: FollowUpItem) => ReactNode;
 }) {
   const [group, setGroup] = useState<GroupFilter>("all");
   const [view, setView] = useState<SideView>("step");
   const [pick, setPick] = useState<SidePick | null>(null);
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [acting, setActing] = useState<string | null>(null);
   const [popover, setPopover] = useState<Popover | null>(null);
   const id = useId();
   const pop = useFollowUpsPopover(popover, setPopover, () => {});
@@ -155,7 +158,8 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
       {pick && <p className="tz-picked"><span>{sidePickLabel(pick)}만 보는 중</span><button type="button" onClick={() => pickSide(null)}>풀기</button></p>}
       <ul ref={list} className="tz-list" data-open={open}>
         {(open ? shown : shown.slice(0, PC_ROWS)).map((item, index) => <FollowUpRow key={item.key} item={item} primary={index === 0} expanded={detail === item.key} onToggle={() => setDetail(detail === item.key ? null : item.key)}
-          transitionName={index < NAMED_ROWS ? followUpTransitionName(item.key) : undefined} />)}
+          transitionName={index < NAMED_ROWS ? followUpTransitionName(item.key) : undefined}
+          inline={renderInline?.(item) ?? undefined} acting={acting === item.key} onAct={() => setActing(acting === item.key ? null : item.key)} />)}
         {!shown.length && <li className="tz-row tz-row-empty"><span /><p><strong>이 조건에 해당하는 일이 없어요</strong><small>위의 「전체」를 누르면 남은 일을 모두 볼 수 있습니다.</small></p></li>}
       </ul>
       {shown.length > PHONE_ROWS && <button type="button" className="tz-more" data-pc-hidden={shown.length <= PC_ROWS} aria-expanded={open} onClick={() => transition(() => setOpen(current => !current), { box: true, before: rewind })}>
