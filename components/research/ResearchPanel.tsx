@@ -1,6 +1,6 @@
 "use client";
 /**
- * 업무도구 「맞춤검색엔진」 본문(시안 B) — 검색 조건 판 + 결과 작업대. 폰은 작업대 대신 분야 여섯 줄(ResearchStack).
+ * 업무도구 「맞춤검색엔진」 본문(시안 B) — 검색 조건 판 + 결과 작업대. 폰은 작업대 대신 분야 줄(ResearchStack).
  * 서랍의 「전체 화면으로」가 맡긴 조건이 있으면 그것으로 시작한다. 검색 전에는 조건 판만 — 빈 자리 안내 없음.
  */
 import { useEffect, useRef, useState } from "react";

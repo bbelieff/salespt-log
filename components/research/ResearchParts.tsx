@@ -1,17 +1,18 @@
 "use client";
 import { useState } from "react";
 /**
- * 맞춤검색엔진 결과 조각 — 판정 배지 · 공고 줄 · 뉴스 줄 · 사업자정보 · 멈춘 분야 한 줄 · 분야 아이콘/상태 칩.
+ * 맞춤검색엔진 결과 조각 — 판정 배지 · 공고 줄 · 뉴스 줄(미팅 주제 칸) · 사업자정보 · 멈춘 분야 한 줄 · 분야 아이콘/상태 칩.
  * 작업대(ResearchWorkbench)와 서랍·폰(ResearchStack)이 같이 쓴다. 설명 문구 없음(belie 2026-11-30).
  */
-import { Banknote, Briefcase, Building2, ExternalLink, Landmark, MapPin, Newspaper, RotateCw, type LucideIcon } from "lucide-react";
+import { Banknote, Briefcase, Building2, Coins, ExternalLink, Landmark, MapPin, MessageCircle, Newspaper, RotateCw, Scale, ShieldAlert, TrendingUp, type LucideIcon } from "lucide-react";
 import { dday, formatBizNo } from "@/lib/analytics/research";
 import type { ResearchDomain, ResearchGrantItem, ResearchNewsItem } from "@/types/research";
 import SkeletonBars from "@/components/ui/SkeletonBars";
 import { emptyLine, type BusinessOk, type DomainView, type Tone } from "./research-view";
 
 export const DOMAIN_ICON: Record<ResearchDomain, LucideIcon> = {
-  business: Building2, industryNews: Newspaper, regionNews: MapPin, local: Landmark, national: Briefcase, funds: Banknote,
+  business: Building2, companyNews: Newspaper, industryNews: TrendingUp, policyNews: Scale, costNews: Coins, riskNews: ShieldAlert, opinionNews: MessageCircle,
+  regionNews: MapPin, local: Landmark, national: Briefcase, funds: Banknote,
 };
 
 const TONE: Record<Tone, string> = {
@@ -126,10 +127,6 @@ export function BusinessView({ data }: { data: BusinessOk }) {
             </ul>
           )}
       </Part>
-      <Part title="사업자번호 웹 검색">
-        <WebList label="네이버" web={data.web.naver} />
-        <WebList label="다음" web={data.web.daum} />
-      </Part>
       {links.length > 0 && (
         <Part title="기업정보">
           <p className="flex flex-wrap gap-1.5">
@@ -141,28 +138,6 @@ export function BusinessView({ data }: { data: BusinessOk }) {
             ))}
           </p>
         </Part>
-      )}
-    </div>
-  );
-}
-
-const WEB_MISS: Record<string, string> = { no_key: "연결 전", no_input: "사업자번호 없음", error: "불러오지 못함" };
-/** 포털 하나의 웹문서 — 포털 이름 칩 + 제목(원문 새 탭)·출처·요약 한 줄. 결과 순서 그대로. */
-function WebList({ label, web }: { label: string; web: BusinessOk["web"]["naver"] }) {
-  return (
-    <div className="mt-1 first:mt-0">
-      <p className="flex items-center gap-1.5 text-xs font-bold text-slate-600"><ToneChip text={label} tone="muted" />{web.status !== "ok" ? <span className="font-medium text-slate-500">{WEB_MISS[web.status]}</span> : web.items.length === 0 ? <span className="font-medium text-slate-500">결과 없음</span> : null}</p>
-      {web.status === "ok" && web.items.length > 0 && (
-        <ul className="mt-1">
-          {web.items.map((w) => (
-            <li key={w.link} className="py-1">
-              <a href={w.link} target="_blank" rel="noopener noreferrer" className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                <span className="block truncate text-sm font-bold text-slate-900 group-hover:text-blue-700 group-hover:underline group-hover:underline-offset-2">{w.title}</span>
-                <span className="block truncate text-xs text-slate-500">{[w.source, w.summary].filter(Boolean).join(" · ")}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
       )}
     </div>
   );
@@ -193,13 +168,13 @@ export function DomainContent({ view, today, onRetry, selectedGrant, onSelectGra
   const emptyRow = empty && <p className="py-2 text-sm text-slate-500">{empty}</p>;
   if (view.kind === "news") return (
     <>
-      {/* 실제로 찾은 말 — 아이템·업종 중 무엇으로 좁혔는지 */}
+      {/* 실제로 찾은 말 — 아이템·업종·주제 말 중 무엇으로 찾았는지 */}
       <QueryLine label="검색어" query={view.query} className="pt-1" />
       {emptyRow || <ul>{view.items.map((n) => <NewsRow key={n.link + n.title} item={n} />)}</ul>}
-      {/* 아이템 기사가 10건이 안 돼 업종 말로 넓혀 채운 기사 */}
+      {/* 칸이 모자라 넓혀 채운 기사(업계 동향: 아이템 → 업종 · 주제 칸: 업종 → 윗말) */}
       {view.fill && (
         <>
-          <QueryLine label="업종으로 넓혀서" query={view.fill.query} className="mt-1 border-t border-slate-100 pt-2" />
+          <QueryLine label={view.fillLabel} query={view.fill.query} className="mt-1 border-t border-slate-100 pt-2" />
           <ul>{view.fill.items.map((n) => <NewsRow key={n.link + n.title} item={n} />)}</ul>
         </>
       )}

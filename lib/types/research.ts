@@ -1,17 +1,23 @@
 /**
  * Layer: types — 맞춤검색엔진(업무도구, 2026-11-30 1단계). 계획: docs/plans/active/research-engine.md.
- * 검색 조건 하나로 여섯 분야를 따로 부른다. 결과는 저장하지 않는다(뉴스는 출처 결과 그대로 보여 주기만).
+ * 검색 조건 하나로 분야마다 따로 부른다. 결과는 저장하지 않는다(뉴스는 출처 결과 그대로 보여 주기만).
+ * 뉴스는 미팅 재료 주제별 칸(belie 2026-12-03) — 이 회사 · 업계 동향 · 정부 시각 · 원가 부담 · 위험 신호 · 여론·소비자 · 지역이슈.
  */
 import { z } from "zod";
 
 const str = (max: number) => z.string().trim().max(max).default("");
 
+/** 업종 말 + 주제 말로 찾는 뉴스 칸 — 찾는 말·고르는 말은 lib/config/research.ts NEWS_TOPICS. */
+export const RESEARCH_NEWS_TOPICS = ["policyNews", "costNews", "riskNews", "opinionNews"] as const;
+export type ResearchNewsTopic = (typeof RESEARCH_NEWS_TOPICS)[number];
+
 /** 결과 분야 — 화면 순서 고정. 공고 세 분야(local·national·funds)는 한 번에 계산해 온다. */
-export const RESEARCH_DOMAINS = ["business", "industryNews", "regionNews", "local", "national", "funds"] as const;
+export const RESEARCH_DOMAINS = ["business", "companyNews", "industryNews", ...RESEARCH_NEWS_TOPICS, "regionNews", "local", "national", "funds"] as const;
 export type ResearchDomain = (typeof RESEARCH_DOMAINS)[number];
-/** 서버에 묻는 단위 — 공고 세 분야는 grants 한 번. */
-export const ResearchFetch = z.enum(["business", "industryNews", "regionNews", "grants"]);
+/** 서버에 묻는 단위 — 뉴스는 칸마다 한 번, 공고 세 분야는 grants 한 번. */
+export const ResearchFetch = z.enum(["business", "companyNews", "industryNews", "policyNews", "costNews", "riskNews", "opinionNews", "regionNews", "grants"]);
 export type ResearchFetch = z.infer<typeof ResearchFetch>;
+export type ResearchNewsFetch = Exclude<ResearchFetch, "business" | "grants">;
 
 export const ResearchEntity = z.enum(["", "개인", "법인"]);
 export type ResearchEntity = z.infer<typeof ResearchEntity>;
@@ -28,7 +34,7 @@ export const ResearchQuery = z.object({
   /** 대분류(lib/analytics/company-grant.ts 대분류_목록) — 빈 글이면 industryText 에서 계산. */
   industry: str(20),
   industryText: str(100),
-  /** 아이템(업체정보 「아이템」 = 주생산품목) — 있으면 업종이슈 뉴스를 이 말로 찾는다. */
+  /** 아이템(업체정보 「아이템」 = 주생산품목) — 있으면 업계 동향 뉴스를 이 말로 찾는다. */
   item: str(60),
   sales: str(60),
   credit: str(60),
@@ -67,12 +73,11 @@ export type ResearchNps = ResearchMiss | { status: "ok"; items: ResearchWorkplac
 /** 채용사이트 등 기업정보 바로가기(검색 결과 페이지로 이동만 — 서버가 긁어 오지 않는다). */
 export interface ResearchLink { label: string; url: string }
 
-/** 사업자번호 웹문서 검색 한 줄(포털이 준 순서·내용 그대로). */
-export interface ResearchWebItem { title: string; source: string; summary: string; link: string }
-export type ResearchWeb = ResearchMiss | { status: "ok"; query: string; items: ResearchWebItem[] };
-
-/** 사업자정보 = 국세청 + 국민연금 + 사업자번호 웹검색(네이버·다음) + 바로가기. 업체명·사업자번호가 둘 다 없으면 no_input. */
-export type ResearchBusiness = ResearchMiss | { status: "ok"; nts: ResearchNts; nps: ResearchNps; web: { naver: ResearchWeb; daum: ResearchWeb }; links: ResearchLink[] };
+/**
+ * 사업자정보 = 국세청 + 국민연금 + 바로가기. 업체명·사업자번호가 둘 다 없으면 no_input.
+ * 사업자번호 웹문서 검색(네이버·다음)은 뺐다 — 사업자 조회 목록·앱 마켓·영문 해외 문서만 잡혔다(2026-12-03 실측 60건 중 회사 관련 3건).
+ */
+export type ResearchBusiness = ResearchMiss | { status: "ok"; nts: ResearchNts; nps: ResearchNps; links: ResearchLink[] };
 
 export interface ResearchNewsItem {
   title: string;
@@ -81,7 +86,7 @@ export interface ResearchNewsItem {
   summary: string;
   link: string;
 }
-/** 업종이슈가 아이템 기사로 모자랄 때 업종 말로 넓혀 찾아 채운 기사(query = 넓힌 검색어). */
+/** 칸이 모자랄 때 넓혀 찾아 채운 기사(query = 넓힌 검색어) — 업계 동향은 아이템 → 업종, 주제 칸은 업종 → 윗말(뿌리산업·외식업 …). */
 export interface ResearchNewsFill { query: string; items: ResearchNewsItem[] }
 export type ResearchNews = ResearchMiss | { status: "ok"; query: string; total: number; items: ResearchNewsItem[]; fill?: ResearchNewsFill };
 

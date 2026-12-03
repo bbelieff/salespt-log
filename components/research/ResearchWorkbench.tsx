@@ -8,7 +8,7 @@ import { ExternalLink, Loader2 } from "lucide-react";
 import { dday } from "@/lib/analytics/research";
 import type { ResearchResults } from "@/lib/query/research-hooks";
 import type { ResearchDomain, ResearchFetch, ResearchGrantItem, ResearchQuery } from "@/types/research";
-import { DOMAINS, DOMAIN_FETCH, DOMAIN_LABEL, domainBadge, domainView } from "./research-view";
+import { DOMAINS, DOMAIN_FETCH, DOMAIN_LABEL, GROUP_START, domainBadge, domainView } from "./research-view";
 import { DOMAIN_ICON, DomainContent, ToneChip, VerdictBadge } from "./ResearchParts";
 
 function GrantDetail({ item, today }: { item: ResearchGrantItem; today: string }) {
@@ -61,7 +61,7 @@ export default function ResearchWorkbench({ query, results, today, onRetry }: {
             const Icon = DOMAIN_ICON[k];
             const on = k === domain;
             return (
-              <li key={k}>
+              <li key={k} className={GROUP_START.has(k) ? "mt-1.5 border-t border-slate-100 pt-1.5" : undefined}>
                 <button type="button" aria-current={on ? "true" : undefined} onClick={() => { setDomain(k); setPicked(""); }}
                   className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${on ? "bg-blue-50 font-bold text-blue-700" : "font-medium text-slate-700 hover:bg-slate-50"}`}>
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

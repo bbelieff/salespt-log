@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_QUERY, companyCore, companyLinks, compareGrant, dday, pickWorkplaces, toWorkplace, entityFromBizNo, formatBizNo, grantBucket, isValidBizNo, keywordHit, matchCompany,
   industryNewsPlan, newsItem, newsQueries, pickTopicNews, plainText, queryFromRecord, researchGrants, salesToMillion,
+  companyNewsWord, distinctStories, isForeignTitle, pickHeadlines, sameStory, topicNewsPlan, topicWord, widerWord,
 } from "@/lib/analytics/research";
 import { toAnnouncement } from "@/lib/analytics/policy-announcement";
 import { PolicyNewsRow } from "@/types/policy-news";
@@ -93,14 +94,70 @@ describe("뉴스", () => {
     ];
     expect(pickTopicNews(items, "자동차 브래킷", 10).map((i) => i.title)).toEqual(["새 자동차 브래킷 수출", "옛 자동차용 강철 브래킷 소식", "요약에만 든 기사"]);
     expect(pickTopicNews(items, "자동차 브래킷", 1).map((i) => i.title)).toEqual(["새 자동차 브래킷 수출"]);
-    expect(pickTopicNews(items, "자동차 브래킷", 10, new Set(["https://a.invalid/새 자동차 브래킷 수출"])).map((i) => i.title)).toEqual(["옛 자동차용 강철 브래킷 소식", "요약에만 든 기사"]);
+    expect(pickTopicNews(items, "자동차 브래킷", 10, [items[3]!]).map((i) => i.title)).toEqual(["옛 자동차용 강철 브래킷 소식", "요약에만 든 기사"]);
     expect(pickTopicNews([...items, items[3]!], "자동차 브래킷", 10)).toHaveLength(3); // 같은 원문은 한 번
     expect(pickTopicNews(items, "", 10)).toEqual([]);
+    expect(pickTopicNews([n("美서 자동차 브래킷 공장 착공", "2026-12-01"), ...items], "자동차 브래킷", 1).map((i) => i.title)).toEqual(["새 자동차 브래킷 수출"]); // 해외 소식은 뺀다
   });
   it("<b>·엔티티만 걷고 출처는 원문 주소의 도메인", () => {
     expect(plainText("<b>스마트공장</b> &quot;확대&quot; &amp; 지원")).toBe('스마트공장 "확대" & 지원');
     expect(newsItem({ title: "<b>가상</b> 기사", originallink: "https://www.example.invalid/a/1", link: "https://n.news.example.invalid/1", description: "요약", pubDate: "Mon, 30 Nov 2026 07:30:00 +0900" }))
       .toEqual({ title: "가상 기사", source: "example.invalid", date: "2026-11-30", summary: "요약", link: "https://www.example.invalid/a/1" });
+  });
+});
+
+describe("미팅 주제 칸(2026-12-03)", () => {
+  const n = (title: string, date = "2026-11-30") => ({ title, source: "a.invalid", date, summary: "", link: `https://a.invalid/${title}` });
+  it("해외 소식 — 나라·해외·글로벌·한자 약칭, 단 中企·中小·날짜 日·EUV·동네 이름 중동은 국내", () => {
+    for (const t of ["中 수출규제에 금속가공 비상", "美서 베이커리 출시", "베트남 공장 증설", "해외 인테리어 박람회", "글로벌 플라스틱 협약", "EU 탄소국경세"]) expect(isForeignTitle(t)).toBe(true);
+    for (const t of ["中企 인력난 심화", "中小 제조업 원가 부담", "오는 26日 시행", "EUV 장비 국산화", "부천 중동 상권 살아나", "안산 금속가공 공장 화재"]) expect(isForeignTitle(t)).toBe(false);
+  });
+  it("업종 말 = 업종 글 앞 낱말 → 아이템 → 대분류 · 이 회사 = 상호 핵심 두 글자 이상", () => {
+    expect(topicWord(q())).toBe("금속 가공");
+    expect(topicWord(q({ industryText: "", item: "포장용 필름, 비닐" }))).toBe("포장용 필름");
+    expect(topicWord(q({ industryText: "", item: "" }))).toBe("제조");
+    expect(topicWord(q({ industry: "", industryText: "", item: "" }))).toBe("");
+    expect(companyNewsWord(q())).toBe("예시정밀");
+    expect(companyNewsWord(q({ company: "(주)가" }))).toBe("");
+  });
+  it("윗말 — 금속·금형 같은 글은 뿌리산업, 아니면 대분류, 업종 말과 같은 말이면 넓히지 않는다", () => {
+    expect(widerWord(q())).toBe("뿌리산업");
+    expect(widerWord(q({ industry: "음식·숙박업", industryText: "베이커리" }))).toBe("외식업");
+    expect(widerWord(q({ industry: "", industryText: "", item: "" }))).toBe("");
+    expect(topicNewsPlan(q(), "costNews")).toEqual({
+      word: "금속 가공", queries: ["금속 가공 원자재 가격", "금속 가공 인건비"], hits: expect.arrayContaining(["인건비", "최저임금"]),
+      wider: { word: "뿌리산업", queries: ["뿌리산업 원자재 가격", "뿌리산업 인건비"] },
+    });
+    expect(topicNewsPlan(q({ industryText: "", item: "" }), "riskNews")?.wider).toBeNull(); // 「제조」 ↔ 「제조업」
+    expect(topicNewsPlan(q({ industry: "", industryText: "", item: "" }), "policyNews")).toBeNull();
+    expect(topicNewsPlan(q({ keywords: ["수출"] }), "policyNews")?.queries).toEqual(["금속 가공 정부 정책", "금속 가공 규제"]); // 키워드는 넣지 않는다
+  });
+  it("같은 사건 — 언론사만 다른 제목은 하나로, 닮았지만 다른 사건은 따로(2026-12-03 운영 제목 실측 기준)", () => {
+    expect(sameStory("가상도 특사경, 대형 빵집 위법행위 무더기 적발", "가상도 특사경, 대형 빵집 업체 불법행위 무더기 적발")).toBe(true);
+    expect(sameStory("가상랜드 빵집 OV, 정부 물가 안정 정책 동참 인기제품 가격 인하", "가상랜드 ‘빵집 OV’, 물가 안정 정책 동참 인기 제품 ‘가격 인하’")).toBe(true);
+    expect(sameStory("가상소방, 금속가공 공장 긴급 합동점검…총 359건 위반사항 적발", "나라소방, 금속가공 사업장 긴급점검…위반사항 257건 적발")).toBe(false);
+    expect(sameStory("원산지 속이고 소비기한 넘기고...대형 빵집 적발", "가상도 특사경, 대형 빵집 위법행위 무더기 적발")).toBe(false);
+    expect(sameStory("", "")).toBe(false);
+    const a = n("가상도 특사경, 대형 빵집 위법행위 무더기 적발", "2026-07-29"), b = n("가상도 특사경, 대형 빵집 업체 불법행위 무더기 적발", "2026-07-28"), c = n("빵집 원산지 속여 적발", "2026-07-27");
+    expect(distinctStories([a, b, c], 5).map((i) => i.title)).toEqual([a.title, c.title]);
+    expect(distinctStories([a, b, c], 1)).toEqual([a]);
+    expect(distinctStories([b, c], 5, [a])).toEqual([c]); // 이미 고른 기사와 같은 사건도 뺀다
+  });
+  it("제목 고르기 — 업종 말과 고르는 말이 함께 든 국내 기사만, 최근 것부터 · 이 회사는 해외도 남긴다", () => {
+    const items = [
+      n("금속가공 업체 인건비 부담 커져", "2026-10-01"),
+      n("최저임금 인상, 금속 가공 현장 비명", "2026-11-20"),
+      n("금속 가공 설비 투자 늘어", "2026-11-25"), // 고르는 말 없음
+      n("임금 협상 타결", "2026-11-28"), // 업종 말 없음
+      n("中 금속 가공 인건비 상승", "2026-11-29"), // 해외
+    ];
+    const hits = ["인건비", "최저임금", "임금"];
+    expect(pickHeadlines(items, "금속 가공", hits, 5).map((i) => i.title)).toEqual(["최저임금 인상, 금속 가공 현장 비명", "금속가공 업체 인건비 부담 커져"]);
+    expect(pickHeadlines(items, "금속 가공", hits, 1)).toHaveLength(1);
+    expect(pickHeadlines(items, "금속 가공", hits, 5, [items[1]!]).map((i) => i.title)).toEqual(["금속가공 업체 인건비 부담 커져"]);
+    expect(pickHeadlines([...items, items[0]!], "금속 가공", hits, 5)).toHaveLength(2); // 같은 원문은 한 번
+    expect(pickHeadlines([n("예시정밀, 베트남 공장 착공"), n("예시정밀 신제품")], "예시정밀", [], 5, [], true)).toHaveLength(2);
+    expect(pickHeadlines(items, "", hits, 5)).toEqual([]);
   });
 });
 

@@ -1,18 +1,13 @@
 "use client";
 /**
- * 맞춤검색엔진 — 「검색」 한 번에 네 번 묻는다(사업자정보·업종이슈·지역이슈·공고). 분야마다 따로 도착해 따로 그린다.
+ * 맞춤검색엔진 — 「검색」 한 번에 분야마다 묻는다(사업자정보 · 뉴스 칸마다 · 공고). 분야마다 따로 도착해 따로 그린다.
  * 새로 검색하면 앞선 요청은 끊는다. 저장 없음. 계획: docs/plans/active/research-engine.md.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { ResearchBusiness, ResearchFetch, ResearchGrants, ResearchNews, ResearchQuery } from "@/types/research";
+import { ResearchFetch, type ResearchBusiness, type ResearchGrants, type ResearchNews, type ResearchNewsFetch, type ResearchQuery } from "@/types/research";
 
-export interface ResearchResults {
-  business?: ResearchBusiness;
-  industryNews?: ResearchNews;
-  regionNews?: ResearchNews;
-  grants?: ResearchGrants;
-}
-const FETCHES: ResearchFetch[] = ["business", "industryNews", "regionNews", "grants"];
+export type ResearchResults = { business?: ResearchBusiness; grants?: ResearchGrants } & Partial<Record<ResearchNewsFetch, ResearchNews>>;
+const FETCHES = ResearchFetch.options;
 
 /** 전체 화면으로 넘길 때 검색 조건을 잠깐 맡겨 두는 곳(이 탭에서만). */
 export const RESEARCH_HANDOFF_KEY = "research:handoff";
