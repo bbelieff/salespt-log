@@ -234,8 +234,11 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     expect(tools.className).toContain("bg-slate-200/65");
     // 맨 앞 = 「업무도구」 제목 줄(안내 페이지, belie 2026-12-03).
     expect(Array.from(tools.querySelectorAll("a")).map((link) => link.getAttribute("href"))).toEqual([
-      "/work-tools", "/payment#drive-link", "/payment/news", "/work-tools/research", "/training-log", "/work-tools/simple-auth", "/work-tools/business-plan", WORK_MANUAL_URL, SALESPT_CAFE_URL,
+      "/work-tools", "/work-tools/research", "/payment/news", "/work-tools/simple-auth", "/work-tools/business-plan", "/payment#drive-link", "/training-log", WORK_MANUAL_URL, SALESPT_CAFE_URL,
     ]);
+    // 쓰는 때 순서 묶음(belie 2026-12-03) — 안내 페이지와 같은 이름.
+    expect(Array.from(tools.querySelectorAll("[data-tool-group]")).map((group) => group.getAttribute("aria-label"))).toEqual(["미팅 전 준비", "계약 후 실무", "배우고 묻기"]);
+    expect(Array.from(tools.querySelectorAll('[data-tool-group="practice"] a')).map((link) => link.getAttribute("aria-label"))).toEqual(["간편인증 서류 조회", "사업계획서 작성도구", "구글드라이브 — 연결 필요"]);
   });
 
   it("축소 시 단계 숫자와 전체 접근성 이름을 유지하고 다시 열어도 축소 상태를 복원한다", () => {

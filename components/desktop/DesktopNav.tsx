@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, CalendarDays, ChevronRight, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
-import { SALESPT_CAFE_URL, WORK_MANUAL_URL } from "@/config/links";
+import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolId } from "@/config/work-tools";
 import { useMe } from "@/query/me-hook";
 import StepBadge, { type StepId } from "@/components/ui/StepBadge";
 import SideIdentity from "./SideIdentity";
@@ -111,25 +111,46 @@ function SideLink({
   );
 }
 
-/** 업무도구는 영업 단계와 독립된 묶음. 새 탭으로 열리는 것에만 ↗. */
+/** 업무도구 줄 아이콘 — 이름·순서·묶음은 lib/config/work-tools.ts(안내 페이지와 같은 원천). */
+const WORK_TOOL_ICON: Record<WorkToolId, typeof Wrench> = {
+  research: ScanSearch, news: Newspaper, "simple-auth": ShieldCheck, "business-plan": FileStack,
+  drive: FolderOpen, "training-log": NotebookPen, manual: BookOpen, cafe: MessagesSquare,
+};
+
+/**
+ * 업무도구는 영업 단계와 독립된 묶음. 쓰는 때(미팅 전 준비 → 계약 후 실무 → 배우고 묻기) 순서로,
+ * 펼쳤을 때는 작은 묶음 이름을, 접혔을 때는 가는 선만 둔다(belie 2026-12-03). 새 탭으로 열리는 것에만 ↗.
+ */
 function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }) {
   const me = useMe();
-  const feedbackFolderId = me.data?.feedbackFolderId ?? "";
-  // driveLinkStatus 는 레거시 행에서 비어 있을 수 있다 — 폴더가 있으면 연결된
-  // 것으로 보고 기존 동작을 유지한다(멀쩡한 링크를 끊지 않는다).
-  // 명시적 "error" 또는 폴더 없음일 때만 /payment#drive-link 로 보내 기존
-  // DriveLinkBar 연결 UI 로 이어준다(가드 라우터 경유, 같은 DirtyProvider 안).
-  const driveInvalid = (me.data?.driveLinkStatus ?? "") === "error";
-  const driveUrl =
-    feedbackFolderId && !driveInvalid
-      ? `https://drive.google.com/drive/folders/${encodeURIComponent(feedbackFolderId)}`
-      : "";
-  const newsActive = pathname.startsWith("/payment/news");
-  const logActive = pathname.startsWith("/training-log");
-  const researchActive = pathname.startsWith("/work-tools/research");
-  const authDocActive = pathname.startsWith("/work-tools/simple-auth");
-  const bizplanActive = pathname.startsWith("/work-tools/business-plan");
+  // driveLinkStatus 는 레거시 행에서 비어 있을 수 있다 — 폴더가 있으면 연결된 것으로 본다.
+  // 명시적 "error" 또는 폴더 없음일 때만 /payment#drive-link 로 보내 기존 연결 UI 로 이어 준다.
+  const driveUrl = feedbackDriveUrl(me.data?.feedbackFolderId ?? undefined, me.data?.driveLinkStatus ?? undefined);
   const toolsActive = pathname === "/work-tools";
+  const externalClass = `flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm font-medium text-slate-700 transition-colors hover:bg-white/75 ${compact ? "justify-center px-0" : "px-2"}`;
+  const row = (tool: WorkTool) => {
+    const Icon = WORK_TOOL_ICON[tool.id];
+    const icon = <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
+    const href = tool.kind === "drive" ? driveUrl : tool.href;
+    if (tool.kind === "drive" && !driveUrl) return (
+      <SideLink key={tool.id} sub compact={compact} href={DRIVE_CONNECT_HREF as Route} active={false} label={`${tool.label} — 연결 필요`}>
+        {icon}
+        {!compact && <>{tool.label} <span className="rounded-full bg-amber-100 px-1.5 text-xs font-bold text-amber-800">연결 필요</span></>}
+      </SideLink>
+    );
+    if (tool.kind === "internal") return (
+      <SideLink key={tool.id} sub compact={compact} href={tool.href as Route} active={pathname.startsWith(tool.href)} label={tool.label}>
+        {icon}
+        {!compact && tool.label}
+      </SideLink>
+    );
+    return (
+      <a key={tool.id} href={href} target="_blank" rel="noopener noreferrer" aria-label={`${tool.label} (새 탭에서 열림)`} title={compact ? `${tool.label} (새 탭)` : undefined} className={externalClass}>
+        {icon}
+        {!compact && <>{tool.label} <ExternalArrow /></>}
+      </a>
+    );
+  };
   return (
     <section aria-label="업무도구" className={`mt-4 rounded-xl border border-slate-200/80 bg-slate-200/65 shadow-inner shadow-white/70 ${compact ? "p-1" : "p-2"}`}>
       {/* 제목 줄 = 업무도구 안내(/work-tools) 링크(belie 2026-12-03). 접혔을 때는 공구 아이콘 한 칸. */}
@@ -138,76 +159,14 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
           ? <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
           : <span className="flex w-full items-center justify-between gap-2 text-xs font-bold">업무도구<span className="inline-flex items-center font-medium text-slate-500">전체 보기<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></span></span>}
       </SideLink>
-      {driveUrl ? (
-        <a
-          href={driveUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="구글드라이브 (새 탭에서 열림)"
-          title={compact ? "구글드라이브 (새 탭)" : undefined}
-          className={`flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm font-medium text-slate-700 transition-colors hover:bg-white/75 ${compact ? "justify-center px-0" : "px-2"}`}
-        >
-          <FolderOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {!compact && <>구글드라이브 <ExternalArrow /></>}
-        </a>
-      ) : (
-        <SideLink sub compact={compact} href={"/payment#drive-link" as Route} active={false} label="구글드라이브 — 연결 필요">
-          <FolderOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {!compact && <>구글드라이브 <span className="rounded-full bg-amber-100 px-1.5 text-xs font-bold text-amber-800">연결 필요</span></>}
-        </SideLink>
-      )}
-      <SideLink
-        sub
-        compact={compact}
-        href={"/payment/news" as Route}
-        active={newsActive}
-        label="정책자금뉴스"
-      >
-        <Newspaper className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!compact && "정책자금뉴스"}
-      </SideLink>
-      {/* 맞춤검색엔진 — 미팅 전 업체 사전조사(사업자번호·업종·지역, 2026-11-30 belie). */}
-      <SideLink sub compact={compact} href={"/work-tools/research" as Route} active={researchActive} label="맞춤검색엔진">
-        <ScanSearch className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!compact && "맞춤검색엔진"}
-      </SideLink>
-      {/* 트레이닝일지 — 노션 기수 페이지 대신 앱 안에서 내 일지만(2026-10-30 belie). */}
-      <SideLink sub compact={compact} href={"/training-log" as Route} active={logActive} label="트레이닝일지">
-        <NotebookPen className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!compact && "트레이닝일지"}
-      </SideLink>
-      {/* 간편인증 서류 조회 — 대표 휴대폰 승인 한 번으로 홈택스·정부24 증명서를 업체별로(2026-11-09 belie). */}
-      <SideLink sub compact={compact} href={"/work-tools/simple-auth" as Route} active={authDocActive} label="간편인증 서류 조회">
-        <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!compact && "간편인증 서류 조회"}
-      </SideLink>
-      {/* 사업계획서 작성도구 — 고객사 자료로 사업계획서 꾸러미를 만든다(2026-11-23 belie, ADR-0039). */}
-      <SideLink sub compact={compact} href={"/work-tools/business-plan" as Route} active={bizplanActive} label="사업계획서 작성도구">
-        <FileStack className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!compact && "사업계획서 작성도구"}
-      </SideLink>
-      <a
-        href={WORK_MANUAL_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="업무매뉴얼 (새 탭에서 열림)"
-        title={compact ? "업무매뉴얼 (새 탭)" : undefined}
-        className={`flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm font-medium text-slate-700 transition-colors hover:bg-white/75 ${compact ? "justify-center px-0" : "px-2"}`}
-      >
-        <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!compact && <>업무매뉴얼 <ExternalArrow /></>}
-      </a>
-      <a
-        href={SALESPT_CAFE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="세일즈PT 카페 (새 탭에서 열림)"
-        title={compact ? "세일즈PT 카페 (새 탭)" : undefined}
-        className={`flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm font-medium text-slate-700 transition-colors hover:bg-white/75 ${compact ? "justify-center px-0" : "px-2"}`}
-      >
-        <MessagesSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!compact && <>세일즈PT 카페 <ExternalArrow /></>}
-      </a>
+      {WORK_TOOL_GROUPS.map(group => (
+        <div key={group.id} role="group" aria-label={group.label} data-tool-group={group.id}>
+          {compact
+            ? <div className="mx-2 my-1 border-t border-slate-300/70" aria-hidden="true" />
+            : <p className="px-2 pb-0.5 pt-2 text-xs font-semibold text-slate-500" aria-hidden="true">{group.label}</p>}
+          {group.tools.map(row)}
+        </div>
+      ))}
     </section>
   );
 }
