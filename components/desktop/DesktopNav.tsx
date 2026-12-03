@@ -136,7 +136,8 @@ const TOOL_GROUP_CHIP: Record<WorkToolGroupId, { dot: string; line: string }> = 
 /**
  * 업무도구는 영업 단계와 독립된 묶음. 쓰는 때(미팅 전 준비 → 계약 후 실무 → 배우고 묻기) 순서로,
  * 펼친 사이드탭에서는 묶음 이름 줄(점 + 이름 + 개수)을 눌러 여닫는다 — 기본은 닫힘, 지금 보는 도구가 든 묶음은 늘 열림,
- * 열어 둔 묶음은 브라우저가 기억(belie 2026-12-04 「메인은 4STEP」). 축소 사이드탭은 아이콘 전부 + 묶음 사이 색 선. 새 탭으로 열리는 것에만 ↗.
+ * 열어 둔 묶음은 브라우저가 기억(belie 2026-12-04 「메인은 4STEP」). PC 마우스를 업무도구 영역에 0.15초 올리면(또는 Tab 으로 들어오면)
+ * 세 묶음이 미끄러지듯 펼쳐지고, 벗어나 0.3초 지나면 다시 접힌다(.nav-tools-fold). 터치는 마우스 올림이 없어 누르기만. 축소 사이드탭은 아이콘 전부 + 묶음 사이 색 선. 새 탭으로 열리는 것에만 ↗.
  */
 function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }) {
   const me = useMe();
@@ -156,6 +157,11 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
     try { localStorage.setItem(TOOL_GROUPS_OPEN_KEY, JSON.stringify(next)); } catch { /* 기억은 부가 기능 */ }
     return next;
   });
+  // 마우스 올림 펼침 — 스쳐 지나갈 때 출렁이지 않게 머문 시간·떠난 시간을 둔다.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const setPeekLater = (next: boolean, ms: number) => { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeek(next), ms); };
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
   const holdsCurrent = (tools: readonly WorkTool[]) => tools.some(t => t.kind === "internal" && pathname.startsWith(t.href));
   const externalClass = `flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 ${compact ? "justify-center px-0" : "px-2"}`;
   const row = (tool: WorkTool) => {
@@ -182,15 +188,20 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
     );
   };
   return (
-    <section aria-label="업무도구" className={`mt-5 border-t border-slate-100 ${compact ? "pt-2" : "pt-3"}`}>
+    <section aria-label="업무도구" className={`mt-5 border-t border-slate-100 ${compact ? "pt-2" : "pt-3"}`}
+      onPointerEnter={e => { if (!compact && e.pointerType === "mouse") setPeekLater(true, 150); }}
+      onPointerLeave={e => { if (e.pointerType === "mouse") setPeekLater(false, 300); }}
+      onFocus={() => { if (!compact) setPeekLater(true, 0); }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeekLater(false, 0); }}>
       {/* 제목 줄 = 업무도구 안내(/work-tools) 링크(belie 2026-12-03). 접혔을 때는 공구 아이콘 한 칸. */}
       <SideLink sub compact={compact} href={"/work-tools" as Route} active={toolsActive} label="업무도구 — 전체 보기" activeClass="bg-blue-50 font-bold text-blue-700">
         {compact
           ? <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
           : <span className="flex w-full items-center justify-between gap-2 text-xs font-bold text-slate-500">업무도구<span className="inline-flex items-center font-medium text-slate-400">전체 보기<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></span></span>}
       </SideLink>
-      {WORK_TOOL_GROUPS.map(group => {
-        const open = compact || openGroups.includes(group.id) || holdsCurrent(group.tools);
+      {WORK_TOOL_GROUPS.map((group, i) => {
+        const kept = openGroups.includes(group.id) || holdsCurrent(group.tools);
+        const open = compact || kept || peek;
         const listId = `nav-tools-${group.id}`;
         return (
           <div key={group.id} role="group" aria-label={group.label} data-tool-group={group.id}>
@@ -203,7 +214,11 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
                   <span className="ml-auto text-xs text-slate-400">{group.tools.length}</span>
                   <ChevronRight aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />
                 </button>}
-            <div id={listId} hidden={!open} className={compact ? undefined : "pl-3"}>{group.tools.map(row)}</div>
+            {compact
+              ? <div id={listId}>{group.tools.map(row)}</div>
+              : <div id={listId} data-open={open} inert={!open} aria-hidden={!open} className="nav-tools-fold" style={{ transitionDelay: open && !kept ? `${i * 40}ms` : "0ms" }}>
+                  <div className="pl-3">{group.tools.map(row)}</div>
+                </div>}
           </div>
         );
       })}

@@ -31,7 +31,7 @@ describe("도구 목록", () => {
   });
   it("사이드바가 같은 목록(WORK_TOOL_GROUPS)으로 그린다", () => {
     const nav = readFileSync("components/desktop/DesktopNav.tsx", "utf8");
-    expect(nav).toContain("WORK_TOOL_GROUPS.map(group =>");
+    expect(nav).toContain("WORK_TOOL_GROUPS.map((group, i) =>");
     expect(nav).toContain("group.tools.map(row)");
     expect(WORK_TOOLS.filter(t => t.kind === "external").map(t => t.href)).toEqual([WORK_MANUAL_URL, SALESPT_CAFE_URL]);
   });

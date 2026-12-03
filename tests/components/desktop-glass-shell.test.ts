@@ -254,7 +254,7 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     localStorage.removeItem("salespt:desktop-nav:tool-groups");
     state.pathname = "/work-tools/cert-docs";
     render(createElement(DesktopNav));
-    const list = (id: string) => host.querySelector<HTMLElement>(`#nav-tools-${id}`)!;
+    const list = (id: string) => ({ get hidden() { return host!.querySelector<HTMLElement>(`#nav-tools-${id}`)!.dataset.open !== "true"; } });
     const btn = (label: string) => host.querySelector<HTMLButtonElement>(`[data-tool-group][aria-label="${label}"] button`)!;
     expect(list("prepare").hidden).toBe(true);
     expect(list("practice").hidden).toBe(false);
@@ -269,6 +269,27 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     render(createElement(DesktopNav));
     expect(list("prepare").hidden).toBe(false);
     expect(list("learn").hidden).toBe(true);
+    // 닫힌 묶음은 키보드·화면낭독기에서도 빠진다.
+    expect(host.querySelector("#nav-tools-learn")!.hasAttribute("inert")).toBe(true);
+  });
+
+  it("PC 마우스를 업무도구에 잠시 올리면 세 묶음이 펼쳐지고, 벗어나면 다시 접힌다", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.removeItem("salespt:desktop-nav:tool-groups");
+      state.pathname = "/dashboard";
+      render(createElement(DesktopNav));
+      const section = host.querySelector<HTMLElement>('section[aria-label="업무도구"]')!;
+      const opened = () => ["prepare", "practice", "learn"].map(id => host.querySelector<HTMLElement>(`#nav-tools-${id}`)!.dataset.open);
+      expect(opened()).toEqual(["false", "false", "false"]);
+      const pointer = (type: string) => { const ev = new MouseEvent(type, { bubbles: type !== "pointerenter" && type !== "pointerleave" }); Object.defineProperty(ev, "pointerType", { value: "mouse" }); section.dispatchEvent(ev); };
+      act(() => { pointer("pointerover"); pointer("pointerenter"); vi.advanceTimersByTime(100); });
+      expect(opened()).toEqual(["false", "false", "false"]);
+      act(() => { vi.advanceTimersByTime(60); });
+      expect(opened()).toEqual(["true", "true", "true"]);
+      act(() => { pointer("pointerout"); pointer("pointerleave"); vi.advanceTimersByTime(310); });
+      expect(opened()).toEqual(["false", "false", "false"]);
+    } finally { vi.useRealTimers(); }
   });
 
   it("축소 시 단계 숫자와 전체 접근성 이름을 유지하고 다시 열어도 축소 상태를 복원한다", () => {
