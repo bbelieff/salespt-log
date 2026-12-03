@@ -57,15 +57,35 @@ const ART: Record<WorkToolId, { defs?: Paint; draw: Paint }> = {
   },
   "simple-auth": {
     defs: g => <>
-      <linearGradient id={g("shield")} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6ee7b7" /><stop offset="0.5" stopColor="#10b981" /><stop offset="1" stopColor="#047857" /></linearGradient>
+      <linearGradient id={g("shield")} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#93c5fd" /><stop offset="0.5" stopColor="#3b82f6" /><stop offset="1" stopColor="#1d4ed8" /></linearGradient>
     </>,
     draw: g => <>
-      <path d="M32 11 49 17v13c0 12-8 19-17 23-9-4-17-11-17-23V17Z" fill="#064e3b" opacity="0.3" transform="translate(1.5 2)" />
+      <path d="M32 11 49 17v13c0 12-8 19-17 23-9-4-17-11-17-23V17Z" fill="#1e3a8a" opacity="0.3" transform="translate(1.5 2)" />
       <path d="M32 11 49 17v13c0 12-8 19-17 23-9-4-17-11-17-23V17Z" fill={`url(#${g("paper")})`} />
       <path d="M32 15.5 45 20v10c0 9.5-6 15-13 18.5-7-3.5-13-9-13-18.5V20Z" fill={`url(#${g("shield")})`} />
       <path d="M32 15.5 19 20v10c0 3 .6 5.6 1.7 7.8L32 15.5Z" fill="#ffffff" opacity="0.28" />
-      <path d="m24.5 32.5 5.5 5.5 10-11" stroke="#065f46" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(0 1.4)" opacity="0.55" />
+      <path d="m24.5 32.5 5.5 5.5 10-11" stroke="#1e40af" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(0 1.4)" opacity="0.55" />
       <path d="m24.5 32.5 5.5 5.5 10-11" stroke="#ffffff" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>,
+  },
+  "cert-docs": {
+    defs: g => <>
+      <radialGradient id={g("seal")} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#fef3c7" /><stop offset="0.5" stopColor="#fbbf24" /><stop offset="1" stopColor="#b45309" /></radialGradient>
+    </>,
+    draw: g => <>
+      <rect x="10" y="14" width="40" height="30" rx="3.5" fill="#064e3b" opacity="0.25" transform="translate(1.5 2)" />
+      <rect x="10" y="14" width="40" height="30" rx="3.5" fill={`url(#${g("paper")})`} />
+      <rect x="10" y="14" width="40" height="6" rx="3" fill="#10b981" />
+      <rect x="10" y="17" width="40" height="3" fill="#10b981" />
+      <rect x="15" y="25" width="16" height="2.6" rx="1.3" fill="#334155" />
+      <rect x="15" y="30.5" width="20" height="2.2" rx="1.1" fill="#cbd5e1" />
+      <rect x="15" y="35" width="13" height="2.2" rx="1.1" fill="#cbd5e1" />
+      <path d="M38 41v12l3.5-2.6L45 53V41Z" fill="#ef4444" />
+      <path d="M45 41v12l3.5-2.6L52 53V41Z" fill="#b91c1c" />
+      <circle cx="45" cy="38" r="8.5" fill="#78350f" opacity="0.3" transform="translate(1 1.5)" />
+      <circle cx="45" cy="38" r="8.5" fill={`url(#${g("seal")})`} />
+      <circle cx="45" cy="38" r="5.6" fill="none" stroke="#fffbeb" strokeWidth="1.4" opacity="0.85" />
+      <path d="m42.2 38 2 2 3.8-4.2" stroke="#92400e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </>,
   },
   "business-plan": {

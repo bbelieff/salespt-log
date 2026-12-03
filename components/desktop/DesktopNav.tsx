@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CalendarDays, ChevronRight, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, FileKey2, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
 import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolGroupId, type WorkToolId } from "@/config/work-tools";
@@ -34,12 +34,14 @@ const STEP_BADGE: Record<string, string> = {
   rose: "bg-rose-100 text-rose-800",
 };
 const STEP_ACTIVE: Record<string, string> = {
-  blue: "bg-blue-50 font-bold text-blue-700",
-  emerald: "bg-emerald-50 font-bold text-emerald-700",
-  violet: "bg-violet-50 font-bold text-violet-700",
-  rose: "bg-rose-50 font-bold text-rose-700",
+  blue: "bg-blue-100 font-bold text-blue-800 shadow-sm",
+  emerald: "bg-emerald-100 font-bold text-emerald-800 shadow-sm",
+  violet: "bg-violet-100 font-bold text-violet-800 shadow-sm",
+  rose: "bg-rose-100 font-bold text-rose-800 shadow-sm",
 };
 const NAV_COLLAPSED_KEY = "salespt:desktop-nav:collapsed";
+/** 펼쳐 둔 업무도구 묶음(브라우저마다 기억, belie 2026-12-04 「메인은 4STEP」 — 도구는 기본 접힘). */
+const TOOL_GROUPS_OPEN_KEY = "salespt:desktop-nav:tool-groups";
 
 /** ↗ — 장식이 아니라 약속. 새 탭으로 열리는 링크에만 붙인다. */
 function ExternalArrow() {
@@ -61,22 +63,23 @@ function ExternalArrow() {
   );
 }
 
-/** 메뉴 행 색 — 활성/비활성. SPEC §3.3 고정. */
-function rowClass(active: boolean, activeClass?: string): string {
+/** 메뉴 행 색 — 활성/비활성. SPEC §3.3 고정. step = 영업 4단계 판(비활성도 굵게, 사이드탭의 주인공). */
+function rowClass(active: boolean, activeClass?: string, step = false): string {
   return active
     ? activeClass ?? "bg-red-50 font-bold text-red-800"
-    : "font-medium text-slate-700 hover:bg-slate-50";
+    : step ? "font-bold text-slate-800 hover:bg-white" : "font-medium text-slate-700 hover:bg-slate-50";
 }
 
 /**
  * 앱 내부 이동 행 — 미저장 가드 라우터 경유(hover prefetch 유지용 Link).
- * sub=true 면 업무도구 박스 안의 작은 행. 축소 시에도 전체 라벨을 제공한다.
+ * sub=true 면 업무도구 박스 안의 작은 행, step=true 면 영업 4단계 판의 큰 행. 축소 시에도 전체 라벨을 제공한다.
  */
 function SideLink({
   href,
   active,
   label,
   sub = false,
+  step = false,
   compact = false,
   activeClass,
   children,
@@ -85,6 +88,7 @@ function SideLink({
   active: boolean;
   label: string;
   sub?: boolean;
+  step?: boolean;
   compact?: boolean;
   activeClass?: string;
   children: ReactNode;
@@ -103,7 +107,9 @@ function SideLink({
       className={
         sub
           ? `flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm transition-colors ${compact ? "justify-center px-0" : "px-2"} ${rowClass(active, activeClass)}`
-          : `flex min-h-11 items-center gap-2 rounded-lg transition-colors ${compact ? "justify-center px-0" : "px-3"} ${rowClass(active, activeClass)}`
+          : step
+            ? `flex min-h-12 items-center gap-2 rounded-lg text-base transition-colors ${compact ? "justify-center px-0" : "px-2.5"} ${rowClass(active, activeClass, true)}`
+            : `flex min-h-11 items-center gap-2 rounded-lg transition-colors ${compact ? "justify-center px-0" : "px-3"} ${rowClass(active, activeClass)}`
       }
     >
       {children}
@@ -113,23 +119,25 @@ function SideLink({
 
 /** 업무도구 줄 아이콘 — 이름·순서·묶음은 lib/config/work-tools.ts(안내 페이지와 같은 원천). */
 const WORK_TOOL_ICON: Record<WorkToolId, typeof Wrench> = {
-  research: ScanSearch, news: Newspaper, "simple-auth": ShieldCheck, "business-plan": FileStack,
+  research: ScanSearch, news: Newspaper, "simple-auth": ShieldCheck, "cert-docs": FileKey2, "business-plan": FileStack,
   drive: FolderOpen, "training-log": NotebookPen, manual: BookOpen, cafe: MessagesSquare,
 };
 
 /**
- * 업무도구 묶음 칩(2026-12-03 belie 「칩으로 구분력」) — 안내 페이지 입체 아이콘 판과 같은 색(준비 파랑·실무 초록·배우기 주황).
- * 영업 STEP 배지(「STEP n」 네모 알약)와 헷갈리지 않게 점 + 이름 모양. 접혔을 때는 같은 색 선.
+ * 업무도구 묶음 색 — 안내 페이지 입체 아이콘 판과 같은 색(준비 파랑·실무 초록·배우기 주황).
+ * 사이드탭에서는 점만 색(belie 2026-12-04 「메인은 4STEP」 — 바탕 색은 영업 4단계 몫). 접혔을 때는 같은 색 선.
  */
-const TOOL_GROUP_CHIP: Record<WorkToolGroupId, { chip: string; dot: string; line: string }> = {
-  prepare: { chip: "bg-blue-50 text-blue-800 ring-1 ring-blue-200", dot: "bg-blue-500", line: "border-blue-300" },
-  practice: { chip: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200", dot: "bg-emerald-500", line: "border-emerald-300" },
-  learn: { chip: "bg-amber-50 text-amber-800 ring-1 ring-amber-200", dot: "bg-amber-500", line: "border-amber-300" },
+const TOOL_GROUP_CHIP: Record<WorkToolGroupId, { dot: string; line: string }> = {
+  prepare: { dot: "bg-blue-500", line: "border-blue-300" },
+  practice: { dot: "bg-emerald-500", line: "border-emerald-300" },
+  learn: { dot: "bg-amber-500", line: "border-amber-300" },
 };
 
 /**
  * 업무도구는 영업 단계와 독립된 묶음. 쓰는 때(미팅 전 준비 → 계약 후 실무 → 배우고 묻기) 순서로,
- * 펼쳤을 때는 작은 묶음 이름을, 접혔을 때는 가는 선만 둔다(belie 2026-12-03). 새 탭으로 열리는 것에만 ↗.
+ * 펼친 사이드탭에서는 묶음 이름 줄(점 + 이름 + 개수)을 눌러 여닫는다 — 기본은 닫힘, 지금 보는 도구가 든 묶음은 늘 열림,
+ * 열어 둔 묶음은 브라우저가 기억(belie 2026-12-04 「메인은 4STEP」). PC 마우스를 업무도구 영역에 0.15초 올리면(또는 Tab 으로 들어오면)
+ * 세 묶음이 미끄러지듯 펼쳐지고, 벗어나 0.3초 지나면 다시 접힌다(.nav-tools-fold). 터치는 마우스 올림이 없어 누르기만. 축소 사이드탭은 아이콘 전부 + 묶음 사이 색 선. 새 탭으로 열리는 것에만 ↗.
  */
 function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }) {
   const me = useMe();
@@ -137,7 +145,25 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
   // 명시적 "error" 또는 폴더 없음일 때만 /payment#drive-link 로 보내 기존 연결 UI 로 이어 준다.
   const driveUrl = feedbackDriveUrl(me.data?.feedbackFolderId ?? undefined, me.data?.driveLinkStatus ?? undefined);
   const toolsActive = pathname === "/work-tools";
-  const externalClass = `flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm font-medium text-slate-700 transition-colors hover:bg-white/75 ${compact ? "justify-center px-0" : "px-2"}`;
+  const [openGroups, setOpenGroups] = useState<WorkToolGroupId[]>([]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TOOL_GROUPS_OPEN_KEY) || "[]");
+      if (Array.isArray(saved)) setOpenGroups(WORK_TOOL_GROUPS.map(g => g.id).filter(id => saved.includes(id)));
+    } catch { /* 저장소가 막혀도 묶음은 눌러서 열 수 있다 */ }
+  }, []);
+  const toggleGroup = (id: WorkToolGroupId) => setOpenGroups(old => {
+    const next = old.includes(id) ? old.filter(g => g !== id) : [...old, id];
+    try { localStorage.setItem(TOOL_GROUPS_OPEN_KEY, JSON.stringify(next)); } catch { /* 기억은 부가 기능 */ }
+    return next;
+  });
+  // 마우스 올림 펼침 — 스쳐 지나갈 때 출렁이지 않게 머문 시간·떠난 시간을 둔다.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const setPeekLater = (next: boolean, ms: number) => { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeek(next), ms); };
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
+  const holdsCurrent = (tools: readonly WorkTool[]) => tools.some(t => t.kind === "internal" && pathname.startsWith(t.href));
+  const externalClass = `flex min-h-9 items-center gap-2 rounded-lg py-1 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 ${compact ? "justify-center px-0" : "px-2"}`;
   const row = (tool: WorkTool) => {
     const Icon = WORK_TOOL_ICON[tool.id];
     const icon = <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
@@ -149,7 +175,7 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
       </SideLink>
     );
     if (tool.kind === "internal") return (
-      <SideLink key={tool.id} sub compact={compact} href={tool.href as Route} active={pathname.startsWith(tool.href)} label={tool.label}>
+      <SideLink key={tool.id} sub compact={compact} href={tool.href as Route} active={pathname.startsWith(tool.href)} activeClass="bg-slate-100 font-bold text-slate-900" label={tool.label}>
         {icon}
         {!compact && tool.label}
       </SideLink>
@@ -162,21 +188,40 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
     );
   };
   return (
-    <section aria-label="업무도구" className={`mt-4 rounded-xl border border-slate-200/80 bg-slate-200/65 shadow-inner shadow-white/70 ${compact ? "p-1" : "p-2"}`}>
+    <section aria-label="업무도구" className={`mt-5 border-t border-slate-100 ${compact ? "pt-2" : "pt-3"}`}
+      onPointerEnter={e => { if (!compact && e.pointerType === "mouse") setPeekLater(true, 150); }}
+      onPointerLeave={e => { if (e.pointerType === "mouse") setPeekLater(false, 300); }}
+      onFocus={() => { if (!compact) setPeekLater(true, 0); }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeekLater(false, 0); }}>
       {/* 제목 줄 = 업무도구 안내(/work-tools) 링크(belie 2026-12-03). 접혔을 때는 공구 아이콘 한 칸. */}
-      <SideLink sub compact={compact} href={"/work-tools" as Route} active={toolsActive} label="업무도구 — 전체 보기" activeClass="bg-white font-bold text-blue-700 shadow-sm">
+      <SideLink sub compact={compact} href={"/work-tools" as Route} active={toolsActive} label="업무도구 — 전체 보기" activeClass="bg-blue-50 font-bold text-blue-700">
         {compact
           ? <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
-          : <span className="flex w-full items-center justify-between gap-2 text-xs font-bold">업무도구<span className="inline-flex items-center font-medium text-slate-500">전체 보기<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></span></span>}
+          : <span className="flex w-full items-center justify-between gap-2 text-xs font-bold text-slate-500">업무도구<span className="inline-flex items-center font-medium text-slate-400">전체 보기<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></span></span>}
       </SideLink>
-      {WORK_TOOL_GROUPS.map(group => (
-        <div key={group.id} role="group" aria-label={group.label} data-tool-group={group.id}>
-          {compact
-            ? <div className={`mx-2 my-1 border-t-2 ${TOOL_GROUP_CHIP[group.id].line}`} aria-hidden="true" />
-            : <p className="px-1 pb-1 pt-2" aria-hidden="true"><span className={`inline-flex items-center gap-1.5 rounded-full py-0.5 pl-1.5 pr-2 text-xs font-bold ${TOOL_GROUP_CHIP[group.id].chip}`}><span className={`h-1.5 w-1.5 rounded-full ${TOOL_GROUP_CHIP[group.id].dot}`} />{group.label}</span></p>}
-          {group.tools.map(row)}
-        </div>
-      ))}
+      {WORK_TOOL_GROUPS.map((group, i) => {
+        const kept = openGroups.includes(group.id) || holdsCurrent(group.tools);
+        const open = compact || kept || peek;
+        const listId = `nav-tools-${group.id}`;
+        return (
+          <div key={group.id} role="group" aria-label={group.label} data-tool-group={group.id}>
+            {compact
+              ? <div className={`mx-2 my-1 border-t-2 ${TOOL_GROUP_CHIP[group.id].line}`} aria-hidden="true" />
+              : <button type="button" onClick={() => toggleGroup(group.id)} aria-expanded={open} aria-controls={listId}
+                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
+                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${TOOL_GROUP_CHIP[group.id].dot}`} />
+                  {group.label}
+                  <span className="ml-auto text-xs text-slate-400">{group.tools.length}</span>
+                  <ChevronRight aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />
+                </button>}
+            {compact
+              ? <div id={listId}>{group.tools.map(row)}</div>
+              : <div id={listId} data-open={open} inert={!open} aria-hidden={!open} className="nav-tools-fold" style={{ transitionDelay: open && !kept ? `${i * 40}ms` : "0ms" }}>
+                  <div className="pl-3">{group.tools.map(row)}</div>
+                </div>}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -302,11 +347,13 @@ export default function DesktopNav() {
           <Target className="h-5 w-5 shrink-0" aria-hidden="true" />
           {!compact && "주간목표"}
         </SideLink>
-        {!compact && <p className="px-3 pb-1 pt-4 text-xs font-bold text-slate-400">영업 4단계</p>}
+        {!compact && <p className="px-3 pb-1.5 pt-4 text-xs font-bold text-slate-500">영업 4단계</p>}
         {compact && <div className="mx-2 my-3 border-t border-slate-200" aria-hidden="true" />}
+        {/* 영업 4단계 = 사이드탭의 주인공(belie 2026-12-04 「메인은 포스텝」) — 판 하나에 모아 큰 행·굵은 글자. */}
+        <div data-step-panel className={compact ? undefined : "rounded-xl border border-slate-200 bg-slate-50 p-1"}>
         {NAV_STEPS.map((tab) => (
           <div key={tab.href}>
-            <SideLink href={tab.href} active={tab.match(pathname)} activeClass={STEP_ACTIVE[tab.color]} label={`STEP ${tab.step} ${tab.label}`} compact={compact}>
+            <SideLink step href={tab.href} active={tab.match(pathname)} activeClass={STEP_ACTIVE[tab.color]} label={`STEP ${tab.step} ${tab.label}`} compact={compact}>
               <span
                 aria-hidden="true"
                 className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tab.match(pathname) ? "bg-white shadow-sm" : ""}`}
@@ -318,6 +365,7 @@ export default function DesktopNav() {
             </SideLink>
           </div>
         ))}
+        </div>
         <WorkTools pathname={pathname} compact={compact} />
       </div>
 

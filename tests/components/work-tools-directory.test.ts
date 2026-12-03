@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** 업무도구 안내(/work-tools, belie 2026-12-03) — 묶음 3개 · 도구 8개 · 카드 전체가 바로가기 · 사이드바와 같은 도구. 합성 값만 쓴다. */
+/** 업무도구 안내(/work-tools, belie 2026-12-03) — 묶음 3개 · 도구 9개 · 카드 전체가 바로가기 · 사이드바와 같은 도구. 합성 값만 쓴다. */
 import React, { act } from "react";
 import { readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
@@ -24,14 +24,14 @@ function render() {
 const card = (el: HTMLElement, id: string) => el.querySelector<HTMLAnchorElement>(`[data-tool="${id}"]`)!;
 
 describe("도구 목록", () => {
-  it("묶음은 영업 흐름 순서, 도구 8개, 설명은 한 줄", () => {
+  it("묶음은 영업 흐름 순서, 도구 9개, 설명은 한 줄", () => {
     expect(WORK_TOOL_GROUPS.map(g => g.label)).toEqual(["미팅 전 준비", "계약 후 실무", "배우고 묻기"]);
-    expect(WORK_TOOLS).toHaveLength(8);
+    expect(WORK_TOOLS).toHaveLength(9);
     for (const tool of WORK_TOOLS) expect(tool.description.length).toBeLessThanOrEqual(40);
   });
   it("사이드바가 같은 목록(WORK_TOOL_GROUPS)으로 그린다", () => {
     const nav = readFileSync("components/desktop/DesktopNav.tsx", "utf8");
-    expect(nav).toContain("WORK_TOOL_GROUPS.map(group =>");
+    expect(nav).toContain("WORK_TOOL_GROUPS.map((group, i) =>");
     expect(nav).toContain("group.tools.map(row)");
     expect(WORK_TOOLS.filter(t => t.kind === "external").map(t => t.href)).toEqual([WORK_MANUAL_URL, SALESPT_CAFE_URL]);
   });
@@ -52,8 +52,8 @@ describe("안내 화면", () => {
     me.data = {};
     const el = render();
     expect([...el.querySelectorAll("h2")].map(h => h.textContent)).toEqual(["미팅 전 준비", "계약 후 실무", "배우고 묻기"]);
-    expect(el.querySelectorAll(".wt-card")).toHaveLength(8);
-    expect(el.querySelectorAll(".wt-card svg[data-tool-icon]")).toHaveLength(8);
+    expect(el.querySelectorAll(".wt-card")).toHaveLength(9);
+    expect(el.querySelectorAll(".wt-card svg[data-tool-icon]")).toHaveLength(9);
     expect(card(el, "research").textContent).toContain("사업자번호 하나로");
   });
   it("앱 안 도구는 같은 탭, 매뉴얼·카페는 새 탭", () => {
