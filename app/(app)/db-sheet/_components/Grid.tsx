@@ -4,6 +4,7 @@ import React,{useState,useRef,useEffect} from 'react';
 import {createPortal} from 'react-dom';
 import {Row,Key,columns,outcomes,outcomeLabel,outcomeDisplayLabel,showsNextContact,needsRecallDate,QUICK_EDIT_KEYS,stageBadgeClass,resultTag,stepShortcut,stepStage,STEP_HINTS,stepBadgeOf} from './model';
 import {RowCheck,SelectAllCheck,RecallRow} from './GridSelection';
+import {DEFAULT_SORT,sortDbRows} from './sort-rows';
 import StepBadge from '@/components/ui/StepBadge';
 import DateInputCustom from '@/components/ui/DateInputCustom';
 import HintTooltip from '@/components/ui/HintTooltip';
@@ -30,10 +31,10 @@ export function Grid({rows,sizingRows=rows,visible,onChange,onDetail,fail,mobile
  const [order,setOrder]=useState<Key[]>(()=>{try{const keys:Key[]=JSON.parse(localStorage.getItem('db-sheet-v3-order')||'[]');if(keys.length&&!keys.includes('channel'))keys.splice(Math.max(0,keys.indexOf('supplier')),0,'channel');return keys;}catch{return [];}});
  const [floating,setFloating]=useState<{x:number;y:number;width:number}|null>(null);
  const [dragging,setDragging]=useState<Key|null>(null),[over,setOver]=useState<Key|null>(null);
- const [sort,setSort]=useState<{key:Key;desc:boolean}|null>(null);
+ // 기본 정렬(2026-12-03 belie): 도달 STEP 높은 순 → 같은 STEP 안에서는 유입일 최근 순. 「기본 순서」를 고르면 받은 순서 그대로.
+ const [sort,setSort]=useState<{key:Key;desc:boolean}|null>(DEFAULT_SORT);
  const sortable:Key[]=['date','result','step','first'];
- const stages=['미컨택','DB컨택중','상담 중','미팅예약','실무진행','완료','장기관리','진행종료'];
- const sorted=sort?[...rows].sort((a,b)=>{if(sort.key==='step'){const n=stepStage(a).rank-stepStage(b).rank;return sort.desc?-n:n;}const av=a[sort.key],bv=b[sort.key];if(!av||!bv)return av? -1:bv?1:0;const rank=sort.key==='result'?outcomes:sort.key==='stage'?stages:null;const n=rank?rank.indexOf(av)-rank.indexOf(bv):av.localeCompare(bv);return sort.desc?-n:n;}):rows;
+ const sorted=sortDbRows(rows,sort);
  const drag=useRef<Key|null>(null),target=useRef<Key|null>(null);const start=useRef({x:0,y:0}),moved=useRef(false),suppressClick=useRef(false);
  useEffect(()=>{localStorage.setItem('db-sheet-v3-order',JSON.stringify(order));},[order]);
  useEffect(()=>{const reset=()=>{setOrder([]);resetWidths();setRowHeight(36);};window.addEventListener('db-sheet-reset-view',reset);return()=>window.removeEventListener('db-sheet-reset-view',reset);},[]);
