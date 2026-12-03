@@ -6,7 +6,7 @@
 import { deriveIndustry, grantProfile, 대분류_목록 } from "@/lib/analytics/company-grant";
 import { annualSalesMillion, birthYear, matchAnnouncement, wonToMillion, type GrantMatchCompany } from "@/lib/analytics/grant-match";
 import { isClosed, type PolicyAnnouncement } from "@/lib/analytics/policy-announcement";
-import { COMPANY_SEARCH_LINKS, FOREIGN_TITLE, NEWS_SAME_STORY, NEWS_TOPICS, NEWS_WIDER_BY_INDUSTRY, NEWS_WIDER_BY_TEXT } from "@/config/research";
+import { COMPANY_SEARCH_LINKS, FOREIGN_TITLE, NEWS_SAME_STORY, NEWS_TOPICS, NEWS_WIDER_BY_INDUSTRY, NEWS_WIDER_BY_TEXT, REGION_NEWS_HITS, REGION_NEWS_SEARCH, REGION_NEWS_SIDO_WORD } from "@/config/research";
 import type { ResearchEntity, ResearchGrantItem, ResearchGrantList, ResearchLink, ResearchNewsItem, ResearchNewsTopic, ResearchQuery, ResearchWorkplace } from "@/types/research";
 
 // ── 사업자번호 ───────────────────────────────────────────
@@ -135,25 +135,15 @@ export function industryWord(q: ResearchQuery): string {
   return industryHead(q) || industryBig(q);
 }
 
-export function regionWord(q: ResearchQuery): string {
-  return q.sigungu.split(/\s+/)[0] || q.sido;
-}
-
 /** 아이템 첫 항목(「포장용 필름, 비닐봉투」 → 「포장용 필름」). */
 export function itemWord(q: ResearchQuery): string {
   return q.item.split(/[,/·()|]/)[0]?.trim() ?? "";
 }
 
-/** 업계 동향 = (아이템, 없으면 업종) + 키워드, 지역이슈 = 지역 + 업종 + 키워드. 재료가 없으면 "". */
-export function newsQueries(q: ResearchQuery): { industry: string; region: string } {
-  const word = industryWord(q);
-  const topic = itemWord(q) || word;
-  const kw = q.keywords;
-  const region = regionWord(q);
-  return {
-    industry: topic ? [topic, ...kw].join(" ") : "",
-    region: region ? [region, word, ...kw].filter(Boolean).join(" ") : "",
-  };
+/** 업계 동향 검색어 = (아이템, 없으면 업종) + 키워드. 재료가 없으면 "". */
+export function industryQuery(q: ResearchQuery): string {
+  const topic = itemWord(q) || industryWord(q);
+  return topic ? [topic, ...q.keywords].join(" ") : "";
 }
 
 /**
@@ -161,7 +151,7 @@ export function newsQueries(q: ResearchQuery): { industry: string; region: strin
  * 아이템으로 찾았고 업종 말이 따로 있으면 fill(업종 + 키워드)로 넓혀 채울 수 있다. 재료가 없으면 null.
  */
 export function industryNewsPlan(q: ResearchQuery): { query: string; phrase: string; fill: { query: string; phrase: string } | null } | null {
-  const query = newsQueries(q).industry;
+  const query = industryQuery(q);
   if (!query) return null;
   const item = itemWord(q), word = industryWord(q);
   const fill = item && word && squash(word) !== squash(item) ? { query: [word, ...q.keywords].join(" "), phrase: word } : null;
@@ -232,6 +222,32 @@ export function topicNewsPlan(q: ResearchQuery, topic: ResearchNewsTopic): Topic
   const up = widerWord(q);
   const wider = up && !hasWords(word, up) && !hasWords(up, word) ? { word: up, queries: t.search.map((s) => `${up} ${s}`) } : null;
   return { word, queries: t.search.map((s) => `${word} ${s}`), hits: t.hits, wider };
+}
+
+/** 제목으로 고르는 한 판 — queries 로 찾아 제목에 word 낱말이 다 들고 hits 중 하나도 든(hits 가 비면 word 만) 기사. */
+export interface NewsPick { word: string; hits: readonly string[]; queries: string[] }
+
+/** 지역이슈 지역 말 — 시·군·구 첫 낱말에서 시·군·구를 뗀 말(안산시 → 안산, 해운대구 → 해운대, 중구는 그대로), 없으면 시·도. */
+export function regionStem(q: ResearchQuery): string {
+  const first = q.sigungu.split(/\s+/)[0] ?? "";
+  if (!first) return REGION_NEWS_SIDO_WORD[q.sido] ?? q.sido;
+  const stem = first.replace(/[시군구]$/, "");
+  return stem.length >= 2 ? stem : first;
+}
+
+/**
+ * 지역이슈 검색 계획(belie 2026-12-03 「같은 방식으로 좁혀줘」) — 먼저 제목에 지역 말 + 업종 말이 다 든 기사,
+ * 3건이 안 되면 「지역 + 윗말·기업·경제」로 찾아 제목에 지역 말과 윗말·지역 경제 말 하나가 든 기사로 채운다(wider).
+ * 광역시 구는 다른 시의 같은 이름 구(중구·서구 …)와 섞이지 않게 시·도를 붙여 찾는다. 업종이 없으면 지역 경제 기사부터. 지역이 없으면 null.
+ */
+export function regionNewsPlan(q: ResearchQuery): { main: NewsPick; wider: NewsPick | null } | null {
+  const stem = regionStem(q);
+  if (!stem) return null;
+  const at = /구$/.test(q.sigungu.split(/\s+/)[0] ?? "") && q.sido ? `${q.sido} ${stem}` : stem;
+  const up = widerWord(q);
+  const local: NewsPick = { word: stem, hits: up ? [up, ...REGION_NEWS_HITS] : REGION_NEWS_HITS, queries: [up, ...REGION_NEWS_SEARCH].filter(Boolean).map((s) => `${at} ${s}`) };
+  const word = topicWord(q);
+  return word ? { main: { word: `${stem} ${word}`, hits: [], queries: [`${at} ${word}`] }, wider: local } : { main: local, wider: null };
 }
 
 /**

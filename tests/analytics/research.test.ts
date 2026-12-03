@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_QUERY, companyCore, companyLinks, compareGrant, dday, pickWorkplaces, toWorkplace, entityFromBizNo, formatBizNo, grantBucket, isValidBizNo, keywordHit, matchCompany,
-  industryNewsPlan, newsItem, newsQueries, pickTopicNews, plainText, queryFromRecord, researchGrants, salesToMillion,
-  companyNewsWord, distinctStories, isForeignTitle, pickHeadlines, sameStory, topicNewsPlan, topicWord, widerWord,
+  industryNewsPlan, industryQuery, newsItem, pickTopicNews, plainText, queryFromRecord, researchGrants, salesToMillion,
+  companyNewsWord, distinctStories, isForeignTitle, pickHeadlines, regionNewsPlan, regionStem, sameStory, topicNewsPlan, topicWord, widerWord,
 } from "@/lib/analytics/research";
 import { toAnnouncement } from "@/lib/analytics/policy-announcement";
 import { PolicyNewsRow } from "@/types/policy-news";
@@ -67,14 +67,13 @@ describe("매출", () => {
 });
 
 describe("뉴스", () => {
-  it("업종이슈 = 업종 앞 낱말 + 키워드, 지역이슈 = 시·군·구 + 업종 + 키워드", () => {
-    expect(newsQueries(q({ keywords: ["스마트공장"] }))).toEqual({ industry: "금속 가공 스마트공장", region: "안산시 금속 가공 스마트공장" });
+  it("업종이슈 = 업종 앞 낱말 + 키워드, 업종 글이 없으면 대분류", () => {
+    expect(industryQuery(q({ keywords: ["스마트공장"] }))).toBe("금속 가공 스마트공장");
+    expect(industryQuery(q({ industryText: "" }))).toBe("제조");
+    expect(industryQuery(q({ industry: "", industryText: "" }))).toBe("");
   });
-  it("업종 글이 없으면 대분류, 지역이 없으면 지역이슈 없음", () => {
-    expect(newsQueries(q({ industryText: "", sido: "", sigungu: "" }))).toEqual({ industry: "제조", region: "" });
-  });
-  it("아이템이 있으면 업종이슈는 아이템 첫 항목으로(지역이슈는 그대로 업종)", () => {
-    expect(newsQueries(q({ item: "자동차 부품, 브래킷", keywords: ["수출"] }))).toEqual({ industry: "자동차 부품 수출", region: "안산시 금속 가공 수출" });
+  it("아이템이 있으면 업종이슈는 아이템 첫 항목으로", () => {
+    expect(industryQuery(q({ item: "자동차 부품, 브래킷", keywords: ["수출"] }))).toBe("자동차 부품 수출");
   });
   it("업종이슈 고르는 말 — 아이템이 있으면 아이템, 모자라면 넓힐 업종 말(+키워드)", () => {
     expect(industryNewsPlan(q({ item: "자동차 브래킷, 하우징", keywords: ["수출"] }))).toEqual({
@@ -131,6 +130,33 @@ describe("미팅 주제 칸(2026-12-03)", () => {
     expect(topicNewsPlan(q({ industryText: "", item: "" }), "riskNews")?.wider).toBeNull(); // 「제조」 ↔ 「제조업」
     expect(topicNewsPlan(q({ industry: "", industryText: "", item: "" }), "policyNews")).toBeNull();
     expect(topicNewsPlan(q({ keywords: ["수출"] }), "policyNews")?.queries).toEqual(["금속 가공 정부 정책", "금속 가공 규제"]); // 키워드는 넣지 않는다
+  });
+  it("지역 말 — 시·군·구에서 시·군·구를 떼고(두 글자 이상만), 시·도만이면 헷갈리는 이름은 길게", () => {
+    expect(regionStem(q())).toBe("안산");
+    expect(regionStem(q({ sido: "부산", sigungu: "해운대구" }))).toBe("해운대");
+    expect(regionStem(q({ sido: "부산", sigungu: "중구" }))).toBe("중구");
+    expect(regionStem(q({ sido: "충북", sigungu: "진천군" }))).toBe("진천");
+    expect(regionStem(q({ sigungu: "" }))).toBe("경기도");
+    expect(regionStem(q({ sido: "세종", sigungu: "" }))).toBe("세종시");
+    expect(regionStem(q({ sido: "부산", sigungu: "" }))).toBe("부산");
+    expect(regionStem(q({ sido: "", sigungu: "" }))).toBe("");
+  });
+  it("지역이슈 계획 — 지역 말 + 업종 말, 모자라면 지역 말 + 윗말·지역 경제 말 · 광역시 구는 시·도를 붙여 찾는다", () => {
+    expect(regionNewsPlan(q({ keywords: ["수출"] }))).toEqual({
+      main: { word: "안산 금속 가공", hits: [], queries: ["안산 금속 가공"] }, // 키워드는 넣지 않는다
+      wider: { word: "안산", hits: expect.arrayContaining(["뿌리산업", "산업단지", "기업"]), queries: ["안산 뿌리산업", "안산 기업", "안산 경제"] },
+    });
+    expect(regionNewsPlan(q({ sido: "부산", sigungu: "중구", industry: "음식·숙박업", industryText: "베이커리" }))?.main.queries).toEqual(["부산 중구 베이커리"]);
+    const noIndustry = regionNewsPlan(q({ industry: "", industryText: "", item: "" }));
+    expect(noIndustry).toEqual({ main: { word: "안산", hits: expect.arrayContaining(["기업"]), queries: ["안산 기업", "안산 경제"] }, wider: null });
+    expect(noIndustry?.main.hits).not.toContain("");
+    expect(regionNewsPlan(q({ sido: "", sigungu: "" }))).toBeNull();
+  });
+  it("지역이슈 고르기 — 제목에 지역 말과 업종 낱말이 모두 든 기사만", () => {
+    const plan = regionNewsPlan(q())!;
+    const items = [n("안산 금속가공 업체 인력난"), n("금속 가공 업계 원가 부담"), n("안산 반월산단 주차난"), n("화성 금속 가공 공장 화재")];
+    expect(pickHeadlines(items, plan.main.word, plan.main.hits, 5).map((i) => i.title)).toEqual(["안산 금속가공 업체 인력난"]);
+    expect(pickHeadlines(items, plan.wider!.word, plan.wider!.hits, 5).map((i) => i.title)).toEqual(["안산 반월산단 주차난"]);
   });
   it("같은 사건 — 언론사만 다른 제목은 하나로, 닮았지만 다른 사건은 따로(2026-12-03 운영 제목 실측 기준)", () => {
     expect(sameStory("가상도 특사경, 대형 빵집 위법행위 무더기 적발", "가상도 특사경, 대형 빵집 업체 불법행위 무더기 적발")).toBe(true);

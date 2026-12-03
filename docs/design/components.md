@@ -2050,7 +2050,7 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 | **ResearchStack** | 서랍·폰 — 분야 줄(열한 줄)을 접었다 편다(`DisclosureChevron`), 줄 머리에 건수·상태. |
 | **ResearchDrawer** | 시안 C 서랍(오른쪽 `max-w-md`, 280ms 밀려 들어옴·동작 줄이기면 없음). DB정보 창 머리 「사전조사」와 주간보드 미팅 창 「업체정보 \| 길찾기 \| 사전조사」가 연다 — 기록된 업체정보(`queryFromRecord`)로 칸을 채운 채 열리고 「검색」을 누르면 돈다. 「전체 화면으로」·닫기. `role=dialog` + Esc 전파 멈춤(주간보드 창이 함께 닫히지 않게). |
 | **ResearchDbPicker** | 「DB에서 불러오기」 창 — `GET /api/db-sheet` 목록(최근 유입순 80곳, 업체명·대표자·사업자번호로 찾기). 고르면 업체정보(미팅이 연결되면 미팅 업체정보) + DB 칸으로 조건을 채우고 닫힌다. |
-| **ResearchParts** | 결과 조각 — `ToneChip`·`VerdictBadge`·`GrantRow`(배지·제목·「지역 · 한도 · 마감 D-n」·확인 필요 이유 한 줄)·`NewsRow`(출처 도메인·날짜·제목·요약 2줄, 원문 새 탭 — 뉴스 목록 위 「검색어 ○○」 줄, 넓혀 채운 기사는 가는 선 아래 「업종으로 넓혀서 ○○」(업계 동향)·「넓혀서 ○○」(주제 칸) 줄과 따로 목록)·`BusinessView`(국세청 · 국민연금 가입 사업장 · 기업정보 바로가기 사람인/잡코리아 — 사업자번호 웹 검색은 2026-12-03 뺌)·`MissLine`(멈춘 이유 + 오류면 「다시」)·`DomainContent`. 화면 모델은 `research-view.ts`. 분야 아이콘 — 이 회사 Newspaper · 업계 동향 TrendingUp · 정부 시각 Scale · 원가 부담 Coins · 위험 신호 ShieldAlert · 여론·소비자 MessageCircle. |
+| **ResearchParts** | 결과 조각 — `ToneChip`·`VerdictBadge`·`GrantRow`(배지·제목·「지역 · 한도 · 마감 D-n」·확인 필요 이유 한 줄)·`NewsRow`(출처 도메인·날짜·제목·요약 2줄, 원문 새 탭 — 뉴스 목록 위 「검색어 ○○」 줄, 넓혀 채운 기사는 가는 선 아래 「업종으로 넓혀서 ○○」(업계 동향)·「넓혀서 ○○」(주제 칸·지역이슈) 줄과 따로 목록)·`BusinessView`(국세청 · 국민연금 가입 사업장 · 기업정보 바로가기 사람인/잡코리아 — 사업자번호 웹 검색은 2026-12-03 뺌)·`MissLine`(멈춘 이유 + 오류면 「다시」)·`DomainContent`. 화면 모델은 `research-view.ts`. 분야 아이콘 — 이 회사 Newspaper · 업계 동향 TrendingUp · 정부 시각 Scale · 원가 부담 Coins · 위험 신호 ShieldAlert · 여론·소비자 MessageCircle. |
 
 ## 트레이닝일지 (2026-10-30)
 
