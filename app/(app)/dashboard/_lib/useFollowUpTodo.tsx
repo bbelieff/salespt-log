@@ -3,11 +3,15 @@
  * 대시보드 「오늘 챙길 일」의 직접 적은 할 일 줄을 그 자리에서 끝내기(2026-12-04 belie).
  * 실무/수납 탭 할 일 줄과 같은 순서: 완료 체크 → 결과 한 줄 → 「+ 다음」 이어지는 할 일(같은 계약·기관·진행건, prevId 연결).
  * 아직 못 했으면 「날짜만 미루기」로 예정일·시각만 옮긴다(실무/수납 탭 「수정」과 같은 PATCH).
+ * 당분간 쉬는 업체는 「업체 장기관리로」(실무/수납 탭 배너 토글과 같은 값, stagePatch)로 그 업체의 할 일을 목록에서 뺀다.
  * 저장하면 줄이 빠지거나 옮겨지므로 토스트는 이 훅을 부르는 대시보드 페이지가 띄운다(elements).
  */
 import { useMemo, useState, type ReactNode } from "react";
 import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
-import type { Todo } from "@/types";
+import type { ContractPayment, Todo } from "@/types";
+import { stagePatch } from "@/lib/analytics/long-term";
+import { normalizeContractRef, contractRef } from "@/util/contract-ref";
+import { useContractPayments, usePatchContractPayment } from "@/query/contract-payment-hooks";
 import { newTodoOperationId, useAllTodos, useCreateTodo, usePatchTodo, type CreateTodoArgs, type PatchTodoArgs } from "@/query/todos-hooks";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 import TimeSelectPair from "@/components/ui/TimeSelectPair";
@@ -20,15 +24,22 @@ export const isTodoItem = (item: FollowUpItem) => item.key.startsWith("todo:");
 
 export type TodoSave =
   | { kind: "done"; result: string; nextTitle: string; date: string; time: string; operationId: string }
-  | { kind: "move"; date: string; time: string };
+  | { kind: "move"; date: string; time: string }
+  | { kind: "longterm"; cp: ContractPayment };
 export interface TodoDeps {
   patch: (args: PatchTodoArgs) => Promise<unknown>;
   createTodo: (args: CreateTodoArgs) => Promise<unknown>;
+  patchContract: (row: number, data: ContractPayment) => Promise<unknown>;
 }
 const md = (iso: string) => iso.slice(5).replace("-", "/");
 
 /** 저장 한 번 — 완료(+결과)를 먼저 남기고, 다음 할 일이 있으면 같은 진행건에 이어 만든다. 돌려주는 값은 토스트 문구. */
 export async function saveTodoFollowUp(t: Todo, input: TodoSave, deps: TodoDeps): Promise<string> {
+  if (input.kind === "longterm") {
+    if (input.cp.row == null) throw new Error("저장된 계약이 아니에요. 실무/수납 탭에서 확인해 주세요.");
+    await deps.patchContract(input.cp.row, { ...input.cp, ...stagePatch(input.cp, "장기관리") });
+    return `✓ ${input.cp.업체명} 장기관리로 옮겼어요`;
+  }
   if (input.kind === "move") {
     if (!input.date) throw new Error("날짜를 골라 주세요");
     await deps.patch({ contractRef: t.contractRef, id: t.id, partial: { 예정일자: input.date, 예정시각: input.time } });
@@ -43,7 +54,7 @@ export async function saveTodoFollowUp(t: Todo, input: TodoSave, deps: TodoDeps)
   return `✓ 완료 · 다음 할 일 ${md(input.date)} ${next}`;
 }
 
-function TodoPanel({ todo: t, pending, onSave }: { todo: Todo; pending: boolean; onSave: (input: TodoSave) => Promise<void> }) {
+function TodoPanel({ todo: t, cp, pending, onSave }: { todo: Todo; cp?: ContractPayment; pending: boolean; onSave: (input: TodoSave) => Promise<void> }) {
   const today = todayKST();
   const [result, setResult] = useState("");
   const [next, setNext] = useState("");
@@ -70,6 +81,8 @@ function TodoPanel({ todo: t, pending, onSave }: { todo: Todo; pending: boolean;
     </form>
     <div className="wb-links">
       <button type="button" disabled={pending} onClick={() => void run({ kind: "move", date, time })}>{`못 했어요 · ${md(date)}로 미루기`}</button>
+      {cp && <button type="button" disabled={pending} onClick={() => { if (window.confirm(`${cp.업체명}을 장기관리로 옮길까요?
+오늘 챙길 일에서 빠지고, 실무/수납 탭에서 다시 진행으로 바꿀 수 있어요.`)) void run({ kind: "longterm", cp }); }}>업체 장기관리로</button>}
     </div>
   </div>;
 }
@@ -79,6 +92,9 @@ export function useFollowUpTodo() {
   const todos = useAllTodos({ enabled: false });
   const patch = usePatchTodo();
   const create = useCreateTodo();
+  const contracts = useContractPayments({ enabled: false });
+  const patchContract = usePatchContractPayment();
+  const byRef = useMemo(() => new Map((contracts.data?.rows ?? []).map((cp) => [contractRef(cp.계약일, cp.업체명), cp])), [contracts.data]);
   const byId = useMemo(() => new Map((todos.data?.todos ?? []).map((t) => [t.id, t])), [todos.data]);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [toast, setToast] = useState("");
@@ -89,11 +105,11 @@ export function useFollowUpTodo() {
     const save = async (input: TodoSave) => {
       setPendingKey(item.key);
       try {
-        const msg = await saveTodoFollowUp(t, input, { patch: (args) => patch.mutateAsync(args), createTodo: (args) => create.mutateAsync(args) });
+        const msg = await saveTodoFollowUp(t, input, { patch: (args) => patch.mutateAsync(args), createTodo: (args) => create.mutateAsync(args), patchContract: (row, data) => patchContract.mutateAsync({ row, data }) });
         setToast(msg); setTimeout(() => setToast(""), 2400);
       } finally { setPendingKey(null); }
     };
-    return <TodoPanel key={item.key} todo={t} pending={pendingKey === item.key} onSave={save} />;
+    return <TodoPanel key={item.key} todo={t} cp={byRef.get(normalizeContractRef(t.contractRef))} pending={pendingKey === item.key} onSave={save} />;
   };
   const elements = toast ? <AppToast>{toast}</AppToast> : null;
   return { render, elements };

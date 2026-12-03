@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-/** 폰 단순화(belie 2026-12-02) — 할 일 줄은 「업체 · 할 일 · 왜 떴는지」 세 줄짜리 링크, 예정된 일은 날짜별 목록. 합성 항목만 쓴다. */
+/** 폰 단순화(belie 2026-12-02·12-04) — 할 일 줄은 「업체 / 할 일 · 다른 데 없는 정보」 두 줄짜리 링크, 예정된 일은 날짜별 목록. 합성 항목만 쓴다. */
 import React, { act } from "react";
 import { readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import FollowUpRow, { followUpPhoneReason } from "@/components/dashboard/FollowUpRow";
+import FollowUpRow, { followUpPhoneNote, followUpPhoneReason } from "@/components/dashboard/FollowUpRow";
 import FollowUpsDetailPanel, { upcomingDayLabel } from "@/components/dashboard/FollowUpsDetailPanel";
 import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
 vi.mock("next/link", () => ({ default: (props: React.ComponentProps<"a">) => React.createElement("a", props) }));
@@ -37,12 +37,19 @@ describe("폰 할 일 줄", () => {
     expect(followUpPhoneReason({ ...meeting("c", "2026-09-01", 0, "15:00"), group: "today", action: "오늘 미팅", reasons: ["오늘 미팅 예정"] })).toEqual({ text: "가상 회의실", late: false });
     expect(followUpPhoneReason({ ...meeting("b", "2026-09-02", -1, ""), detail: "" })).toEqual({ text: "09.02", late: false });
   });
-  it("줄 전체가 그 일로 가는 링크 하나 — 업체 · 할 일 · 이유 세 줄", () => {
+  it("폰 줄 꼬리 — 이유·할 일·「기관 미정」과 겹치는 말은 빼고 기관·시각·장소만", () => {
+    expect(followUpPhoneNote(stalled)).toBe("");
+    expect(followUpPhoneNote({ ...stalled, detail: "진행 2 · 신용보증기금 · 운전자금 · 진행기관 없음", facts: [{ label: "진행", value: "2" }, { label: "기관", value: "신용보증기금" }] })).toBe("신용보증기금 · 운전자금");
+    expect(followUpPhoneNote(meeting("a", "2026-09-02", -1, "14:00"))).toBe("가상 회의실");
+    expect(followUpPhoneNote({ ...meeting("t", "2026-09-02", 0, ""), action: "서류 요청", detail: "서류 요청 · 소진공 · 15:00", facts: [{ label: "예정일", value: "2026-09-02" }] })).toBe("소진공 · 15:00");
+  });
+  it("줄 전체가 그 일로 가는 링크 하나 — 업체 / 할 일 두 줄(겹치는 이유 없음)", () => {
     mount(React.createElement("ul", null, React.createElement(FollowUpRow, { item: stalled, primary: true, expanded: false, onToggle: () => {} })));
     const tap = host!.querySelector<HTMLAnchorElement>(".tz-tap")!;
     expect(tap.getAttribute("href")).toBe(stalled.href);
-    expect([...tap.querySelectorAll(".tz-tap-text > *")].map(el => el.textContent)).toEqual(["샘플 상사", "진행기관과 다음 할 일 확인", "기관 없음 · 다음 할 일 비어 있음"]);
-    expect(tap.querySelector("small")!.hasAttribute("data-late")).toBe(true);
+    expect([...tap.querySelectorAll(".tz-tap-text > *")].map(el => el.textContent)).toEqual(["샘플 상사", "진행기관과 다음 할 일 확인"]);
+    act(() => root!.render(React.createElement("ul", null, React.createElement(FollowUpRow, { item: meeting("a", "2026-09-02", -1, "14:00"), primary: false, expanded: false, onToggle: () => {} }))));
+    expect([...host!.querySelectorAll(".tz-tap-text > *")].map(el => el.textContent)).toEqual(["가상 업체 a", "미팅 준비 · 가상 회의실"]);
   });
   it("CSS — 폰은 펼침·열기·상세를 숨기고 PC 는 폰 줄을 숨긴다", () => {
     const css = readFileSync("components/dashboard/dashboard-task-zone.css", "utf8");
