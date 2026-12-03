@@ -56,10 +56,12 @@ describe("상담메모 칸", () => {
 
 describe("DB 목록 기본 정렬", () => {
   const row = (id: string, result: string, date: string) => ({ id, result, stage: "미컨택", date, meetingId: null } as unknown as Row);
-  it("도달 STEP 높은 순, 같은 STEP 은 유입일 최근 순", () => {
+  it("도달 STEP 낮은 순, 같은 STEP 은 유입일 최근 순", () => {
     const rows = [row("a", "미컨택", "2026-12-01"), row("b", "부재", "2026-11-20"), row("c", "미컨택", "2026-12-03"), row("d", "부재", "2026-12-02")];
-    expect(DEFAULT_SORT).toEqual({ key: "step", desc: true });
-    expect(sortDbRows(rows, DEFAULT_SORT).map(r => r.id)).toEqual(["d", "b", "c", "a"]);
+    expect(DEFAULT_SORT).toEqual({ key: "step", desc: false });
+    expect(sortDbRows(rows, DEFAULT_SORT).map(r => r.id)).toEqual(["c", "a", "d", "b"]);
+    // 머리글로 뒤집어도 같은 STEP 안은 최근 순 그대로
+    expect(sortDbRows(rows, { key: "step", desc: true }).map(r => r.id)).toEqual(["d", "b", "c", "a"]);
     expect(sortDbRows(rows, null)).toBe(rows);
   });
 });

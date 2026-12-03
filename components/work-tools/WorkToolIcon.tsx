@@ -1,6 +1,6 @@
 /**
  * 업무도구 입체 아이콘(belie 2026-12-03 「3d는 기본을 토대로 좀 더 디테일하게 컬러링」).
- * 기본 = 묶음 색 블록(윗면 빛·두께·바닥 그림자). 그 위에 도구마다 색칠한 물건 하나(종이·돋보기·방패…)를 같은 빛 방향(왼쪽 위)으로 그린다.
+ * 기본 = 묶음 색 블록(윗면 빛·두께·바닥 그림자). 묶음 색 = 쓰는 영업 단계 색(belie 2026-12-04): 미팅 전 준비 보라(STEP 3) · 계약 후 실무 빨강(STEP 4) · 배우고 묻기 주황. 그 위에 도구마다 색칠한 물건 하나(종이·돋보기·방패…)를 같은 빛 방향(왼쪽 위)으로 그린다.
  * 그림은 코드(SVG)라 파일·네트워크가 없고 어떤 크기에서도 선명하다. 이름은 옆 글자가 말하므로 아이콘은 aria-hidden.
  */
 import { useId, type ReactNode } from "react";
@@ -8,8 +8,8 @@ import type { WorkToolGroupId, WorkToolId } from "@/config/work-tools";
 
 /** 블록 색 — 윗면 밝은 색 · 가운데 · 두께(아랫변). */
 const TILE: Record<WorkToolGroupId, [string, string, string]> = {
-  prepare: ["#a5d0ff", "#3b82f6", "#1e40af"],
-  practice: ["#9ef0c4", "#10b981", "#065f46"],
+  prepare: ["#ddd6fe", "#8b5cf6", "#5b21b6"],
+  practice: ["#fecdd3", "#f43f5e", "#9f1239"],
   learn: ["#fde58f", "#f59e0b", "#a64b07"],
 };
 
@@ -23,17 +23,17 @@ const SHARED: Paint = g => <>
 
 const ART: Record<WorkToolId, { defs?: Paint; draw: Paint }> = {
   research: {
-    defs: g => <radialGradient id={g("lens")} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#ffffff" stopOpacity="0.95" /><stop offset="0.45" stopColor="#dbeafe" stopOpacity="0.85" /><stop offset="1" stopColor="#93c5fd" stopOpacity="0.9" /></radialGradient>,
+    defs: g => <radialGradient id={g("lens")} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#ffffff" stopOpacity="0.95" /><stop offset="0.45" stopColor="#ede9fe" stopOpacity="0.85" /><stop offset="1" stopColor="#c4b5fd" stopOpacity="0.9" /></radialGradient>,
     draw: g => <>
-      <rect x="15" y="14" width="26" height="33" rx="3.5" fill="#1e3a8a" opacity="0.25" transform="translate(1.5 2)" />
+      <rect x="15" y="14" width="26" height="33" rx="3.5" fill="#2e1065" opacity="0.25" transform="translate(1.5 2)" />
       <rect x="15" y="14" width="26" height="33" rx="3.5" fill={`url(#${g("paper")})`} />
-      <rect x="19" y="19" width="12" height="3" rx="1.5" fill="#2563eb" />
+      <rect x="19" y="19" width="12" height="3" rx="1.5" fill="#7c3aed" />
       <rect x="19" y="25" width="17" height="2.4" rx="1.2" fill="#cbd5e1" />
       <rect x="19" y="30" width="14" height="2.4" rx="1.2" fill="#cbd5e1" />
       <rect x="19" y="35" width="9" height="2.4" rx="1.2" fill="#cbd5e1" />
       <path d="M45.5 44.5 52 51" stroke="#0f172a" strokeWidth="6" strokeLinecap="round" />
       <path d="M45.5 44.5 51.5 50.5" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="39" cy="38" r="10.5" fill="#1e3a8a" opacity="0.2" transform="translate(1 1.5)" />
+      <circle cx="39" cy="38" r="10.5" fill="#2e1065" opacity="0.2" transform="translate(1 1.5)" />
       <circle cx="39" cy="38" r="9" fill={`url(#${g("lens")})`} />
       <circle cx="39" cy="38" r="9" fill="none" stroke={`url(#${g("metal")})`} strokeWidth="3.4" />
       <path d="M34.5 34.5a6 6 0 0 1 5-3" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" fill="none" />
@@ -41,13 +41,13 @@ const ART: Record<WorkToolId, { defs?: Paint; draw: Paint }> = {
   },
   news: {
     draw: g => <>
-      <rect x="18" y="12" width="30" height="35" rx="3" fill="#bfdbfe" />
-      <rect x="12" y="17" width="32" height="34" rx="3" fill="#1e3a8a" opacity="0.25" transform="translate(1.5 2)" />
+      <rect x="18" y="12" width="30" height="35" rx="3" fill="#ddd6fe" />
+      <rect x="12" y="17" width="32" height="34" rx="3" fill="#2e1065" opacity="0.25" transform="translate(1.5 2)" />
       <rect x="12" y="17" width="32" height="34" rx="3" fill={`url(#${g("paper")})`} />
       <rect x="16" y="21" width="24" height="4.5" rx="1.5" fill="#ef4444" />
-      <rect x="16" y="29.5" width="11" height="9.5" rx="1.6" fill="#60a5fa" />
+      <rect x="16" y="29.5" width="11" height="9.5" rx="1.6" fill="#a78bfa" />
       <circle cx="24" cy="32.5" r="1.6" fill="#fde047" />
-      <path d="M16 39 21 34.5 27 39Z" fill="#2563eb" />
+      <path d="M16 39 21 34.5 27 39Z" fill="#7c3aed" />
       <rect x="29.5" y="30" width="10.5" height="2.2" rx="1.1" fill="#94a3b8" />
       <rect x="29.5" y="34" width="10.5" height="2.2" rx="1.1" fill="#cbd5e1" />
       <rect x="29.5" y="38" width="7" height="2.2" rx="1.1" fill="#cbd5e1" />
@@ -57,14 +57,14 @@ const ART: Record<WorkToolId, { defs?: Paint; draw: Paint }> = {
   },
   "simple-auth": {
     defs: g => <>
-      <linearGradient id={g("shield")} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#93c5fd" /><stop offset="0.5" stopColor="#3b82f6" /><stop offset="1" stopColor="#1d4ed8" /></linearGradient>
+      <linearGradient id={g("shield")} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c4b5fd" /><stop offset="0.5" stopColor="#8b5cf6" /><stop offset="1" stopColor="#6d28d9" /></linearGradient>
     </>,
     draw: g => <>
-      <path d="M32 11 49 17v13c0 12-8 19-17 23-9-4-17-11-17-23V17Z" fill="#1e3a8a" opacity="0.3" transform="translate(1.5 2)" />
+      <path d="M32 11 49 17v13c0 12-8 19-17 23-9-4-17-11-17-23V17Z" fill="#2e1065" opacity="0.3" transform="translate(1.5 2)" />
       <path d="M32 11 49 17v13c0 12-8 19-17 23-9-4-17-11-17-23V17Z" fill={`url(#${g("paper")})`} />
       <path d="M32 15.5 45 20v10c0 9.5-6 15-13 18.5-7-3.5-13-9-13-18.5V20Z" fill={`url(#${g("shield")})`} />
       <path d="M32 15.5 19 20v10c0 3 .6 5.6 1.7 7.8L32 15.5Z" fill="#ffffff" opacity="0.28" />
-      <path d="m24.5 32.5 5.5 5.5 10-11" stroke="#1e40af" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(0 1.4)" opacity="0.55" />
+      <path d="m24.5 32.5 5.5 5.5 10-11" stroke="#5b21b6" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(0 1.4)" opacity="0.55" />
       <path d="m24.5 32.5 5.5 5.5 10-11" stroke="#ffffff" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </>,
   },
@@ -73,10 +73,10 @@ const ART: Record<WorkToolId, { defs?: Paint; draw: Paint }> = {
       <radialGradient id={g("seal")} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#fef3c7" /><stop offset="0.5" stopColor="#fbbf24" /><stop offset="1" stopColor="#b45309" /></radialGradient>
     </>,
     draw: g => <>
-      <rect x="10" y="14" width="40" height="30" rx="3.5" fill="#064e3b" opacity="0.25" transform="translate(1.5 2)" />
+      <rect x="10" y="14" width="40" height="30" rx="3.5" fill="#4c0519" opacity="0.25" transform="translate(1.5 2)" />
       <rect x="10" y="14" width="40" height="30" rx="3.5" fill={`url(#${g("paper")})`} />
-      <rect x="10" y="14" width="40" height="6" rx="3" fill="#10b981" />
-      <rect x="10" y="17" width="40" height="3" fill="#10b981" />
+      <rect x="10" y="14" width="40" height="6" rx="3" fill="#f43f5e" />
+      <rect x="10" y="17" width="40" height="3" fill="#f43f5e" />
       <rect x="15" y="25" width="16" height="2.6" rx="1.3" fill="#334155" />
       <rect x="15" y="30.5" width="20" height="2.2" rx="1.1" fill="#cbd5e1" />
       <rect x="15" y="35" width="13" height="2.2" rx="1.1" fill="#cbd5e1" />
@@ -90,15 +90,15 @@ const ART: Record<WorkToolId, { defs?: Paint; draw: Paint }> = {
   },
   "business-plan": {
     draw: g => <>
-      <rect x="21" y="10" width="26" height="32" rx="3" fill="#a7f3d0" />
-      <rect x="16.5" y="14" width="27" height="33" rx="3" fill="#ecfdf5" />
-      <rect x="12" y="18" width="28" height="34" rx="3" fill="#064e3b" opacity="0.25" transform="translate(1.5 2)" />
+      <rect x="21" y="10" width="26" height="32" rx="3" fill="#fecdd3" />
+      <rect x="16.5" y="14" width="27" height="33" rx="3" fill="#fff1f2" />
+      <rect x="12" y="18" width="28" height="34" rx="3" fill="#4c0519" opacity="0.25" transform="translate(1.5 2)" />
       <rect x="12" y="18" width="28" height="34" rx="3" fill={`url(#${g("paper")})`} />
       <rect x="16" y="22.5" width="15" height="3" rx="1.5" fill="#334155" />
       <rect x="16" y="28" width="10" height="2.2" rx="1.1" fill="#cbd5e1" />
-      <rect x="17" y="40" width="4.4" height="8" rx="1.2" fill="#6ee7b7" />
-      <rect x="23.6" y="35.5" width="4.4" height="12.5" rx="1.2" fill="#10b981" />
-      <rect x="30.2" y="31.5" width="4.4" height="16.5" rx="1.2" fill="#047857" />
+      <rect x="17" y="40" width="4.4" height="8" rx="1.2" fill="#fda4af" />
+      <rect x="23.6" y="35.5" width="4.4" height="12.5" rx="1.2" fill="#f43f5e" />
+      <rect x="30.2" y="31.5" width="4.4" height="16.5" rx="1.2" fill="#be123c" />
       <path d="m17 37 7-5 6 2 6-6" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </>,
   },
@@ -110,7 +110,7 @@ const ART: Record<WorkToolId, { defs?: Paint; draw: Paint }> = {
       <path d="M13 15h11l4 4.5h22a3 3 0 0 1 3 3V47a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3V18a3 3 0 0 1 3-3Z" fill="#b45309" />
       <rect x="15" y="21" width="30" height="20" rx="2" fill="#ffffff" transform="rotate(-6 30 31)" />
       <rect x="18" y="23" width="28" height="18" rx="2" fill={`url(#${g("paper")})`} transform="rotate(4 32 32)" />
-      <path d="M11 29.5h43.2a2.2 2.2 0 0 1 2.1 2.8l-4.2 15.5A3 3 0 0 1 49.2 50H13a3 3 0 0 1-3-3V31.5a2 2 0 0 1 1-2Z" fill="#064e3b" opacity="0.25" transform="translate(1 1.5)" />
+      <path d="M11 29.5h43.2a2.2 2.2 0 0 1 2.1 2.8l-4.2 15.5A3 3 0 0 1 49.2 50H13a3 3 0 0 1-3-3V31.5a2 2 0 0 1 1-2Z" fill="#4c0519" opacity="0.25" transform="translate(1 1.5)" />
       <path d="M11 29.5h43.2a2.2 2.2 0 0 1 2.1 2.8l-4.2 15.5A3 3 0 0 1 49.2 50H13a3 3 0 0 1-3-3V31.5a2 2 0 0 1 1-2Z" fill={`url(#${g("flap")})`} />
       <path d="M12 31.5h41.5" stroke="#fffbeb" strokeWidth="1.6" strokeLinecap="round" opacity="0.8" />
     </>,
