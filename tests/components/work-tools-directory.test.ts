@@ -29,12 +29,10 @@ describe("도구 목록", () => {
     expect(WORK_TOOLS).toHaveLength(8);
     for (const tool of WORK_TOOLS) expect(tool.description.length).toBeLessThanOrEqual(40);
   });
-  it("사이드바와 같은 이름·주소를 쓴다", () => {
+  it("사이드바가 같은 목록(WORK_TOOL_GROUPS)으로 그린다", () => {
     const nav = readFileSync("components/desktop/DesktopNav.tsx", "utf8");
-    for (const tool of WORK_TOOLS) {
-      expect(nav).toContain(tool.label);
-      if (tool.kind === "internal") expect(nav).toContain(`href={"${tool.href}"`);
-    }
+    expect(nav).toContain("WORK_TOOL_GROUPS.map(group =>");
+    expect(nav).toContain("group.tools.map(row)");
     expect(WORK_TOOLS.filter(t => t.kind === "external").map(t => t.href)).toEqual([WORK_MANUAL_URL, SALESPT_CAFE_URL]);
   });
   it("사이드바 「업무도구」 제목 줄이 안내 페이지로 간다", () => {

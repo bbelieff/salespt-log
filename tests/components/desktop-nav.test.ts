@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const desktopNav = readFileSync("components/desktop/DesktopNav.tsx", "utf8");
+const workTools = readFileSync("lib/config/work-tools.ts", "utf8");
 const tabBar = readFileSync("components/TabBar.tsx", "utf8");
 const layout = readFileSync("app/(app)/layout.tsx", "utf8");
 const news = readFileSync("app/(app)/payment/news/page.tsx", "utf8");
@@ -83,33 +84,28 @@ describe("③ 4단계 SSOT — TabBar.NAV_STEPS 하나만", () => {
   });
 });
 
-describe("④ 소탭 3개 — 새 탭 약속 (↗은 새 탭에만)", () => {
+describe("④ 소탭 — 새 탭 약속 (↗은 새 탭에만)", () => {
+  // 2026-12-03: 도구 이름·주소·순서는 lib/config/work-tools.ts 한 곳에서 오고, 사이드바는 종류(kind)로만 그린다.
+  const internalBranch = desktopNav.slice(desktopNav.indexOf('if (tool.kind === "internal")'), desktopNav.indexOf("<a key={tool.id}"));
+  const externalBranch = desktopNav.slice(desktopNav.indexOf("<a key={tool.id}"), desktopNav.indexOf("<a key={tool.id}") + 400);
   it("구글드라이브: 폴더 있으면 새 탭, 없으면 /payment 로 보내고 연결 필요 표시", () => {
-    expect(desktopNav).toContain("https://drive.google.com/drive/folders/");
-    expect(desktopNav).toContain("feedbackFolderId");
+    expect(workTools).toContain("https://drive.google.com/drive/folders/");
+    expect(desktopNav).toContain("feedbackDriveUrl(me.data?.feedbackFolderId");
+    expect(desktopNav).toContain("DRIVE_CONNECT_HREF");
     expect(desktopNav).toContain("연결 필요");
   });
 
   it("정책자금뉴스는 내부 링크(/payment/news) — 새 탭이 아니다", () => {
-    expect(desktopNav).toContain("/payment/news");
-    // ⚠ `WORK_MANUAL_URL` 의 첫 등장은 맨 위 **import 문**이다. 앵커를 찾으려면
-    //    `href={WORK_MANUAL_URL}` 로 집어야 한다(그냥 indexOf 하면 import 가 잡혀 순서가 뒤집힌다).
-    //    `/payment/news` 의 첫 등장도 링크가 아니라 위쪽 `newsActive` 계산 줄이다.
-    //    그 지점부터 자르면 **드라이브 앵커의 target= 이 구간에 끼어든다** — 링크 자체를 집는다.
-    const newsLinkIdx = desktopNav.indexOf('href={"/payment/news"');
-    const manualAnchorIdx = desktopNav.indexOf("href={WORK_MANUAL_URL}");
-    expect(newsLinkIdx).toBeGreaterThan(-1);
-    expect(manualAnchorIdx).toBeGreaterThan(newsLinkIdx);
-    expect(desktopNav.slice(newsLinkIdx, manualAnchorIdx)).not.toContain("target=");
+    expect(workTools).toMatch(/id: "news",[^}]*kind: "internal", href: "\/payment\/news"/);
+    expect(internalBranch).toContain("<SideLink");
+    expect(internalBranch).not.toContain("target=");
   });
 
-  it("업무매뉴얼만 새 탭 — WORK_MANUAL_URL 앵커에 target=_blank + 약속 문구", () => {
-    const manualAnchorIdx = desktopNav.indexOf("href={WORK_MANUAL_URL}");
-    expect(manualAnchorIdx).toBeGreaterThan(-1);
-    const tail = desktopNav.slice(manualAnchorIdx, manualAnchorIdx + 400);
-    expect(tail).toContain('target="_blank"');
-    expect(tail).toContain("noopener");
-    expect(desktopNav).toContain('aria-label="업무매뉴얼 (새 탭에서 열림)"');
+  it("업무매뉴얼은 새 탭 — 바깥 링크 앵커에 target=_blank + 약속 문구", () => {
+    expect(workTools).toMatch(/id: "manual",[^}]*kind: "external", href: WORK_MANUAL_URL/);
+    expect(externalBranch).toContain('target="_blank"');
+    expect(externalBranch).toContain("noopener");
+    expect(externalBranch).toContain("(새 탭에서 열림)");
   });
 });
 

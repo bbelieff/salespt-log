@@ -1,6 +1,6 @@
 /**
  * 업무도구 안내(/work-tools, belie 2026-12-03) — 도구 8개의 이름·한 줄 설명·묶음·가는 곳.
- * 사이드바(DesktopNav WorkTools)와 같은 도구를 같은 이름으로 쓴다 — tests/components/work-tools-directory.test.ts 가 둘을 맞춰 본다.
+ * 사이드바(DesktopNav WorkTools)도 이 목록·순서·묶음으로 그린다(2026-12-03) — 한 곳만 고치면 둘 다 바뀐다.
  * 구글드라이브는 사람마다 주소가 달라(피드백 폴더) 화면이 정한다. 묶음 순서 = 영업 흐름(준비 → 실무 → 배우기).
  */
 import { SALESPT_CAFE_URL, WORK_MANUAL_URL } from "./links";
