@@ -27,6 +27,7 @@ on:
           - cache-warm-diag
           - masked-snapshot
           - cohort-detach-parity
+          - followups-typology
       cohort:
         description: "dashboard-parity·contract-append-key-audit·scoreboard-parity·cohort-detach-parity(숫자 1개) 전용 — 대조할 기수 목록(쉼표 구분). 비우면 파일럿 전체 기본값."
         type: string
