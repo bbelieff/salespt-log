@@ -172,7 +172,8 @@
   .tz-row > :is(.tz-what, .tz-go, .tz-detail) { display:none; }
   .follow-ups-card .tz-chip { min-height:36px; }
   .tz-go { min-height:44px; padding:6px 12px; }
-  .tz-view { min-height:36px; padding:3px 16px; }
+  /* 보기 전환(단계·종류·이유)은 낮게 — belie 2026-12-04 캡처 「이 토글 높이」. */
+  .tz-view { min-height:28px; padding:2px 14px; }
   .tz-pick, .tz-step { min-height:44px; }
   /* 오른쪽 열을 낮게(belie 2026-12-04 「토글 높이가 너무 높아」) — 단계는 세 칸 가로(DB생산 흐린 줄·잇는 선은 뺌), 종류·이유는 두 칸. */
   .tz-aside { gap:0; }
