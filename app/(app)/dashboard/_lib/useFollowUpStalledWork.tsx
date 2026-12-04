@@ -103,7 +103,7 @@ function StalledWorkPanel({ cp, slotNo, options, pending, onSave }: { cp: Contra
       </button>
     </form>
     <div className="wb-links">
-      <button type="button" disabled={pending} onClick={() => void halt()}>중도중지로 바꾸기</button>
+      <button type="button" data-tone="danger" disabled={pending} onClick={() => void halt()}>중도중지로 바꾸기</button>
       <button type="button" disabled={pending} onClick={() => void longTerm()}>업체 장기관리로</button>
     </div>
   </div>;

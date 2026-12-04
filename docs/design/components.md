@@ -100,7 +100,7 @@
 - **BadgeMedal** (`components/badges/BadgeMedal.tsx` + `badge-medal.css`): 배지 메달 — Fluent Emoji 3D 그림(`public/badges/<img>.png`, MIT) + 금속 테(conic-gradient) + 리본. 등급(기본 청록·bronze·silver·gold·navy·secret)은 테·리본 색만 바꾼다. 잠긴 배지 = 회색 테 + 흑백 반투명 그림, 아직 못 얻은 숨은 배지 = 그림 대신 보라 「?」. 크기 `sm`(배지판 칸)·`lg`(크게 보기). 글자는 `--font-scale` 배율.
 - **BadgeDetailSheet** (`components/badges/BadgeDetailSheet.tsx`): 배지 하나 크게 보기. 모바일 = 아래에서 올라오는 시트, 768px 이상 = 가운데 창(z-[60], slate-900/40 바탕). 얻음 = 얻은 날, 진행 중 = 초록 진행 막대 + 「N일 남았어요」, 준비 중 = 「곧 얻을 수 있게 열어 드릴게요」, 숨은 배지 = 조건 비밀. 버튼은 닫기 + 바로 할 행동 하나(`BadgeDef.cta`). 열면 첫 버튼에 초점, Esc·바깥 누르기로 닫고 초점 복귀, 움직임 줄이기면 올라오는 효과 없음. 2026-11-12: AppDialog(size sm, 안내 창) — 휴대폰·태블릿(<1024px) 아래 서랍, PC 가운데.
 - 화면 `/badges`(app/(app)/badges/page.tsx): 모은 개수(금색 막대 + 최근 3개) · 다음 배지(amber 상자, 남은 양 + 행동 버튼) · 그룹 칩(전체/꾸준함/첫 성과/첫 걸음/비서와 함께/졸업생/숨은 배지, 가로 스크롤) · 그룹별 3열(768px 이상 6열) 배지판. 안 본 새 배지는 칸 오른쪽 위 빨간 「NEW」(이 기기 localStorage `badgesSeen:v1:<email>`, 처음 쓰는 기기는 최근 7일 배지만).
-- **BadgeChip** (`components/badges/BadgeChip.tsx` + `badge-next.ts`): 대시보드 「오늘 챙길 일」 상자 맨 아래 한 줄 링크(→ /badges, belie 승인 칩 목업 2026-10-24). 금색 작은 원판 그림 + 「배지 N/31 · 문구」 + 진행 막대 + ›. 문구 우선순위 = 안 본 새 배지(가장 최근, 주황 바탕 orange-50/300 + 빨간 점) > 다음 배지까지 남은 양(배지 수집 화면 「다음 배지」와 같은 pickNext, 초록 막대) > 0개면 「첫 배지: 오늘 연락 1건 기록」 > 모두 모음. 좁은 화면은 줄바꿈(남은 양이 잘리지 않게). 불러오는 중·실패면 렌더하지 않음. 챙길 일 0건이어도 남는다.
+- **BadgeChip** (`components/badges/BadgeChip.tsx` + `badge-next.ts`): 2026-12-04 belie 「배지 알림은 배너로」 — 대시보드는 `variant="pill"` 을 맨 위 진행 줄(DashboardProgressBanner `badge` 칸, D-day 바로 앞)에 놓는다. 알약 = 작은 원판 그림(새 배지면 빨간 점) · PC 는 「N/31 · 문구」까지, 폰은 그림만(진행 막대 자리, 폰은 「50% 진행」의 「진행」 글자도 뺀다). 아래는 `variant="row"`(옛 「오늘 챙길 일」 상자 맨 아래 한 줄, 지금 쓰는 곳 없음) 설명 — 대시보드 「오늘 챙길 일」 상자 맨 아래 한 줄 링크(→ /badges, belie 승인 칩 목업 2026-10-24). 금색 작은 원판 그림 + 「배지 N/31 · 문구」 + 진행 막대 + ›. 문구 우선순위 = 안 본 새 배지(가장 최근, 주황 바탕 orange-50/300 + 빨간 점) > 다음 배지까지 남은 양(배지 수집 화면 「다음 배지」와 같은 pickNext, 초록 막대) > 0개면 「첫 배지: 오늘 연락 1건 기록」 > 모두 모음. 좁은 화면은 줄바꿈(남은 양이 잘리지 않게). 불러오는 중·실패면 렌더하지 않음. 챙길 일 0건이어도 남는다.
 - TopHeader 로고 메뉴: 새소식 아래 「🏆 배지 수집 N/31」(amber-50 줄), 이 기기에서 배지 화면을 처음 열 때까지 brand-red 「NEW」. 안 본 새 배지가 있으면 로고 옆 빨간 점(새소식 점과 같은 자리). 트레이너 화면(sessionIdentity)에는 없음.
 
 ## 대시보드 움직임 (2026-10-09)
@@ -1146,7 +1146,7 @@ app/(app)/dashboard/page.tsx
     PageContainer > .surface-hero 띠
       [DashboardProgressBanner | PeriodPicker]  # A안(2026-11-13) PC 한 줄: 날짜·주차|진행바|진행률|D-day ‥ 오른쪽 기간 칩
       DashboardFinance > FinanceSummaryBoxes    # 폰 3열 숫자만 · PC 4열(매출·비용·영업이익·진행건 FinanceWorkColumn — 늘 펼침) + 칸 아래 미리보기 두 줄
-    DashboardFollowUps > DashboardFollowUpsView # 「오늘 챙길 일」 할 일 구역 — 폭 전체(2026-11-24). 줄 = FollowUpRow, 예정된 일 창 = FollowUpsDetailPanel
+    DashboardFollowUps > DashboardFollowUpsView # 「오늘 챙길 일」 할 일 구역 — 폭 전체(2026-11-24). 줄 = FollowUpRow, 오른쪽 열 = FollowUpsSidePanel
     「성과」 제목(.section-head) + DashboardActionOverview  # PC 주간 목표 | 생산성 2단 · 폰 주간 목표 → 진행건 → 생산성
     MobileChartCarousel > FunnelChart / WeeklyDualChart / ChannelPerformance  # PC 3등분 · <1024px 옆으로 넘기기
   # 폰(1024 미만) 순서(2026-11-24): 진행도 한 줄 띠 → 오늘 챙길 일 → 「기간 칩 + 매출·비용·영업이익」 띠 → 성과 → 차트.
@@ -1883,14 +1883,14 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 기획서·목업 https://claude.ai/artifact/48ThjyvvV9mhEmwsThzK9f (1단계). 계획: `docs/plans/completed/dashboard-task-zone.md`. 세는 규칙·정렬·조회는 그대로(`lib/analytics/dashboard-follow-ups.ts`, `useTodayFollowUps`).
 
 - **DashboardFollowUpsView** (`dashboard-task-zone.css`): 화면 폭 전체 구역. 틀은 옛 카드 클래스(`.follow-ups-card.ft-card`) 그대로 — 평소 흰 판, 밀린 일이 있으면 `data-emphasis="flow"` 무지개 테두리 + `.ft-glow`(유지 — 기획서의 「빼기」 권고는 기각).
-  - 머리: 제목 「오늘 챙길 일」 → 「**N**건 남았어요」(26px/800) + 「0건이 되면 오늘 챙길 일은 끝입니다.」 + 15건 초과면 「밀린 일이 많을 땐 위에서부터 5건만 먼저 끝내 보세요.」, 아니면 「가장 급한 일이 맨 위에 있어요.」
+  - 머리: 제목 「오늘 챙길 일」 → 「**N**건 남았어요」(26px/800). 그 아래 안내 문구(「0건이 되면…」·「가장 급한 일이…」)는 2026-12-04 belie 지시로 없앴다.
   - 비율 막대(10px): 초록 = 오늘 처리, rose-600 = 7일 넘게 밀림, amber-500 = 밀림, blue-500 = 오늘, 회색 = 날짜 확인. 화면을 열 때 `fx-grow-x`.
   - 급한 정도 칩(`aria-pressed` 필터): 전체 / 7일 넘게 밀림 / 밀림 / 오늘 + 건수(날짜 확인은 건수가 있을 때만). 다시 누르면 풀린다. 오른쪽 끝 「✓ 오늘 N건 처리」.
-  - 줄 목록: 접힘 PC 6줄·폰 3줄(폰은 CSS `:nth-child(n+4)` 숨김) → 「남은 N건 모두 보기」(좁힌 상태면 「해당 N건…」)로 그 자리에서 펼침, 안쪽 스크롤(화면 높이의 70%까지, 위 한도 PC 44rem·폰 40rem — 접힌 줄 수보다 눈에 띄게 많이 보이게) → 「접기」.
+  - 줄 목록: 접힘 PC 6줄·폰 3줄(폰은 CSS `:nth-child(n+4)` 숨김) → 「남은 N건 모두 보기」(좁힌 상태면 「해당 N건…」)로 그 자리에서 펼침 → 「접기」. PC 는 안쪽 스크롤(화면 높이의 70%, 위 한도 44rem). 폰은 안쪽 스크롤 없이 페이지와 함께 내려가고(2026-12-04 belie — 목록 안을 밀면 페이지가 안 내려가던 문제), 접을 때 구역 머리가 화면 위로 지나갔으면 그 자리로 되돌린다.
   - 오른쪽(폰은 아래) 열 = **FollowUpsSidePanel**(2026-11-25): 「단계 · 종류 · 이유」 보기 전환(`.tz-views`, 미끄러지는 표시 `data-tone="paper"`). 한 번에 한 기준만 보이고 줄을 누르면 목록이 좁혀진다(다시 누르면 풀림). 보기를 바꾸면 고른 조건이 풀려, 좁히는 방법은 늘 둘(급한 정도 칩 + 이 열 하나)이다. 고른 조건은 목록 위 `.tz-picked` 「…만 보는 중 · 풀기」. 본 보기는 기기에 기억(`followups-side-view`). 그 아래 「예정된 일 · 7일 안 N건」(누르면 FollowUpsDetailPanel). 「세는 기준」 안내는 없앴다(belie 2026-11-25). PC 열 폭 19rem.
-    - 단계 보기(`.tz-flow`): 사이드 탭과 같은 `StepBadge` 를 세로 흐름으로(사이를 잇는 짧은 선). STEP 2·3·4 는 건수 + 급한 정도 막대(길이 = 건수 비례) + 「가장 오래 D+NN · 7일 넘게 N건」(늘 한 줄 — 넘치면 말줄임). 건수가 혼자 가장 많고 3건 이상이면 「몰림」(`.tz-crowded`). STEP 1 DB생산은 흐리게 「주간 목표에서」(세지 않음).
+    - 단계 보기(`.tz-flow`): 사이드 탭과 같은 `StepBadge` 를 세로 흐름으로(사이를 잇는 짧은 선). STEP 2·3·4 는 건수 + 급한 정도 막대(길이 = 건수 비례). 「가장 오래 D+NN」 글은 2026-12-04 belie 지시로 뺐다. 폰은 세 칸 가로 타일(STEP 배지·건수 / 이름 / 막대, DB생산 줄·잇는 선 없음), 종류·이유는 두 칸 — 열 전체 높이를 낮췄다. 건수가 혼자 가장 많고 3건 이상이면 「몰림」(`.tz-crowded`). STEP 1 DB생산은 흐리게 「주간 목표에서」(세지 않음).
     - 종류 보기 · 이유 보기(`.tz-pick`): `lib/analytics/follow-up-work-kind` 의 분류별 건수 + 4px 막대. 이유는 한 줄에 둘일 수 있어 합계 안내를 붙인다.
-  - 상태(`data-state`): `list` · `done`(0건 — 「오늘 챙길 일을 모두 끝냈어요」 한 줄 + 예정된 일 보기) · `first`(기록 없음 — DB 등록하기) · `unconfirmed`(조회 실패로 확인된 일 없음 — 「확인 필요」, 0건·완료로 보이지 않는다). 일부 실패는 「확인된 N건」, 확인 못 한 0 은 「—」. 불러오는 중은 `fx-skeleton`(DashboardFollowUps).
+  - 상태(`data-state`): `list` · `done`(0건 — 「오늘 챙길 일을 모두 끝냈어요」 한 줄 + 오늘 처리 건수) · `first`(기록 없음 — DB 등록하기) · `unconfirmed`(조회 실패로 확인된 일 없음 — 「확인 필요」, 0건·완료로 보이지 않는다). 일부 실패는 「확인된 N건」, 확인 못 한 0 은 「—」. 불러오는 중은 `fx-skeleton`(DashboardFollowUps).
   - 용어(승인): 「장기누락」→「7일 넘게 밀림」(7일~), 「경과」→「밀림」(1~6일).
 - **FollowUpRow**: 한 줄 = 밀린 날수 배지(`.ft-badge`) · **업체명**(잘리지 않고 줄바꿈) · 해야 할 일 · 「STEP n 단계 · 기준일 MM.DD · 기관」 · 「열기 ↗」(`item.href`, 맨 윗줄만 `.btn-depth-blue`). 글자 부분을 누르면 줄 아래에 이유·세부 정보가 펼쳐진다. `key = item.key`.
   - 줄 안 입력칸(2026-12-03): `inline`(대시보드 페이지가 `renderInline` 으로 넘김)이 있는 줄은 「열기」 대신 「결과 입력」 단추, 폰은 줄 전체(`button.tz-tap`)가 그 단추다. 누르면 줄 아래 `.tz-inline` 에 입력칸이 펼쳐지고 맨 아래 「(STEP 이름) 탭에서 보기 ↗」. 「미팅 결과 입력」 줄(아래 연락 줄도) — `app/(app)/dashboard/_lib/useFollowUpMeetingResult`(**BoardMeetingPop** 을 그대로, 저장은 `useMeetingPatch`·`useMeetingActions` — 계약 장부 연결 포함). 저장하면 줄이 빠지므로 토스트·장부 연결 확인·삭제 확인 창은 페이지가 띄운다(`elements`). `.tz-inline` 안에서는 사유 빠른 선택 칩(`.wb-presets`)이 PC 에서도 보인다.
@@ -1898,11 +1898,12 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
   - 진행건 줄 입력칸(2026-12-04): 「진행기관과 다음 할 일 확인」·「다음 할 일 정하기」 줄(`stalled`, 진행건 번호 있음)도 「결과 입력」 — `app/(app)/dashboard/_lib/useFollowUpStalledWork.tsx` 의 패널이 실무/수납 탭 진행건 카드와 같은 입력(진행 n · 상품 · 진행률 머리 줄 · 진행기관(비었을 때만, 지난 기관 자동완성) · 다음 할 일 제목·날짜·시각(기본 내일 09:00) · 「중도중지로 바꾸기」)을 보이고, 같은 저장(계약 PATCH 로 그 진행건 기관 → POST /api/todos 로 같은 기관·진행건 번호 할 일)을 쓴다.
   - 할 일 줄 입력칸(2026-12-04): 직접 적은 할 일 줄(`todo:`)도 「결과 입력」 — `app/(app)/dashboard/_lib/useFollowUpTodo.tsx` 의 패널이 실무/수납 탭 할 일 줄과 같은 순서(제목·기관·진행·예정 머리 줄 · 결과 한 줄 · 다음 할 일 제목·날짜·시각 · 「못 했어요 · MM/DD로 미루기」)를 보이고, 같은 저장(PATCH /api/todos/:id 로 완료·결과 또는 예정일·시각 → 다음 할 일은 POST /api/todos, prevId 연결)을 쓴다.
   - 업체 장기관리(2026-12-04 belie 「장기관리 처리 버튼, 일괄은 말고」): 진행건 줄·할 일 줄 입력칸 아래 링크 「업체 장기관리로」(확인 창) — 실무/수납 탭 배너 토글과 같은 값(`stagePatch(cp, "장기관리")`)을 계약 PATCH 로 저장해 그 업체 줄이 모두 빠진다. 줄마다 한 업체씩, 일괄 처리 없음. 컨택 줄은 기존 「장기관리」 단계 버튼.
+  - 통화 버튼(`.tz-call`, 2026-12-04 belie 「모든 할 일에 통화 버튼」): 업체 번호가 있는 줄마다 둥근 📞(`tel:`) — PC 는 「열기/결과 입력」 왼쪽 칸, 폰은 줄 오른쪽 44px. 번호는 `app/(app)/dashboard/_lib/useFollowUpPhones.ts` 가 DB관리시트 업체에서 찾는다(연락 줄 = 그 업체, 나머지 = 띄어쓰기·(주)를 뺀 같은 업체명). 못 찾으면 버튼 없음.
+  - 부 선택 칩(2026-12-04 belie 「밑줄로 덩그러니 있는 것 보기 안 좋아」): 입력칸 아래 `.wb-links`(다음 연락일만 정하기·장기관리로 넘기기·진행종료·중도중지로 바꾸기·업체 장기관리로·미루기)를 점선 아래 둥근 칩으로 — 되돌리기 어려운 것(`data-tone="danger"`)은 붉은 글. 「(STEP) 탭에서 보기 ↗」(`.tz-inline-open`)는 연파랑 바탕 테두리 단추(폭 전체). 일정 탭 원본(week-board.css)은 그대로.
   - 폰(1024px 미만, 2026-12-02 belie 「모바일은 더 간추려」): 펼침 단추·「열기」·펼친 상세를 숨기고 배지 + `.tz-tap` 링크 하나(줄 전체를 덮음, 44px 이상)만 보인다. 링크 안은 두 줄(2026-12-04 belie 「세 줄 부담·겹치는 정보」): 업체 / 해야 할 일 + 회색 꼬리(`followUpPhoneNote` — 이유·할 일·사실 칸과 겹치지 않는 기관·시각·장소·채널만, 「기관 미정」 제외, 없으면 꼬리 없음), 각 한 줄 말줄임. 이유(「다음 할 일 비어 있음」 등)는 할 일 문구가, 밀린 정도는 D+ 배지가 이미 말하므로 폰 줄에서 뺐다. `followUpPhoneReason` 은 「예정된 일」 창 날짜별 목록만 쓴다. PC 는 그대로.
   - 펼친 상세(`.tz-detail`, 2026-11-25): 두 묶음으로 나눈다 — 「이 일이 뜬 이유」(`.tz-detail-why`, 이유를 한 줄에 하나씩 굵게)와 「정보」(`.tz-detail-info`, 이름표 위·값 아래 칸을 가는 세로선으로 구분). 폰은 위아래, PC 는 좌우(가운데 가는 선). 상세 한 줄(`detail`)은 이유·할 일·정보 칸과 겹치는 조각을 빼고(`followUpDetailNotes`) 남는 것(상품·채널·장소)만 정보 아래 `.tz-detail-note` 로 보인다.
   - 종류 칩(`.tz-kind`, PC 전체): 배지 옆 같은 폭, 색 없이 아이콘 + 두세 글자(전화 · 날짜 · 미팅 · 기록 · 정하기 · 할 일) — 색은 급한 정도만 쓴다. 이유 칩(`.tz-reasons`, 줄 본문 칸 760px 이상): 「열기」 왼쪽에 점선 테두리로 최대 두 개(기관 없음 · 다음 할 일 비어 있음 · N일 넘게 멈춤 …). 좁은 PC 는 이유 칩과 「STEP n 단계」 글자(`.tz-meta-step`)를 빼 「열기」가 늘 같은 줄(PC 줄 격자 다섯 칸, 「열기」 = 다섯째 칸). 폰 줄은 칩 없이 그대로.
-- **FollowUpsDetailPanel**: 「예정된 일 · 7일 안」 목록 창 — 옛 긴급도 표(`.ft-panel`)를 그대로 옮김(body 포털, 위치·닫기 `useFollowUpsPopover`). 지금 챙길 일은 더는 창으로 열지 않는다.
-  - 펼친 줄(2026-11-25): 할 일 줄과 같은 `FollowUpDetail`(FollowUpRow.tsx — 「이 일이 뜬 이유」·「정보」 두 묶음, 같은 말 한 번만)을 쓴다. 표에서 잘리는 업체·해야 할 일은 `lead` 로 정보 맨 앞에 다시 보인다. 창 안에서는 바탕·안쪽 여백 없이(`.ft-expanded .tz-detail`) 표 칸 바탕을 그대로 쓴다.
+- ~~FollowUpsDetailPanel~~: 「예정된 일 · 7일 안」 목록 창 — 2026-12-04 belie 「안 볼 것 같아」로 단추·창·`useFollowUpsPopover` 를 함께 없앴다.
   - 폰(768px 미만, 2026-12-02): 표를 숨기고 날짜별 목록(`.ft-days`)을 보인다. 날짜 제목 `upcomingDayLabel`(「내일 · 11.26 목」·「모레 · …」·「11.28 토」), 줄 = 시간(없으면 「종일」) · 업체 · 해야 할 일 · (있으면) 남는 조각, 줄 전체가 링크(누르면 창이 닫힌다). 펼침 없음.
 - **오늘 N건 처리** (`useHandledToday`): 서버 기록 없이 `localStorage["followups-handled-today"] = { date, who, peak }`. 그날 본 남은 건수의 최댓값 − 지금 남은 건수(어림값). 계정이 다르면 새로 센다(`who` = 계정 표시의 짧은 해시), 조회 일부 실패·관리자가 다른 사람 화면을 볼 때는 세지 않는다. 저장소를 못 써도 화면은 그대로.
 - **움직임 2가지(belie 2026-11-24)** — 그 밖의 새 애니메이션은 없다.

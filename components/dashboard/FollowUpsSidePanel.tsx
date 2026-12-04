@@ -1,13 +1,13 @@
 "use client";
 /**
- * 할 일 구역 오른쪽 열(폰은 목록 아래) — 「단계 · 종류 · 이유」 보기 전환(2026-11-25 belie).
+ * 할 일 구역 오른쪽 열(폰은 목록 아래, 단계는 세 칸 가로·종류/이유는 두 칸 — 2026-12-04 「높이가 너무 높아」) — 「단계 · 종류 · 이유」 보기 전환(2026-11-25 belie).
  * 한 번에 한 기준만 보이고, 줄을 누르면 목록이 그 조건으로 좁혀진다(다시 누르면 풀림). 보기를 바꾸면 고른 조건은 풀린다 —
  * 그래서 좁히는 방법은 늘 둘(급한 정도 칩 + 이 열 하나)이다.
- * - 단계: 사이드 탭과 같은 STEP 배지를 세로 흐름으로. 건수·급한 정도 막대(길이 = 건수 비례)·가장 오래 밀린 날수. 가장 많이 몰린 단계에 「몰림」.
+ * - 단계: 사이드 탭과 같은 STEP 배지를 세로 흐름으로. 건수·급한 정도 막대(길이 = 건수 비례). 가장 많이 몰린 단계에 「몰림」.
+ *   「가장 오래 D+n」 글은 belie 2026-12-04 지시로 뺐다(줄마다 D+ 배지가 이미 보인다).
  *   STEP 1 DB생산은 흐름을 끊지 않으려고 흐리게 둔다 — 「오늘 챙길 일」로 세지 않고 주간 목표에서 본다.
  * - 종류·이유: lib/analytics/follow-up-work-kind 의 분류. 이유는 한 줄에 둘일 수 있어 합계가 전체보다 클 수 있다.
  */
-import type { ReactNode } from "react";
 import StepBadge from "@/components/ui/StepBadge";
 import type { FollowUpItem, FollowUpStep } from "@/lib/analytics/dashboard-follow-ups";
 import { countFollowUpReasons, followUpReasonLabels, followUpWorkKind, FOLLOW_UP_WORK_KINDS, FOLLOW_UP_WORK_KIND_LABEL, type FollowUpWorkKind } from "@/lib/analytics/follow-up-work-kind";
@@ -34,7 +34,7 @@ export function sidePickLabel(pick: SidePick): string {
   return pick.key;
 }
 
-export default function FollowUpsSidePanel({ urgent, incomplete, view, pick, onView, onPick, children }: {
+export default function FollowUpsSidePanel({ urgent, incomplete, view, pick, onView, onPick }: {
   /** 예정을 뺀 남은 일(급한 순). */
   urgent: readonly FollowUpItem[];
   incomplete: boolean;
@@ -42,16 +42,12 @@ export default function FollowUpsSidePanel({ urgent, incomplete, view, pick, onV
   pick: SidePick | null;
   onView: (view: SideView) => void;
   onPick: (pick: SidePick) => void;
-  /** 예정된 일. */
-  children?: ReactNode;
 }) {
   const thumb = useSlidingThumb();
   const num = (n: number) => incomplete && !n ? "—" : String(n);
   const on = (v: SideView, key: string) => pick?.view === v && pick.key === key;
   const perStep = STEPS.map(step => {
-    const list = urgent.filter(i => i.step === step);
-    const oldest = list.reduce((max, i) => Math.max(max, i.overdueDays ?? 0), 0);
-    return { step, list, oldest, long: list.filter(i => i.group === "long-overdue").length };
+    return { step, list: urgent.filter(i => i.step === step) };
   });
   const most = Math.max(0, ...perStep.map(s => s.list.length));
   const crowded = most >= CROWDED_MIN && perStep.filter(s => s.list.length === most).length === 1 ? perStep.find(s => s.list.length === most)!.step : null;
@@ -67,13 +63,12 @@ export default function FollowUpsSidePanel({ urgent, incomplete, view, pick, onV
 
     {view === "step" && <div className="tz-flow" role="group" aria-label="단계별로 보기">
       <div className="tz-step-off"><StepBadge step="1" aria-hidden /><span className="tz-step-name">DB생산</span><small>주간 목표에서</small></div>
-      {perStep.map(({ step, list, oldest, long }) => {
+      {perStep.map(({ step, list }) => {
         const n = list.length;
         return <button key={step} type="button" className="tz-step" data-crowded={crowded === step || undefined} aria-pressed={on("step", step)}
           aria-label={`STEP ${step} ${FOLLOW_UP_STEP_LABEL[step]} ${incomplete && !n ? "확인 필요" : `${n}건`}${crowded === step ? " · 가장 많이 몰림" : ""}`} onClick={() => onPick({ view: "step", key: step })}>
           <StepBadge step={step} aria-hidden /><span className="tz-step-name">{FOLLOW_UP_STEP_LABEL[step]}{crowded === step && <em className="tz-crowded">몰림</em>}</span><strong>{num(n)}</strong>
           <span className="tz-mini" aria-hidden style={{ width: n ? `${Math.max(14, Math.round(n / most * 100))}%` : undefined }}>{GROUPS.map(g => <i key={g} data-seg={g} style={{ flexGrow: list.filter(i => i.group === g).length }} />)}</span>
-          {n > 0 && <small>{oldest > 0 ? `가장 오래 D+${String(oldest).padStart(2, "0")}` : "모두 오늘 할 일"}{long > 0 ? ` · 7일 넘게 ${long}건` : ""}</small>}
         </button>;
       })}
     </div>}
@@ -97,6 +92,5 @@ export default function FollowUpsSidePanel({ urgent, incomplete, view, pick, onV
       {reasons.length > 0 ? <p className="tz-side-note">한 줄에 이유가 둘일 수 있어 합계가 남은 건수보다 클 수 있습니다.</p>
         : <p className="tz-side-note">{incomplete ? "불러오지 못한 항목이 있어 아직 알 수 없습니다." : "따로 적힌 이유가 없어요."}</p>}
     </div>}
-    {children}
   </div>;
 }

@@ -33,8 +33,8 @@ const inventory: Array<[string,number,number]> = [
  // 2026-11-24 할 일 구역 개편: 옛 세 자리(전체 건수·예정된 일·목록 창 줄 펼침) 중 「전체 건수」는 화면째 없어졌다(44→43).
  // 「예정된 일」은 그대로, 목록 창 줄 펼침은 FollowUpsDetailPanel 로 옮겼다. 새 「모두 보기/접기」도 공용 표시를 써서 이 파일은 2개(합계 42 그대로).
  // 새 줄 컴포넌트(FollowUpRow)의 줄 펼침은 옛 자리가 아니라 목록에 넣지 않는다.
- ['components/dashboard/DashboardFollowUpsView.tsx',1,2],
- ['components/dashboard/FollowUpsDetailPanel.tsx',1,1],
+ // 2026-12-04 belie: 「예정된 일 · 7일 안」과 그 목록 창(FollowUpsDetailPanel)을 뺐다 — 두 자리가 목록에서 빠졌다(43→41, 42→40). 「모두 보기/접기」만 남는다.
+ ['components/dashboard/DashboardFollowUpsView.tsx',0,1],
  ['components/dashboard/FinanceSummaryBoxes.tsx',3,3],
  ['components/dashboard/expense-ledger/ExpenseCategoryPicker.tsx',1,1],
  ['components/announcements/UpdateAccordion.tsx',1,1],
@@ -47,9 +47,9 @@ describe('approved disclosure migration boundary',()=>{
   expect(source).toContain('aria-expanded={rawOpen} onClick={()=>setRawOpen(!rawOpen)}');
   expect(source).toContain('<DisclosureChevron open={rawOpen} />');
  });
- it('maps exactly 43 legacy positions to 42 shared indicators without forcing alternate pairs',()=>{
-  expect(inventory.reduce((sum,[,before])=>sum+before,0)).toBe(43);
-  expect(inventory.reduce((sum,[,,after])=>sum+after,0)).toBe(42);
+ it('maps exactly 41 legacy positions to 40 shared indicators without forcing alternate pairs',()=>{
+  expect(inventory.reduce((sum,[,before])=>sum+before,0)).toBe(41);
+  expect(inventory.reduce((sum,[,,after])=>sum+after,0)).toBe(40);
   for(const [file,,after] of inventory){
    const source=readFileSync(file,'utf8');
    expect((source.match(/<DisclosureChevron(?:\s|\/|>)/g)??[]).length,file).toBe(after);

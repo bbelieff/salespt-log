@@ -136,7 +136,7 @@ function LeadContactPanel({ lead, pending, onSave }: { lead: DbSheetLead; pendin
     <div className="wb-links">
       <button type="button" disabled={pending} aria-pressed={mode === "next"} onClick={() => pick("next")}>다음 연락일만 정하기</button>
       <button type="button" disabled={pending} title="가벼운 거절·나중에 다시 연락할 업체" onClick={() => void stage("장기관리")}>장기관리로 넘기기</button>
-      <button type="button" disabled={pending} title="다시 연락하지 않을 업체" onClick={() => void stage("진행종료")}>진행종료</button>
+      <button type="button" disabled={pending} data-tone="danger" title="다시 연락하지 않을 업체" onClick={() => void stage("진행종료")}>진행종료</button>
     </div>
   </div>;
 }

@@ -64,6 +64,13 @@ describe("DashboardProgressBanner — 수료 후 N주 표시", () => {
     // 수료하면 진행바·진행률은 뺀다(belie 2026-11-08)
     for (const gone of ["8/7 시작", "진행</span>", "종강총회", "h-1.5", "bar-brand"]) expect(html).not.toContain(gone);
   });
+  it("배지 알약은 D-day 바로 앞에 놓인다(belie 2026-12-04 「배지 알림은 배너로」) — 날짜가 없어도", () => {
+    for (const hasDates of [true, false]) {
+      const html = renderToStaticMarkup(React.createElement(DashboardProgressBanner, { ...base, hasDates, graduationISO: "2026-10-25", badge: React.createElement("a", { "data-test-badge": "" }, "배지") }));
+      expect(html.indexOf("data-test-badge")).toBeGreaterThan(0);
+      expect(html.indexOf("data-test-badge")).toBeLessThan(html.indexOf("D-"));
+    }
+  });
   it("수료 전에는 'N주차 진행중'", () => {
     const html = renderToStaticMarkup(React.createElement(DashboardProgressBanner, { ...base, graduated: false, weeksAfterGraduation: 0 }));
     expect(html).toContain("12주차 진행중");
