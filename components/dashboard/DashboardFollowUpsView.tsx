@@ -2,13 +2,14 @@
 /**
  * 「오늘 챙길 일」 할 일 구역(2026-11-24 개편, belie 승인 기획서 1단계) — 화면 폭 전체.
  * 누르지 않아도 가장 급한 일이 줄로 보인다: 「N건 남았어요」 → 비율 막대 → 급한 정도 칩 → 줄 목록(PC 6줄·폰 3줄, 그 자리에서 펼침)
- * | 오른쪽 열(FollowUpsSidePanel — 단계·종류·이유 보기 전환, 누르면 목록이 좁혀짐) · 예정된 일. 세는 규칙·정렬은 lib/analytics/dashboard-follow-ups 그대로.
+ * | 오른쪽 열(FollowUpsSidePanel — 단계·종류·이유 보기 전환, 누르면 목록이 좁혀짐). 세는 규칙·정렬은 lib/analytics/dashboard-follow-ups 그대로.
+ * 「예정된 일 · 7일 안」 창과 안내 문구(「0건이 되면…」)는 belie 2026-12-04 지시로 뺐다. 폰에서 펼친 목록은 안쪽 스크롤 없이 페이지와 함께 내려간다.
  * 밀린 일이 있으면 무지개 테두리(data-emphasis=flow · .ft-glow)를 유지한다. 조회·재시도·집계는 DashboardFollowUps 책임.
  * 움직임(belie 2026-11-24 추가 지시, 이 둘만): ① 이어지는 전환 — 펼침/접기 · 칩·단계로 좁히기 · 0건으로 접힘(useZoneTransition)
  * ② 선택 바탕이 옮겨 가는 칩(useSlidingThumb). 나머지는 이미 쓰는 fx-*(막대 차오름·0건 달성 체크)만.
  */
 import DisclosureChevron from '@/components/ui/DisclosureChevron';
-import React, { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { Check, CircleAlert, Plus } from "lucide-react";
@@ -18,8 +19,6 @@ import "./followups-table.css";
 import "./dashboard-task-zone.css";
 import FollowUpRow from "./FollowUpRow";
 import FollowUpsSidePanel, { SIDE_VIEWS, sidePickLabel, sidePickMatches, type SidePick, type SideView } from "./FollowUpsSidePanel";
-import FollowUpsDetailPanel from "./FollowUpsDetailPanel";
-import { useFollowUpsPopover } from "./useFollowUpsPopover";
 import { useHandledToday } from "./useHandledToday";
 import { followUpTransitionName, NAMED_ROWS, useZoneTransition } from "./useZoneTransition";
 import { usePlayOnOpen } from "@/components/motion/useMotion";
@@ -33,12 +32,9 @@ type GroupFilter = "all" | "long-overdue" | "overdue" | "today" | "unknown";
 /** 접힌 목록의 줄 수 — PC 6줄. 폰(1024 미만)은 CSS 가 3줄까지만 보인다(dashboard-task-zone.css). */
 const PC_ROWS = 6;
 const PHONE_ROWS = 3;
-/** 남은 일이 이보다 많으면 「5건만 먼저」 안내로 바꾼다. */
-const MANY = 15;
-type Popover = { step: string; group: FollowUpGroup | "all" | "step" };
 const hasUrgent = (list: readonly FollowUpItem[]) => list.some(i => i.group !== "upcoming");
 
-export default function DashboardFollowUpsView({ items: latest, notice, incomplete = false, firstRun = false, todayISO, handledScope, renderInline }: {
+export default function DashboardFollowUpsView({ items: latest, notice, incomplete = false, firstRun = false, todayISO, handledScope, renderInline, phoneOf }: {
   items: FollowUpItem[];
   notice?: ReactNode;
   incomplete?: boolean;
@@ -50,6 +46,8 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
   handledScope?: string;
   /** 줄 안에서 바로 끝내는 입력칸(FollowUpRow inline) — 대시보드 페이지가 넘긴다. null 이면 그 줄은 「열기」. */
   renderInline?: (item: FollowUpItem) => ReactNode;
+  /** 줄마다 통화 버튼에 쓸 업체 번호 — 없으면 그 줄은 버튼 없음. */
+  phoneOf?: (item: FollowUpItem) => string | undefined;
 }) {
   const [group, setGroup] = useState<GroupFilter>("all");
   const [view, setView] = useState<SideView>("step");
@@ -57,13 +55,11 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [acting, setActing] = useState<string | null>(null);
-  const [popover, setPopover] = useState<Popover | null>(null);
-  const id = useId();
-  const pop = useFollowUpsPopover(popover, setPopover, () => {});
   const transition = useZoneTransition();
   const chipThumb = useSlidingThumb();
   const play = usePlayOnOpen("task-zone-bar");
   const list = useRef<HTMLUListElement>(null);
+  const card = useRef<HTMLElement>(null);
   // 화면에 그리는 목록은 조회 결과를 그대로 따르되, 「남은 일 있음 ↔ 0건」으로 구역 모양이 바뀌는 순간만
   // 전환 안에서 바꾼다(옛 화면을 먼저 찍어야 이어진다). achieved = 이 화면을 연 뒤 0건이 된 순간(체크 한 번 톡).
   const [items, setItems] = useState(latest);
@@ -81,7 +77,6 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
   }, [folds, latest, transition]);
 
   const urgent = items.filter(i => i.group !== "upcoming").sort(compareFollowUpUrgency);
-  const upcoming = items.filter(i => i.group === "upcoming").sort(compareFollowUpUrgency);
   const unknown = urgent.filter(i => i.group === "unknown").length;
   const done = useHandledToday(todayISO, urgent.length, !incomplete, handledScope);
   const shown = urgent.filter(i => (group === "all" || i.group === group) && sidePickMatches(i, pick));
@@ -103,13 +98,22 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
     transition(() => { setView(next); setPick(null); refold(); }, { before: rewind });
   };
 
-  const shell = (state: string, body: ReactNode) => <section data-dashboard-follow-ups data-state={state} data-emphasis={emphasis ? "flow" : undefined} ref={pop.card} className="follow-ups-card ft-card tz-zone" aria-label="오늘 챙길 일">
+  // 폰에서 길게 펼친 목록을 접으면 페이지가 그 높이만큼 줄어 구역 아래로 떨어진다 → 구역 머리가 화면 위로 지나갔으면 되돌린다.
+  const toggleOpen = () => {
+    const closing = open;
+    transition(() => setOpen(!closing), { box: true, before: rewind });
+    if (!closing || typeof window === "undefined" || !window.matchMedia?.("(max-width: 1023.98px)").matches) return;
+    requestAnimationFrame(() => {
+      const top = card.current?.getBoundingClientRect().top ?? 0;
+      if (top < 0) window.scrollTo({ top: window.scrollY + top - 72 });
+    });
+  };
+
+  const shell = (state: string, body: ReactNode) => <section data-dashboard-follow-ups data-state={state} data-emphasis={emphasis ? "flow" : undefined} ref={card} className="follow-ups-card ft-card tz-zone" aria-label="오늘 챙길 일">
     {emphasis && <span aria-hidden className="ft-glow" />}
     {body}
     {notice}
-    {popover && <FollowUpsDetailPanel id={id} items={upcoming} incomplete={incomplete} panelRef={pop.panel} position={pop.position} onClose={pop.close} onPointerEnter={pop.cancelClose} onPointerLeave={pop.leave} />}
   </section>;
-  const upcomingProps = { "data-upcoming-trigger": true, "aria-haspopup": "dialog" as const, "aria-expanded": popover !== null, "aria-controls": popover ? id : undefined, onClick: (e: React.MouseEvent<HTMLButtonElement>) => pop.open(e.currentTarget, "", "upcoming", true) };
 
   // 조회가 실패해 확인된 일이 하나도 없으면 0건·완료로 보이지 않게 한다.
   if (!urgent.length && incomplete) return shell("unconfirmed", <div className="tz-state">
@@ -125,8 +129,7 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
 
   if (!urgent.length) return shell("done", <div className="tz-state">
     <span className="tz-state-icon" data-tone="done" aria-hidden><Check size={20} className={achieved ? "fx-check-pop" : undefined} /></span>
-    <div><h2>오늘 챙길 일을 모두 끝냈어요</h2><p>{done > 0 ? `오늘 ${done}건을 처리했습니다. ` : ""}{upcoming.length ? `7일 안에 예정된 일이 ${upcoming.length}건 있어요.` : "7일 안에 예정된 일도 없습니다."}</p></div>
-    {upcoming.length > 0 && <button type="button" className="tz-go" {...upcomingProps}>예정된 일 보기</button>}
+    <div><h2>오늘 챙길 일을 모두 끝냈어요</h2>{done > 0 && <p>오늘 {done}건을 처리했습니다.</p>}</div>
   </div>);
 
   const count = (g: FollowUpGroup) => urgent.filter(i => i.group === g).length;
@@ -139,7 +142,6 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
       <div className="tz-head">
         <h2>오늘 챙길 일</h2>
         <p className="tz-count">{incomplete && <span className="tz-count-pre">확인된 </span>}<strong>{urgent.length}</strong><span>건 남았어요</span></p>
-        <p className="tz-hint">0건이 되면 오늘 챙길 일은 끝입니다. {urgent.length > MANY ? "밀린 일이 많을 땐 위에서부터 5건만 먼저 끝내 보세요." : "가장 급한 일이 맨 위에 있어요."}</p>
       </div>
       <div className="tz-bar" role="img" aria-label={`${done > 0 ? `오늘 처리 ${done}건, ` : ""}남은 일 ${urgent.length}건 — 7일 넘게 밀림 ${count("long-overdue")}건, 밀림 ${count("overdue")}건, 오늘 ${count("today")}건`}>
         <span className={play ? "tz-bar-fill fx-grow-x" : "tz-bar-fill"}>
@@ -159,15 +161,13 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
       <ul ref={list} className="tz-list" data-open={open}>
         {(open ? shown : shown.slice(0, PC_ROWS)).map((item, index) => <FollowUpRow key={item.key} item={item} primary={index === 0} expanded={detail === item.key} onToggle={() => setDetail(detail === item.key ? null : item.key)}
           transitionName={index < NAMED_ROWS ? followUpTransitionName(item.key) : undefined}
-          inline={renderInline?.(item) ?? undefined} acting={acting === item.key} onAct={() => setActing(acting === item.key ? null : item.key)} />)}
+          inline={renderInline?.(item) ?? undefined} phone={phoneOf?.(item)} acting={acting === item.key} onAct={() => setActing(acting === item.key ? null : item.key)} />)}
         {!shown.length && <li className="tz-row tz-row-empty"><span /><p><strong>이 조건에 해당하는 일이 없어요</strong><small>위의 「전체」를 누르면 남은 일을 모두 볼 수 있습니다.</small></p></li>}
       </ul>
-      {shown.length > PHONE_ROWS && <button type="button" className="tz-more" data-pc-hidden={shown.length <= PC_ROWS} aria-expanded={open} onClick={() => transition(() => setOpen(current => !current), { box: true, before: rewind })}>
+      {shown.length > PHONE_ROWS && <button type="button" className="tz-more" data-pc-hidden={shown.length <= PC_ROWS} aria-expanded={open} onClick={toggleOpen}>
         {open ? "접기" : `${filtered ? "해당" : "남은"} ${shown.length}건 모두 보기`} <DisclosureChevron open={open} />
       </button>}
     </div>
-    <FollowUpsSidePanel urgent={urgent} incomplete={incomplete} view={view} pick={pick} onView={switchView} onPick={pickSide}>
-      <button type="button" className="tz-upcoming" {...upcomingProps}><span>예정된 일 · 7일 안</span><b>{incomplete && !upcoming.length ? "—" : `${upcoming.length}건`} <DisclosureChevron open={popover !== null} /></b></button>
-    </FollowUpsSidePanel>
+    <FollowUpsSidePanel urgent={urgent} incomplete={incomplete} view={view} pick={pick} onView={switchView} onPick={pickSide} />
   </div>);
 }

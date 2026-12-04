@@ -125,12 +125,13 @@ describe("할 일 구역 — 줄 목록", () => {
 });
 
 describe("할 일 구역 — 목표 문장과 용어", () => {
-  it("15건을 넘으면 「5건만 먼저」, 아니면 「가장 급한 일이 맨 위」", () => {
-    render(many.slice(0, 15));
-    expect(host.querySelector(".tz-count")!.textContent).toBe("15건 남았어요");
-    expect(host.querySelector(".tz-hint")!.textContent).toBe("0건이 되면 오늘 챙길 일은 끝입니다. 가장 급한 일이 맨 위에 있어요.");
-    render(many.slice(0, 16));
-    expect(host.querySelector(".tz-hint")!.textContent).toBe("0건이 되면 오늘 챙길 일은 끝입니다. 밀린 일이 많을 땐 위에서부터 5건만 먼저 끝내 보세요.");
+  it("건수 아래 안내 문구는 없다(belie 2026-12-04 「0건이 되면…·가장 급한 일이…」 빼기)", () => {
+    for (const n of [15, 16]) {
+      render(many.slice(0, n));
+      expect(host.querySelector(".tz-count")!.textContent).toBe(`${n}건 남았어요`);
+      expect(host.querySelector(".tz-hint")).toBeNull();
+      expect(zone().textContent).not.toMatch(/0건이 되면|가장 급한 일이|5건만 먼저/);
+    }
   });
 
   it("「장기누락·경과」 대신 「7일 넘게 밀림·밀림」 — 칩·막대 설명 어디에도 옛 이름이 없다", () => {
@@ -217,7 +218,7 @@ describe("할 일 구역 — 상태와 최악 데이터", () => {
     render([]);
     expect(zone().dataset.state).toBe("done");
     expect(zone().textContent).toContain("오늘 챙길 일을 모두 끝냈어요");
-    expect(zone().textContent).toContain("7일 안에 예정된 일도 없습니다.");
+    expect(zone().textContent).not.toContain("예정된 일");
     expect(host.querySelector("[data-upcoming-trigger]")).toBeNull();
     expect(host.querySelector(".tz-grid")).toBeNull();
     render([], { firstRun: true });

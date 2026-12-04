@@ -86,13 +86,14 @@ describe("DashboardFollowUps 할 일 구역", () => {
     expect(card().dataset.state).toBe("list");
     expect(card().textContent).toContain("오늘 챙길 일");
     expect(card().querySelector(".tz-count")!.textContent).toBe("5건 남았어요");
-    expect(card().querySelector(".tz-hint")!.textContent).toBe("0건이 되면 오늘 챙길 일은 끝입니다. 가장 급한 일이 맨 위에 있어요.");
+    // 안내 문구·「예정된 일 · 7일 안」은 belie 2026-12-04 지시로 뺐다.
+    expect(card().querySelector(".tz-hint")).toBeNull();
     expect(links()).toEqual([STALLED, LATE, MEETING, LEAD, NOW]);
     expect(links()).not.toContain(SOON);
     expect(chips().map((c) => c.textContent!.replace(/\s+/g, " ").trim())).toEqual(["전체 5", "7일 넘게 밀림 1", "밀림 3", "오늘 1"]);
     expect(steps().map((s) => s.getAttribute("aria-label"))).toEqual(["STEP 2 DB관리 1건", "STEP 3 일정·계약 1건", "STEP 4 실무/수납 3건 · 가장 많이 몰림"]);
-    expect(upcoming()!.textContent).toContain("예정된 일 · 7일 안");
-    expect(upcoming()!.textContent).toContain("1건");
+    expect(upcoming()).toBeNull();
+    expect(card().textContent).not.toContain("예정된 일");
     // 승인된 용어 변경 — 옛 이름은 화면에 남지 않는다.
     expect(card().textContent).not.toMatch(/장기누락|경과/);
     // 5건은 PC 6줄 안이라 「모두 보기」는 폰에서만 필요하다.
@@ -132,40 +133,15 @@ describe("DashboardFollowUps 할 일 구역", () => {
     expect(rows().map((r) => r.querySelector("a.tz-go")!.classList.contains("btn-depth-blue"))).toEqual([true, false, false, false, false]);
   });
 
-  it("예정된 일은 따로 — 누르면 목록 창이 열리고 같은 버튼·Esc·바깥 누름으로 닫힌다", () => {
-    seed(rich);
-    render();
-    click(upcoming());
-    expect(upcoming()!.getAttribute("aria-expanded")).toBe("true");
-    expect(dialogLinks()).toEqual([SOON]);
-    click(upcoming());
-    expect(document.querySelector("[role=dialog]")).toBeNull();
-
-    click(upcoming());
-    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
-    expect(document.querySelector("[role=dialog]")).toBeNull();
-    expect(document.activeElement).toBe(upcoming());
-
-    click(upcoming());
-    act(() => { document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
-    expect(document.querySelector("[role=dialog]")).toBeNull();
-
-    click(upcoming());
-    click(document.querySelector('[aria-label="목록 닫기"]'));
-    expect(document.activeElement).toBe(upcoming());
-  });
-
-  it("모든 조회가 성공했고 챙길 일이 없으면 한 줄로 접힌다 — 예정된 일 보기는 남는다", () => {
+  it("모든 조회가 성공했고 챙길 일이 없으면 한 줄로 접힌다 — 예정된 일은 보이지 않는다", () => {
     seed({ contracts: [contract({ 계약일: "2026-10-10", 수납1: slot({ 진행기관: "기관A" }) })], todos: [todo({ contractRef: "2026-10-10|샘플상사", institutionRef: "기관A", 예정일자: "2026-10-15" })] });
     render();
     expect(card().dataset.state).toBe("done");
     expect(card().textContent).toContain("오늘 챙길 일을 모두 끝냈어요");
-    expect(card().textContent).toContain("7일 안에 예정된 일이 1건 있어요.");
+    expect(card().textContent).not.toContain("예정된 일");
     expect(card().hasAttribute("data-emphasis")).toBe(false);
     expect(card().querySelector(".tz-list")).toBeNull();
-    expect(upcoming()!.textContent).toBe("예정된 일 보기");
-    click(upcoming());
-    expect(dialogLinks()).toHaveLength(1);
+    expect(upcoming()).toBeNull();
   });
 
   it("기록이 하나도 없는 계정은 「모두 끝냄」 대신 DB 등록을 안내한다", () => {
@@ -236,23 +212,6 @@ describe("DashboardFollowUps 할 일 구역", () => {
 });
 
 describe("할 일 구역 경계", () => {
-  it("keeps the open popup inside the viewport when resizing or scrolling its anchor offscreen", () => {
-    vi.stubGlobal("innerWidth", 320); vi.stubGlobal("innerHeight", 800);
-    let anchorTop = 980;
-    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
-      return this.matches("[role=dialog]") ? new DOMRect(0, 0, 296, 520) : new DOMRect(280, anchorTop, 40, 28);
-    });
-    try {
-      seed(rich); render();
-      click(upcoming());
-      const panel = document.querySelector<HTMLElement>("[role=dialog]")!;
-      expect(panel.style.top).toBe("268px");
-      expect(panel.style.left).toBe("12px");
-      anchorTop = -200;
-      act(() => window.dispatchEvent(new Event("scroll")));
-      expect(panel.style.top).toBe("12px");
-    } finally { bounds.mockRestore(); }
-  });
   it("unknown contact dates have their own chip and are never invented as long overdue", () => {
     seed({ leads: [lead({ next: "", result: "부재" })] }); render();
     expect(chip("날짜 확인")!.textContent).toContain("1");

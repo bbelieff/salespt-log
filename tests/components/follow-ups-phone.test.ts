@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
-/** 폰 단순화(belie 2026-12-02·12-04) — 할 일 줄은 「업체 / 할 일 · 다른 데 없는 정보」 두 줄짜리 링크, 예정된 일은 날짜별 목록. 합성 항목만 쓴다. */
+/** 폰 단순화(belie 2026-12-02·12-04) — 할 일 줄은 「업체 / 할 일 · 다른 데 없는 정보」 두 줄짜리 링크. 합성 항목만 쓴다. */
 import React, { act } from "react";
 import { readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import FollowUpRow, { followUpPhoneNote, followUpPhoneReason } from "@/components/dashboard/FollowUpRow";
-import FollowUpsDetailPanel, { upcomingDayLabel } from "@/components/dashboard/FollowUpsDetailPanel";
+import FollowUpRow, { followUpPhoneNote } from "@/components/dashboard/FollowUpRow";
 import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
 vi.mock("next/link", () => ({ default: (props: React.ComponentProps<"a">) => React.createElement("a", props) }));
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
@@ -31,12 +30,6 @@ function mount(node: React.ReactElement) {
 }
 
 describe("폰 할 일 줄", () => {
-  it("밀린 일은 쉬운 말 이유를 붉게, 단순 일정은 다른 데 없는 조각을 회색으로", () => {
-    expect(followUpPhoneReason(stalled)).toEqual({ text: "기관 없음 · 다음 할 일 비어 있음", late: true });
-    expect(followUpPhoneReason(meeting("a", "2026-09-02", -1, "14:00"))).toEqual({ text: "가상 회의실", late: false });
-    expect(followUpPhoneReason({ ...meeting("c", "2026-09-01", 0, "15:00"), group: "today", action: "오늘 미팅", reasons: ["오늘 미팅 예정"] })).toEqual({ text: "가상 회의실", late: false });
-    expect(followUpPhoneReason({ ...meeting("b", "2026-09-02", -1, ""), detail: "" })).toEqual({ text: "09.02", late: false });
-  });
   it("폰 줄 꼬리 — 이유·할 일·「기관 미정」과 겹치는 말은 빼고 기관·시각·장소만", () => {
     expect(followUpPhoneNote(stalled)).toBe("");
     expect(followUpPhoneNote({ ...stalled, detail: "진행 2 · 신용보증기금 · 운전자금 · 진행기관 없음", facts: [{ label: "진행", value: "2" }, { label: "기관", value: "신용보증기금" }] })).toBe("신용보증기금 · 운전자금");
@@ -60,20 +53,29 @@ describe("폰 할 일 줄", () => {
   });
 });
 
-describe("폰 「예정된 일」 날짜별 목록", () => {
-  it("날짜 제목은 내일·모레를 앞에 붙이고 요일을 단다", () => {
-    expect(upcomingDayLabel({ dueISO: "2026-11-26", overdueDays: -1 })).toBe("내일 · 11.26 목");
-    expect(upcomingDayLabel({ dueISO: "2026-11-27", overdueDays: -2 })).toBe("모레 · 11.27 금");
-    expect(upcomingDayLabel({ dueISO: "2026-11-28", overdueDays: -3 })).toBe("11.28 토");
-    expect(upcomingDayLabel({ dueISO: null, overdueDays: null })).toBe("날짜 확인");
+describe("2026-12-04 폰 대시보드 정리", () => {
+  it("통화 버튼 — 연락 줄은 그 업체 번호, 나머지는 같은 이름 DB 업체 번호, 없으면 버튼 없음", async () => {
+    const { followUpPhoneLookup } = await import("@/app/(app)/dashboard/_lib/useFollowUpPhones");
+    const phoneOf = followUpPhoneLookup([
+      { id: "l1", company: "(주)샘플 상사", phone: "010-0000-1111" },
+      { id: "l2", company: "번호없음", phone: " " },
+    ]);
+    expect(phoneOf(stalled)).toBe("010-0000-1111");
+    expect(phoneOf({ ...stalled, key: "lead:l1", company: "다른 이름" })).toBe("010-0000-1111");
+    expect(phoneOf({ ...stalled, key: "lead:l9" })).toBeUndefined();
+    expect(phoneOf({ ...stalled, company: "번호없음" })).toBeUndefined();
+    mount(React.createElement("ul", null, React.createElement(FollowUpRow, { item: stalled, primary: true, expanded: false, onToggle: () => {}, phone: "010-0000-1111" })));
+    const call = host!.querySelector<HTMLAnchorElement>("a.tz-call")!;
+    expect(call.getAttribute("href")).toBe("tel:01000001111");
+    expect(call.getAttribute("aria-label")).toBe("샘플 상사 전화 걸기");
+    act(() => root!.render(React.createElement("ul", null, React.createElement(FollowUpRow, { item: stalled, primary: true, expanded: false, onToggle: () => {} }))));
+    expect(host!.querySelector(".tz-call")).toBeNull();
   });
-  it("같은 날끼리 묶고, 시간이 없으면 「종일」, 줄은 링크 하나", () => {
-    const items = [meeting("a", "2026-11-26", -1, "14:00"), meeting("b", "2026-11-26", -1, ""), meeting("c", "2026-11-28", -3, "09:30")];
-    mount(React.createElement(FollowUpsDetailPanel, { id: "p", items, incomplete: false, panelRef: { current: null }, position: {},
-      onClose: () => {}, onPointerEnter: () => {}, onPointerLeave: () => {} }));
-    const days = [...document.querySelectorAll(".ft-days section")];
-    expect(days.map(d => d.querySelector("h4")!.textContent)).toEqual(["내일 · 11.26 목", "11.28 토"]);
-    expect([...days[0]!.querySelectorAll(".ft-day-time")].map(t => t.textContent)).toEqual(["14:00", "종일"]);
-    expect([...document.querySelectorAll<HTMLAnchorElement>(".ft-days a")].map(a => a.getAttribute("href"))).toEqual(items.map(i => i.href));
+  it("CSS — 폰은 펼친 목록에 안쪽 스크롤이 없고, 단계는 세 칸 가로, 부 선택은 칩", () => {
+    const css = readFileSync("components/dashboard/dashboard-task-zone.css", "utf8");
+    const phone = css.slice(css.indexOf("@media (max-width:1023.98px)"));
+    expect(phone).toContain(".tz-list[data-open=true] { max-height:none; overflow:visible; padding-right:0; }");
+    expect(phone).toContain(".tz-flow { display:grid; grid-template-columns:repeat(3, minmax(0,1fr));");
+    expect(css).toMatch(/\.tz-inline \.wb-links button \{[^}]*border-radius:999px;[^}]*text-decoration:none;/);
   });
 });

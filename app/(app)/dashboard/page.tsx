@@ -15,10 +15,12 @@ import { useFollowUpMeetingResult } from "./_lib/useFollowUpMeetingResult";
 import { useFollowUpLeadContact } from "./_lib/useFollowUpLeadContact";
 import { useFollowUpStalledWork } from "./_lib/useFollowUpStalledWork";
 import { useFollowUpTodo } from "./_lib/useFollowUpTodo";
+import { useFollowUpPhones } from "./_lib/useFollowUpPhones";
 import TopHeader from "@/components/TopHeader";
 import { useMe } from "@/query/me-hook";
 import { useDashboard } from "@/query/dashboard-hooks";
 import DashboardProgressBanner from "@/components/dashboard/DashboardProgressBanner";
+import BadgeChip from "@/components/badges/BadgeChip";
 import DashboardFinance, { useFinancePeriodState } from "@/components/dashboard/DashboardFinance";
 import { useDashboardWorkItems } from "@/components/dashboard/DashboardWorkStatus";
 import PeriodPicker from "@/components/ui/PeriodPicker";
@@ -51,6 +53,7 @@ export default function DashboardPage() {
   const leadContact = useFollowUpLeadContact();
   const stalledWork = useFollowUpStalledWork();
   const todoWork = useFollowUpTodo();
+  const phoneOf = useFollowUpPhones();
   const weeks = courseWeeksForCohort(me.data?.cohort);
 
   // 진행도 라벨 — 더미 날짜 fallback 은 G5 가드 위반이라 제거(R4 W1-3).
@@ -94,6 +97,7 @@ export default function DashboardPage() {
               weeksAfterGraduation={banner.hasDates ? banner.weeksAfterGraduation : 0}
               progressPercent={banner.hasDates ? banner.progressPercent : 0}
               graduationISO={banner.hasDates ? banner.endISO : me.data?.graduationISO}
+              badge={<BadgeChip variant="pill" />}
             />
           </div>
           {(dash.data || !dash.isError) && (
@@ -163,7 +167,7 @@ export default function DashboardPage() {
             <FirstStepsCard view={dash.data} />
             {/* 구역 아래 묶음의 data-tz-after 순번 = 할 일 구역 높이가 바뀌는 전환에서 함께 움직일 이름(dashboard-task-zone.css). 겹치면 안 된다. */}
             {/* 할 일 구역(2026-11-24) — 폭 전체. 관리자가 다른 사람 화면을 볼 때는 이 기기의 「오늘 N건 처리」를 세지 않는다. */}
-            <DashboardFollowUps todayISO={today} trackHandled={Boolean(me.data?.email) && !me.data?.impersonating} handledScope={me.data?.email} renderInline={item => meetingResult.render(item) ?? leadContact.render(item) ?? stalledWork.render(item) ?? todoWork.render(item)} />
+            <DashboardFollowUps todayISO={today} trackHandled={Boolean(me.data?.email) && !me.data?.impersonating} handledScope={me.data?.email} renderInline={item => meetingResult.render(item) ?? leadContact.render(item) ?? stalledWork.render(item) ?? todoWork.render(item)} phoneOf={phoneOf} />
             {meetingResult.elements}{leadContact.elements}{stalledWork.elements}{todoWork.elements}
             <PushPrompt />
             <h2 className="section-head dash-after px-1" data-tz-after="2">성과 <small className="text-xs font-medium text-slate-500">{weeks}주 누적</small></h2>

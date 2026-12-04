@@ -261,6 +261,8 @@ const server = createServer(async (req, res) => {
     return reply({ unavailable: false, announcements: { G1: ann("G1", "가상 경영안정자금(하반기)", "예산 소진 시까지"), G2: ann("G2", "가상 청년 창업 특례보증", "2026-12-31") },
       companies: ref ? { [ref]: { hasInfo: true, noRegion: false, matches: [{ id: "G1", verdict: "match", reasons: [], urgent: true }, { id: "G2", verdict: "check", reasons: ["대표자 나이 확인 필요"], urgent: false }] } } : {} });
   }
+  // 배지 알약(진행 줄) — 합성: 아직 얻은 배지 없음 → 「첫 배지」 안내.
+  if (path === "/api/badges") return reply({ badges: [] });
   if (path === "/api/me") return reply({ email: "fixture@example.invalid", name: "가상 수강생", cohort: "연습", sessionRole: "student", courseStartISO: fixtureWeek === 0 ? "" : courseStart, graduationISO: shift(courseStart, 84) });
   if (path === "/api/trainer/recruitment") return reply({ email: "fixture@example.invalid", name: "가상 수강생", status: "none", canStudent: true, canTrainer: false, isAdmin: false });
   if (path === "/api/announcements") return reply({ latestPr: 0, announcements: [], updates: [] });

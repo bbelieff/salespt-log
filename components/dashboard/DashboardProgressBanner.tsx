@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import DDayBadge from "@/components/DDayBadge";
 import { usePlayOnOpen } from "@/components/motion/useMotion";
 import CountUp from "@/components/motion/CountUp";
@@ -13,6 +14,8 @@ import CountUp from "@/components/motion/CountUp";
  *   3. (화면 마감 v2, 2026-11-10) 페이지 맨 위 .surface-hero 띠 안에 재무 3종과 함께 놓인다 — 자체 바탕·선 없음.
  *   4. (A안, 2026-11-13) PC 는 같은 줄 오른쪽에 기간 칩이 붙는다.
  *   5. (할 일 구역 개편, 2026-11-24) 폰도 한 줄 — 주차·진행률·진행바·D-day. 「M/D 시작」·「종강총회」 글과 폰의 오늘 날짜는 뺐다.
+ *   6. (2026-12-04 belie 「배지 알림은 배너로」) D-day 앞에 배지 알약(badge 칸 — 대시보드가 BadgeChip pill 을 넘긴다).
+ *      폰은 진행바 자리를 남기려고 「50% 진행」의 「진행」 글자를 뺀다.
  *
  * SSOT: docs/design/components.md §9-1
  */
@@ -30,6 +33,8 @@ interface Props {
   /** 2026-11-24 부터 그리지 않는다 — D-day 배지가 대신한다. */
   graduationDate?: string;
   graduationISO?: string;
+  /** D-day 바로 앞에 놓을 배지 알약. */
+  badge?: ReactNode;
 }
 
 export default function DashboardProgressBanner({
@@ -41,6 +46,7 @@ export default function DashboardProgressBanner({
   weeksAfterGraduation = 0,
   progressPercent,
   graduationISO,
+  badge,
 }: Props) {
   const pct = Math.max(0, Math.min(100, progressPercent));
   // 열 때마다: 진행바가 왼쪽부터 차고, 지금 위치 점이 세 번 맥박친다(belie 2026-10-09).
@@ -52,7 +58,7 @@ export default function DashboardProgressBanner({
       <div className="px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="text-sm text-slate-500"><div>현재 {today} ({weekday})</div><div>수강 일정을 확인하고 있어요</div></div>
-          <DDayBadge graduationISO={graduationISO} />
+          <div className="flex shrink-0 items-center gap-2">{badge}<DDayBadge graduationISO={graduationISO} /></div>
         </div>
       </div>
     );
@@ -114,11 +120,11 @@ export default function DashboardProgressBanner({
           className="order-2 shrink-0 whitespace-nowrap text-xs font-bold text-red-700 pc:order-4"
           style={{ fontVariantNumeric: "tabular-nums" }}
         >
-          <CountUp value={Math.round(pct)} play={play} format={(n) => `${n}%`} /> 진행
+          <CountUp value={Math.round(pct)} play={play} format={(n) => `${n}%`} /><span className="hidden pc:inline"> 진행</span>
         </span>
         </>}
 
-        <div className={`order-6 shrink-0${graduated ? " ml-auto" : ""}`}><DDayBadge graduationISO={graduationISO} /></div>
+        <div className={`order-6 flex shrink-0 items-center gap-2${graduated ? " ml-auto" : ""}`}>{badge}<DDayBadge graduationISO={graduationISO} /></div>
       </div>
     </div>
   );

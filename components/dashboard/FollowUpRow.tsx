@@ -24,17 +24,6 @@ export function followUpDetailNotes(item: Pick<FollowUpItem, "detail" | "reasons
 }
 
 /**
- * 폰 줄의 셋째 줄 「왜 떴는지」(belie 2026-12-02 모바일 단순화) — 쉬운 말 이유 두 개까지.
- * 이유가 없거나 할 일과 같은 말뿐인 단순 일정은 다른 데 없는 조각(시간·장소·채널), 그것도 없으면 기준일. 밀린 일만 late(붉게).
- */
-export function followUpPhoneReason(item: FollowUpItem): { text: string; late: boolean } {
-  const due = item.dueISO ? item.dueISO.slice(5).replace("-", ".") : "날짜 확인";
-  const chips = followUpReasonChips(item).filter(chip => chip !== item.action); // 「오늘 미팅 / 오늘 미팅」처럼 할 일과 같은 말은 빼고
-  const text = chips.join(" · ") || followUpDetailNotes(item).join(" · ") || due;
-  return { text, late: item.group === "overdue" || item.group === "long-overdue" };
-}
-
-/**
  * 폰 줄 둘째 줄의 회색 꼬리(belie 2026-12-04 「세 줄 부담·겹치는 정보」) — 할 일 문구·이유·배지와 겹치지 않는 조각만.
  * 이유(「다음 할 일 비어 있음」「첫 연락 전」…)는 할 일 문구가, 밀린 정도는 D+ 배지가 이미 말한다 → 기관·시각·장소·채널처럼 다른 데 없는 것만 남긴다.
  * 「기관 미정」은 할 일 문구(진행기관 확인)가 이미 말하므로 뺀다.
@@ -48,7 +37,7 @@ export function followUpPhoneNote(item: FollowUpItem): string {
 
 /**
  * 펼친 상세 — 「이 일이 뜬 이유」(이유 목록)와 「정보」(이름표 위·값 아래 칸)를 나눠 보여 준다. 같은 말을 두 번 쓰지 않는다.
- * 할 일 줄(FollowUpRow)과 「예정된 일」 창(FollowUpsDetailPanel)이 같이 쓴다. lead 는 정보 맨 앞에 더할 칸(창은 표가 잘려 업체·할 일을 다시 보인다).
+ * lead 는 정보 맨 앞에 더할 칸.
  */
 export function FollowUpDetail({ item, lead = [] }: { item: FollowUpItem; lead?: Array<{ label: string; value: string }> }) {
   const notes = followUpDetailNotes(item);
@@ -69,7 +58,7 @@ export function FollowUpDetail({ item, lead = [] }: { item: FollowUpItem; lead?:
   </div>;
 }
 
-export default function FollowUpRow({ item, primary, expanded, onToggle, transitionName, inline, acting = false, onAct }: {
+export default function FollowUpRow({ item, primary, expanded, onToggle, transitionName, inline, phone, acting = false, onAct }: {
   item: FollowUpItem;
   /** 목록 맨 윗줄만 주 버튼. */
   primary: boolean;
@@ -79,6 +68,8 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
   transitionName?: string;
   /** 그 자리에서 끝내는 입력칸(지금은 미팅 결과 입력) — 없으면 예전처럼 「열기」로 해당 탭에 간다. */
   inline?: ReactNode;
+  /** 업체 전화번호 — 있으면 줄 오른쪽에 통화 버튼(belie 2026-12-04). */
+  phone?: string;
   acting?: boolean;
   onAct?: () => void;
 }) {
@@ -103,6 +94,7 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
     </button>
     {/* 이유 칩 — 넓은 PC 에서만, 최대 두 개. 좁으면 빠지고 줄을 펼치면 전부 보인다. */}
     {chips.length > 0 && <span className="tz-reasons" aria-label="이 일이 생긴 이유">{chips.map(chip => <span key={chip}>{chip}</span>)}</span>}
+    {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="tz-call" aria-label={`${item.company} 전화 걸기`} title={phone}><Phone size={16} aria-hidden /></a>}
     {inline ? <button type="button" className={primary || acting ? "tz-go btn-depth-blue" : "tz-go"} aria-expanded={acting} onClick={onAct}>결과 입력<DisclosureChevron open={acting} /></button>
       : <Link href={item.href as Route} className={primary ? "tz-go btn-depth-blue" : "tz-go"} aria-label={`${item.company} ${item.action} 열기`}>열기<ArrowUpRight size={13} aria-hidden /></Link>}
     {/* 폰 줄(1024px 미만) — 펼침·「열기」 대신 줄 전체가 링크. 업체 / 할 일 · 회색 꼬리 두 줄. PC 에서는 숨긴다. */}

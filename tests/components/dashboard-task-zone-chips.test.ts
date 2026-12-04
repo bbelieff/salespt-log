@@ -57,15 +57,16 @@ describe("줄의 종류·이유 칩", () => {
     expect(pc).toContain(".tz-kind { display:inline-flex; }");
     expect(pc).toContain("@container tz-main (min-width:760px) { .tz-reasons { display:flex; grid-column:4; } }");
     expect(pc).toContain("@container tz-main (max-width:759.98px) { .tz-meta-step { display:none; } }");
-    // 「열기」는 PC 에서 늘 다섯째 칸 — 이유 칩이 있든 없든 같은 줄.
-    expect(pc).toContain(".tz-row > .tz-go { grid-column:5; }");
+    // 「열기」는 PC 에서 늘 마지막 칸, 그 앞이 통화 버튼 — 이유 칩이 있든 없든 같은 줄.
+    expect(pc).toContain(".tz-row > .tz-call { grid-column:5; }");
+    expect(pc).toContain(".tz-row > .tz-go { grid-column:6; }");
     render();
     expect(rows()[1]!.querySelector(".tz-meta-step")!.textContent).toBe("STEP 4 실무/수납 · ");
   });
 });
 
 describe("오른쪽 열 — 단계 · 종류 · 이유", () => {
-  it("단계 보기: STEP 배지 흐름, DB생산은 흐리게, 가장 많이 몰린 단계에 「몰림」, 가장 오래 밀린 날수", () => {
+  it("단계 보기: STEP 배지 흐름, DB생산은 흐리게, 가장 많이 몰린 단계에 「몰림」 — 「가장 오래 D+」 글은 없다", () => {
     render();
     expect(view("단계").getAttribute("aria-pressed")).toBe("true");
     const off = host.querySelector(".tz-step-off")!;
@@ -73,7 +74,8 @@ describe("오른쪽 열 — 단계 · 종류 · 이유", () => {
     expect(off.textContent).toContain("주간 목표에서");
     const steps = [...host.querySelectorAll<HTMLButtonElement>(".tz-step")];
     expect(steps.map(s => s.getAttribute("aria-label"))).toEqual(["STEP 2 DB관리 2건", "STEP 3 일정·계약 1건", "STEP 4 실무/수납 4건 · 가장 많이 몰림"]);
-    expect(steps.map(s => s.querySelector("small")!.textContent)).toEqual(["가장 오래 D+02", "가장 오래 D+31 · 7일 넘게 1건", "가장 오래 D+40 · 7일 넘게 3건"]);
+    expect(steps.map(s => s.querySelector("small"))).toEqual([null, null, null]);
+    expect(host.querySelector(".tz-aside")!.textContent).not.toMatch(/가장 오래|7일 넘게/);
     expect(steps.filter(s => s.querySelector(".tz-crowded"))).toHaveLength(1);
     // 건수가 같으면 「몰림」은 붙지 않는다.
     render(items.filter(i => i.key !== "stalled:3:1" && i.key !== "todo:1"));
