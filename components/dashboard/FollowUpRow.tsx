@@ -68,7 +68,7 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
   transitionName?: string;
   /** 그 자리에서 끝내는 입력칸(지금은 미팅 결과 입력) — 없으면 예전처럼 「열기」로 해당 탭에 간다. */
   inline?: ReactNode;
-  /** 업체 전화번호 — 있으면 줄 오른쪽에 통화 버튼(belie 2026-12-04). */
+  /** 업체 전화번호 — 있으면 줄 오른쪽에 통화 버튼(belie 2026-12-04, 폰만 — PC 는 CSS 로 숨김). */
   phone?: string;
   acting?: boolean;
   onAct?: () => void;

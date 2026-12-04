@@ -57,9 +57,9 @@ describe("줄의 종류·이유 칩", () => {
     expect(pc).toContain(".tz-kind { display:inline-flex; }");
     expect(pc).toContain("@container tz-main (min-width:760px) { .tz-reasons { display:flex; grid-column:4; } }");
     expect(pc).toContain("@container tz-main (max-width:759.98px) { .tz-meta-step { display:none; } }");
-    // 「열기」는 PC 에서 늘 마지막 칸, 그 앞이 통화 버튼 — 이유 칩이 있든 없든 같은 줄.
-    expect(pc).toContain(".tz-row > .tz-call { grid-column:5; }");
-    expect(pc).toContain(".tz-row > .tz-go { grid-column:6; }");
+    // 「열기」는 PC 에서 늘 다섯째 칸 — 이유 칩이 있든 없든 같은 줄. 통화 버튼은 PC 에서 숨긴다(폰만).
+    expect(pc).toContain(".tz-row > .tz-call { display:none; }");
+    expect(pc).toContain(".tz-row > .tz-go { grid-column:5; }");
     render();
     expect(rows()[1]!.querySelector(".tz-meta-step")!.textContent).toBe("STEP 4 실무/수납 · ");
   });

@@ -149,9 +149,9 @@
   .tz-detail { grid-template-columns:minmax(11rem, 16rem) minmax(0, 1fr); gap:0 20px; padding:12px 16px; }
   .tz-detail-info { border-top:0; border-left:1px solid var(--ui-border); padding-top:0; padding-left:20px; }
   .tz-kind { display:inline-flex; }
-  .tz-row { grid-template-columns:minmax(3.5rem,max-content) 4.75rem minmax(0,1fr) auto auto auto; }
-  .tz-row > .tz-call { grid-column:5; }
-  .tz-row > .tz-go { grid-column:6; }
+  /* 통화 버튼은 폰에서만(belie 2026-12-04 「PC 에서는 통화를 못 한다」). */
+  .tz-row > .tz-call { display:none; }
+  .tz-row > .tz-go { grid-column:5; }
   /* 좁은 PC: 오른쪽 열·종류 칩과 겹치는 「STEP n 단계」 글자를 뺀다(이유 칩은 처음부터 숨김). */
   @container tz-main (max-width:759.98px) { .tz-meta-step { display:none; } }
   @container tz-main (min-width:760px) { .tz-reasons { display:flex; grid-column:4; } }
@@ -233,7 +233,7 @@ html.tz-vt::view-transition-old(tz-zone), html.tz-vt::view-transition-new(tz-zon
 .tz-inline .wb-links button[aria-pressed=true] { border-color:var(--ui-accent); background:var(--ui-accent-soft); color:var(--ui-accent-strong); }
 .tz-inline .wb-links button[data-tone=danger] { color:var(--ui-rose-700); }
 .tz-inline .wb-links button[data-tone=danger]:hover { border-color:var(--ui-rose-300); background:var(--ui-rose-50); color:var(--ui-rose-700); }
-/* 통화 버튼 — 줄 오른쪽 둥근 칸. 폰 줄 전체 누름 영역(.tz-tap::after) 위로 올린다. */
+/* 통화 버튼 — 폰 줄 오른쪽 둥근 칸(PC 는 숨김). 폰 줄 전체 누름 영역(.tz-tap::after) 위로 올린다. */
 .tz-call { position:relative; z-index:1; display:inline-grid; place-items:center; width:32px; height:32px; border:1px solid var(--ui-border); border-radius:999px; background:var(--ui-surface); color:var(--ui-emerald-700); }
 .tz-call:hover { border-color:var(--ui-emerald-600); background:var(--ui-emerald-50); }
 button.tz-tap { width:100%; text-align:left; }
