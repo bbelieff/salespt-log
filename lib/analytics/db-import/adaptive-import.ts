@@ -93,10 +93,16 @@ export function joinLabelValueLines(text:string):string {
  }
  return out.join('\n');
 }
+/**
+ * 줄머리 표시 떼기(belie 2026-12-06 카톡 「▶ 회사명: …」 배정 알림): ▶·•·※ 같은 기호 뒤에 「항목: 값」이 오면 기호만 지운다.
+ */
+export function stripLabelBullets(text:string):string {
+ return text.replace(/^[ \t]*[▶►▷▸•●■□◆◇※➤➔→*][ \t]*(?=[^:：\n]{1,20}[:：])/gm,'');
+}
 export function analyzeImport(text:string,mode:'auto'|'yes'|'no'='auto',rules:Rules={}):Analysis {
  // A tab is a column delimiter: trim() would shift only the first heading row.
  if(text.length>5*1024*1024)throw new Error('5MB 이하 내용을 가져와 주세요.');
- const cleaned=joinLabelValueLines(normalizeImportText(text));if(blankImportText(cleaned))throw new Error('파일을 선택하거나 내용을 붙여넣어 주세요.');
+ const cleaned=joinLabelValueLines(stripLabelBullets(normalizeImportText(text)));if(blankImportText(cleaned))throw new Error('파일을 선택하거나 내용을 붙여넣어 주세요.');
  const normalized=mode==='no'?cleaned:skipImportPreamble(cleaned);
  const {separator,firstRecord,offset,unterminated}=importTextFormat(normalized);
  const raw=normalized.slice(offset);

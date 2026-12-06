@@ -19,15 +19,17 @@ const aliases:Record<string,Key>={'디비업체':'supplier','공급처':'supplie
 // 공급업체 엑셀 머리글(belie 2026-10-15): 대표자명·DB배정 일시·연 매출·연체/체납·지역 등.
 '대표자명':'owner','대표명':'owner','대표자성명':'owner','배정일시':'date','배정일':'date','DB배정일시':'date','DB배정일':'date','접수일시':'date','신청일시':'date','등록일':'date','연매출':'sales','매출액':'sales','연체체납':'arrears','연체':'arrears','체납유무':'arrears','지역':'address','소재지':'address','사업장주소':'address','신용등급':'credit',
 // 상담 신청 엑셀·구글시트 머리글(belie 2026-10-24): 접수시간·사업자번호·연매출액·국세체납·비고.
-'접수시간':'date','접수일':'date','접수일자':'date','신청시간':'date','사업자번호':'biz','연매출액':'sales','국세체납':'arrears','세금체납':'arrears','비고':'note'};
+'접수시간':'date','접수일':'date','접수일자':'date','신청시간':'date','사업자번호':'biz','연매출액':'sales','국세체납':'arrears','세금체납':'arrears','비고':'note',
+// 카톡 「고객님이 배정되었습니다」 알림(belie 2026-12-06): ▶ 상담신청시간·고객명·국세 체납/연체.
+'상담신청시간':'date','상담신청일시':'date','고객명':'owner','국세체납연체':'arrears','체납연체':'arrears'};
 export function delimited(text:string):string[][] {text=normalizeImportText(text);const out:string[][]=[];let row:string[]=[];let cell='';let quoted=false;const format=importTextFormat(text);const sep=format.separator||';';text=text.slice(format.offset);for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted){if(text[i+1]==='"'){cell+='"';i++;}else quoted=false;}else if(!cell.trim())quoted=true;else cell+='"';}else if(!quoted&&(c===sep||c==='\n')){row.push(cell.trim());cell='';if(c==='\n'){if(row.some(value=>!blankImportText(value)))out.push(row);row=[];}}else if(c!=='\r')cell+=c;}row.push(cell.trim());if(row.some(value=>!blankImportText(value)))out.push(row);if(quoted)throw new Error('닫히지 않은 CSV 따옴표를 확인해 주세요.');return out;}
 export const headerKey=(s:string):Key|undefined=>{const name=s.replace(/^\uFEFF/,'').toLowerCase().replace(/[\s_?？:：\-/·()[\]]/g,'');if(/^신용(점수)?\d*$/.test(name))return 'credit';return ({fullname:'owner',name:'owner',phonenumber:'phone',phone:'phone',mobilephone:'phone',companyname:'company',company:'company',createdtime:'date',createdat:'date',streetaddress:'address',businessregistrationnumber:'biz',성함:'owner',성명:'owner',휴대폰번호:'phone',휴대전화번호:'phone',회사명:'company',신청일:'date',생성시간:'date',사업자명은:'company',대표자성함:'owner'} as Record<string,Key>)[name]||Object.entries(aliases).find(([k])=>k.toLowerCase().replace(/\s/g,'')===name)?.[1];};
 /** 칸 값 다듬기 — 신청 폼이 남긴 목록 글(["정책자금"])은 「정책자금」으로. */
 /** 날짜 앞부분만 YYYY-MM-DD 로 — 「2026. 9. 8 오후 4:55:43」·「2026-09-08T…」·「2026/9/8」. 못 읽으면 그대로. */
 export function normalizeImportDate(value:string){const m=value.trim().match(/^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?(?:T|\s|$)/);return m?`${m[1]}-${m[2]!.padStart(2,'0')}-${m[3]!.padStart(2,'0')}`:value;}
 const YES=/^(예|네|y|yes|o|있음|유)$/i,NO=/^(아니오|아니요|아니|n|no|x|없음|무)$/i;
-/** 체납 칸 — 예/아니오·O/X 도 있음/없음으로. */
-export function normalizeImportArrears(value:string){return NO.test(value.trim())?'없음':YES.test(value.trim())?'있음':value;}
+/** 체납 칸 — 예/아니오·O/X 도 있음/없음으로. 「X (없음)」처럼 괄호에 풀이가 붙으면 괄호 쪽을 쓴다. */
+export function normalizeImportArrears(value:string){const t=value.trim();const paren=t.match(/\((있음|없음)\)\s*$/);if(paren)return paren[1]!;return NO.test(t)?'없음':YES.test(t)?'있음':value;}
 /** 「신용700」 같은 머리글의 예/아니오 → 700점 이상/미만(이상·미만 글자도 그대로 받음). */
 export function normalizeImportCredit(header:string,value:string){const n=header.match(/\d{3,4}/);const v=value.trim();if(!n)return v;if(/^(이상|미만|초과|이하)$/.test(v))return `${n[0]}점 ${v}`;if(YES.test(v))return `${n[0]}점 이상`;if(NO.test(v))return `${n[0]}점 미만`;return v;}
 /** 구글시트·엑셀에 섞인 반복 제목행·오류 줄(#REF! 등) — 고객 정보가 아니라 건너뛴다. */
