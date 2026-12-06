@@ -170,10 +170,16 @@
   .tz-inline-open { min-height:44px; }
   /* 폰: 펼침 단추·「열기」·펼친 상세를 빼고 .tz-tap 하나만 남긴다. */
   .tz-row > :is(.tz-what, .tz-go, .tz-detail) { display:none; }
-  .follow-ups-card .tz-chip { min-height:36px; }
+  /* 분류칩(전체·밀림·오늘)과 보기 전환(단계·종류·이유)은 PC 와 같은 28px 로 낮게 — belie 2026-12-04·12-06 「칩 높이가 높다」.
+     #1506 의 .tz-view 28px 는 .follow-ups-card button(44px, dashboard-follow-ups.css)에 선택자 힘이 밀려 화면에 안 나왔다 → 카드 범위 선택자로.
+     보이는 높이만 낮추고 누르는 영역은 ::after 로 세로 44px(globals .hit-44-y 와 같은 방식). 칩 줄은 한 줄 — 넘치면 옆으로 민다.
+     옆으로 미는 줄은 세로도 잘라 내므로, 위아래 8px 안쪽 여백에 누름 영역을 담고 바깥 여백으로 되돌린다(겉보기 간격 그대로). */
+  .tz-chips { flex-wrap:nowrap; gap:4px; overflow-x:auto; scrollbar-width:none; padding-block:8px; margin-block:2px -8px; }
+  .tz-chips::-webkit-scrollbar { display:none; }
+  .follow-ups-card .tz-chip { flex:none; min-height:28px; padding:3px 8px; gap:5px; position:relative; }
+  .follow-ups-card .tz-view { min-height:28px; padding:2px 14px; position:relative; }
+  .follow-ups-card :is(.tz-chip, .tz-view)::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); }
   .tz-go { min-height:44px; padding:6px 12px; }
-  /* 보기 전환(단계·종류·이유)은 낮게 — belie 2026-12-04 캡처 「이 토글 높이」. */
-  .tz-view { min-height:28px; padding:2px 14px; }
   .tz-pick, .tz-step { min-height:44px; }
   /* 오른쪽 열을 낮게(belie 2026-12-04 「토글 높이가 너무 높아」) — 단계는 세 칸 가로(DB생산 흐린 줄·잇는 선은 뺌), 종류·이유는 두 칸. */
   .tz-aside { gap:0; }
