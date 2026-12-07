@@ -25,6 +25,9 @@ interface Props {
 
 /** 요일 머리 + 접힌 메모 줄 = 왼쪽 제목 칸 높이(BOARD_TOP_H) — 두 덩어리의 아랫선을 맞춘다. */
 export const HEAD_H = 114, MEMO_H = 64, BOARD_TOP_H = HEAD_H + MEMO_H;
+/** 한 시간 칸 최소 높이 — 미팅 블록 두 줄(이름 + 시간·상태)이 다 보이는 높이. 낮은 화면·메모 펼침으로 이보다 줄면 시간 칸만 세로로 굴린다. */
+const HOUR_MIN_H = 40;
+const COLS = "52px repeat(7, minmax(0, 1fr))";
 const HOURS = Array.from({ length: BOARD_END_H - BOARD_START_H + 1 }, (_, i) => BOARD_START_H + i);
 const pad = (n: number) => String(n).padStart(2, "0");
 const toHHMM = (h: number) => `${pad(Math.floor(h))}:${pad(Math.round((h % 1) * 60))}`;
@@ -43,7 +46,7 @@ export default function WeekGrid(p: Props) {
   }, [memoOpen]);
 
   return (
-    <div className="grid h-full min-h-0 min-w-0 pr-2" style={{ gridTemplateColumns: "52px repeat(7, minmax(0, 1fr))", gridTemplateRows: `${HEAD_H}px ${memoOpen ? 196 : MEMO_H}px auto minmax(0, 1fr)`, transition: "grid-template-rows .26s cubic-bezier(.2,.9,.25,1)" }}>
+    <div className="grid h-full min-h-0 min-w-0" style={{ paddingRight: 8, gridTemplateColumns: COLS, gridTemplateRows: `${HEAD_H}px ${memoOpen ? 196 : MEMO_H}px auto minmax(0, 1fr)`, transition: "grid-template-rows .26s cubic-bezier(.2,.9,.25,1)" }}>
       {/* 요일 머리 */}
       <div />
       {p.days.map((d, i) => {
@@ -99,13 +102,17 @@ export default function WeekGrid(p: Props) {
         );
       })}
 
-      {/* 시간 칸 */}
-      <div className="relative">
-        {HOURS.map((h, i) => (
-          <span key={h} className="absolute right-2 text-px-11 tabular-nums text-slate-400" style={i === 0 ? { top: 0 } : i === HOURS.length - 1 ? { bottom: 0 } : { top: `${hourPct(h)}%`, transform: "translateY(-50%)" }}>{pad(h)}:00</span>
-        ))}
+      {/* 시간 칸 — 요일 머리는 두고 이 칸만 굴린다. 스크롤바 8px 은 격자 오른쪽 여백(8px) 자리라 열 너비가 머리와 같다. */}
+      <div className="wb-hours col-span-full min-h-0 overflow-y-auto overflow-x-hidden">
+        <div className="grid h-full" style={{ gridTemplateColumns: COLS, minHeight: (BOARD_END_H - BOARD_START_H) * HOUR_MIN_H }}>
+          <div className="relative">
+            {HOURS.map((h, i) => (
+              <span key={h} className="absolute right-2 text-px-11 tabular-nums text-slate-400" style={i === 0 ? { top: 0 } : i === HOURS.length - 1 ? { bottom: 0 } : { top: `${hourPct(h)}%`, transform: "translateY(-50%)" }}>{pad(h)}:00</span>
+            ))}
+          </div>
+          {p.days.map((d, i) => <DayColumn key={d} date={d} index={i} p={p} sep={sepAt(i)} today={todayCls(d)} />)}
+        </div>
       </div>
-      {p.days.map((d, i) => <DayColumn key={d} date={d} index={i} p={p} sep={sepAt(i)} today={todayCls(d)} />)}
     </div>
   );
 }

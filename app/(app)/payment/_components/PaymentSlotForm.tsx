@@ -280,7 +280,7 @@ export default function PaymentSlotForm({
 // ── 필드 프리미티브 ──────────────────────────────────────────
 
 const FIELD_INPUT_CLASS =
-  "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:outline-none";
+  "h-8 pc:h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:outline-none";
 
 const FIELD_LABEL_CLASS = "mb-0.5 block text-xs text-slate-500";
 
@@ -362,7 +362,7 @@ function FieldDate({
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={FIELD_LABEL_CLASS}>{label}</label>
-      <DateInputCustom id={id} value={value} onChange={onChange} ariaLabel={label} compact className="h-9" />
+      <DateInputCustom id={id} value={value} onChange={onChange} ariaLabel={label} compact className="h-8 pc:h-9" />
     </div>
   );
 }

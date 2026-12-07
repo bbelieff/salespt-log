@@ -7,8 +7,8 @@ import DateInputCustom from "@/components/ui/DateInputCustom";
 const TYPE_BADGE: Record<TodoType, string> = { 미팅: "bg-blue-100 text-blue-700", 전화: "bg-green-100 text-green-700", 메시지: "bg-violet-100 text-violet-700", 기타: "bg-slate-100 text-slate-600", 일반: "bg-teal-100 text-teal-700" };
 /** 「+ 결과」·「+ 다음」 점선 태그 — 부모(group) hover 때 실선·옅은 파랑. */
 const TAG = "inline-block whitespace-nowrap rounded border border-dashed border-slate-300 bg-white px-1.5 text-px-11 font-semibold leading-5 text-blue-600 group-hover:border-solid group-hover:border-blue-300";
-const ACTION = "group inline-flex h-11 min-w-11 items-center justify-center rounded hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 pc:h-9";
-const INPUT = "h-9 rounded-md border border-slate-300 bg-white px-2 text-xs focus:border-blue-500 focus:outline-none";
+const ACTION = "hit-44-y group inline-flex h-7 min-w-11 items-center justify-center rounded hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 pc:h-9";
+const INPUT = "h-8 pc:h-9 rounded-md border border-slate-300 bg-white px-2 text-xs focus:border-blue-500 focus:outline-none";
 const tomorrowKST = () => new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 interface Props {
@@ -142,9 +142,9 @@ function NextTodoInput({ onCreate, onClose }: { onCreate: (title: string, date: 
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <input autoFocus aria-label="다음 할 일" value={title} maxLength={100} disabled={busy} onChange={(e) => setTitle(e.target.value)} placeholder="다음 할 일" enterKeyHint="done" className={`min-w-0 flex-1 basis-40 ${INPUT}`}/>
         <div className="flex shrink-0 items-center gap-1.5">
-          <DateInputCustom ariaLabel="다음 할 일 날짜" value={date} disabled={busy} onChange={setDate} compact className="h-9 !w-auto shrink-0"/>
-          <button type="button" onClick={() => void submit()} disabled={busy || !title.trim()} className="h-9 shrink-0 rounded-md bg-slate-900 px-3 text-xs font-bold text-white disabled:opacity-40">{busy ? "저장중.." : "저장"}</button>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="다음 할 일 적기 취소" className="h-9 shrink-0 rounded-md px-2 text-xs font-semibold text-slate-500 hover:bg-slate-100">취소</button>
+          <DateInputCustom ariaLabel="다음 할 일 날짜" value={date} disabled={busy} onChange={setDate} compact className="h-8 !w-auto shrink-0 pc:h-9"/>
+          <button type="button" onClick={() => void submit()} disabled={busy || !title.trim()} className="h-8 shrink-0 rounded-md bg-slate-900 px-3 text-xs pc:h-9 font-bold text-white disabled:opacity-40">{busy ? "저장중.." : "저장"}</button>
+          <button type="button" onClick={onClose} disabled={busy} aria-label="다음 할 일 적기 취소" className="h-8 shrink-0 rounded-md px-2 text-xs font-semibold text-slate-500 pc:h-9 hover:bg-slate-100">취소</button>
         </div>
       </div>
       {error && <p role="alert" className="mt-1 text-px-11 font-medium text-red-600">{error}</p>}

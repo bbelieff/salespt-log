@@ -298,8 +298,8 @@ export default function ContractRow({
   };
 
   const actionButtons = <div className="flex gap-2 pt-1">
-    {!isTerminated && <button type="button" onClick={onTerminateRequest} disabled={pending} className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 active:scale-95 disabled:opacity-50">계약해지</button>}
-    <button type="button" onClick={onDeleteRequest} disabled={pending} className="h-11 rounded-lg border border-red-300 bg-white px-4 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 active:scale-95 disabled:opacity-50">🗑 삭제</button>
+    {!isTerminated && <button type="button" onClick={onTerminateRequest} disabled={pending} className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 pc:h-11 transition-colors hover:bg-slate-50 active:scale-95 disabled:opacity-50">계약해지</button>}
+    <button type="button" onClick={onDeleteRequest} disabled={pending} className="h-8 rounded-lg border border-red-300 bg-white px-4 text-sm font-medium text-red-600 pc:h-11 transition-colors hover:bg-red-50 active:scale-95 disabled:opacity-50">🗑 삭제</button>
   </div>;
   const pcStatus = !inline && (status !== "idle" || canUndo || ciState.error || ciState.saving) ? (
     <div data-payment-pc-status data-payment-feedback-dock data-payment-feedback-owner={dirtyEntryId} className="flex min-w-0 flex-col items-end gap-1">
