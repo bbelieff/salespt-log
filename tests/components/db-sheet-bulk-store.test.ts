@@ -96,7 +96,7 @@ describe("bulk supplier change (2026-10-26)", () => {
     const out = await store.bulkSupplier([ids[0]!, ids[1]!, ids[2]!], { channel: "매입DB", supplier: "가상공급처" });
     expect(out.done).toBe(1);
     expect(out.unchanged).toBe(1);
-    expect(out.blocked).toEqual([{ id: ids[2], company: "예시상사2", reason: "미팅이 잡혀 있어 유형을 바꿀 수 없어요" }]);
+    expect(out.blocked).toEqual([{ id: ids[2], company: "예시상사2", reason: "미팅이 잡힌 DB는 DB정보에서 바꿔 주세요" }]);
     const saves = calls.filter((c) => c.action === "save") as unknown as { lead: { id: string; channel: string; supplier: string } }[];
     expect(saves.map((c) => [c.lead.id, c.lead.channel, c.lead.supplier])).toEqual([[ids[0], "매입DB", "가상공급처"], [ids[2], "직접생산", "가상공급처"]]);
   });

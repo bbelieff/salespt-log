@@ -4,6 +4,7 @@ import { findUserByEmail } from "@/repo/users";
 import * as ledger from "@/repo/db/db-sheet";
 import { DbSheetLeadInput, DbSheetRecording, DbSheetDate, DbSheetResult, DbSheetManualStage, DbSheetAbsence, type DbSheetContext, type DbSheetChange, type DbSheetImpact } from "@/types/db-sheet";
 import { Meeting } from "@/types/meeting";
+import { Channel } from "@/types/channel";
 import { sourceCohort, usesDbStorage } from "./daily-source";
 import { queueSalesRowSync } from "./sales-write";
 import { queueDbSheetProductionSync } from "./db-sheet-sync";
@@ -25,6 +26,8 @@ export const DbSheetCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("absence"), id: z.string().uuid(), revision, entry: DbSheetAbsence, remove: z.boolean().optional() }),
   z.object({ action: z.literal("link-meeting"), id: z.string().uuid(), revision, meetingId: z.string().uuid() }),
   z.object({ action: z.literal("unlink-meeting"), id: z.string().uuid(), revision }),
+  // 유형 바꾸기 — 미팅이 잡힌 DB 도 미팅·일별 숫자를 함께 옮긴다(2026-12-07, ADR-0040 후속).
+  z.object({ action: z.literal("channel"), id: z.string().uuid(), revision, channel: Channel }),
   z.object({ action: z.literal("import"), batchId: z.string().uuid(), leads: z.array(DbSheetLeadInput).min(1).max(500),allowDuplicateIds:z.array(z.string().uuid()).max(500).optional() }),
   z.object({action:z.literal("recording-preview"),id:z.string().uuid(),revision,recording:DbSheetRecording}),
   z.object({action:z.literal("recording"),id:z.string().uuid(),revision,recording:DbSheetRecording}),
@@ -72,6 +75,7 @@ function sync(ctx: DbSheetContext, changes: DbSheetChange[]) {
 export async function executeDbSheet(ctx: DbSheetContext, command: z.infer<typeof DbSheetCommand>) {
   const projectStatus = await loadDbSheetWorkProjector(ctx);
   let changes: DbSheetChange[];
+  let movedMeetingIds: string[] = [];
   switch (command.action) {
     case "save": changes=[command.allowDuplicate!==undefined
       ?await ledger.saveDbSheetLead(ctx,command.lead,command.revision,!!command.scheduleNext,command.allowDuplicate)
@@ -88,6 +92,7 @@ export async function executeDbSheet(ctx: DbSheetContext, command: z.infer<typeo
     case "absence": changes = [command.remove ? await ledger.removeDbSheetAbsence(ctx, command.id, command.entry, command.revision) : await ledger.addDbSheetAbsence(ctx, command.id, command.entry, command.revision)]; break;
     case "link-meeting": changes = [await ledger.linkDbSheetMeeting(ctx, command.id, command.meetingId, command.revision)]; break;
     case "unlink-meeting": changes = [await ledger.unlinkDbSheetMeeting(ctx, command.id, command.revision)]; break;
+    case "channel": { const moved = await ledger.changeDbSheetChannel(ctx, command.id, command.channel, command.revision); movedMeetingIds = moved.movedMeetingIds; changes = [moved]; break; }
     case "schedule": changes = [await ledger.scheduleDbSheetContact(ctx, command.id, command.next, command.revision)]; break;
     case "import": changes = command.allowDuplicateIds?await ledger.importDbSheetLeads(ctx,command.batchId,command.leads,command.allowDuplicateIds):await ledger.importDbSheetLeads(ctx, command.batchId, command.leads); break;
     case "meeting": {
@@ -107,6 +112,7 @@ export async function executeDbSheet(ctx: DbSheetContext, command: z.infer<typeo
     }
   }
   if(!command.action.endsWith('-preview'))sync(ctx, changes);
+  for (const id of movedMeetingIds) queueMeetingSheetSync(ctx, id); // 옮긴 미팅 행마다 시트·캘린더 미러
   const impact:DbSheetImpact={inflow:0,contacts:0,meetings:0,rows:[]};
   for(const change of changes){if(!change.impact)continue;for(const row of change.impact.rows){const target=impact.rows.find(x=>x.date===row.date&&x.channel===row.channel);if(target){target.inflow+=row.inflow;target.contacts+=row.contacts;target.meetings+=row.meetings;}else impact.rows.push({...row});}impact.inflow+=change.impact.inflow;impact.contacts+=change.impact.contacts;impact.meetings+=change.impact.meetings;if(change.impact.blockedReason)impact.blockedReason=change.impact.blockedReason;}
   return {leads:command.action==='delete'?[]:projectStatus(changes.map(change => {const {_recorded,...lead}=change.lead;void _recorded;return withImportedConsultNote(lead);})),impact,...(command.action==='delete'?{deletedId:command.id}:{})};

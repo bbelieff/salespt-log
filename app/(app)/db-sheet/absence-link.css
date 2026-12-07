@@ -30,5 +30,6 @@ body.db-sheet-route .db-meeting-link .sheet-error,body.db-sheet-route .db-absenc
 .db-absence-suggest .sheet-btn{min-height:30px;padding:0 10px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));border-style:dashed}
 .db-memo-suggest{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:6px 0 0;padding:6px 8px;border:1px dashed var(--ui-indigo-200);border-radius:8px;background:color-mix(in srgb, var(--ui-indigo-50) 50.2%, transparent);font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-body)}
 .db-memo-suggest b{color:var(--ui-indigo-800)}
+.db-memo-suggest .sheet-error{flex:1 0 100%;padding:0}
 .db-memo-suggest .sheet-btn{min-height:30px;padding:0 10px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1))}
 @media(max-width:1023px){.db-absence-suggest .sheet-btn,.db-memo-suggest .sheet-btn{min-height:44px}}
