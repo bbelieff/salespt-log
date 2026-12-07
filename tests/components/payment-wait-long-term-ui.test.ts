@@ -49,7 +49,8 @@ describe("업체 상태 토글", () => {
 describe("정렬 줄 — 장기관리 칩은 없앴다(목록 맨 아래 묶음으로, 2026-10-31)", () => {
   it("정렬 버튼만", () => {
     const c = render(h(PaymentSortControl, { value: "dday", onChange: () => {} }));
-    expect(buttons(c).map((b) => b.textContent)).toEqual(["등록 빠른순", "등록 늦은순", "D-day순"]);
+    // D-day순이 맨 앞(기본 정렬, belie 2026-12-06 「d-day순을 우선으로」).
+    expect(buttons(c).map((b) => b.textContent)).toEqual(["D-day순", "최근 계약순", "오래된 계약순"]);
   });
 });
 

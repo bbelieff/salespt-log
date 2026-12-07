@@ -28,9 +28,11 @@ interface Props {
   grants?: GrantMatchesResponse;
   /** 앞 묶음 다음 번호부터(장기관리 묶음, 2026-10-31). */
   startIndex?: number;
+  /** 주소(?row=)로 찾아온 계약 행 — 카드가 잠깐 빛난다(방금 저장한 계약). */
+  arrivalRow?: number | null;
 }
 
-export default function ContractListTable({ items, selectedKey, onSelect, highlight, activityState, renderDetail, detailExpanded = true, onToggleDetail, grants, startIndex = 0 }: Props) {
+export default function ContractListTable({ items, selectedKey, onSelect, highlight, activityState, renderDetail, detailExpanded = true, onToggleDetail, grants, startIndex = 0, arrivalRow = null }: Props) {
   // 「영업기록 없음」 을 누르면 미팅 고르기 → 연결(belie 2026-09-29). 행 선택 버튼 안이라 클릭을 행으로 넘기지 않는다.
   const [linking, setLinking] = useState<{ row: number; 업체명: string } | null>(null);
   const openLink = (row: number | undefined, 업체명: string) => (e: MouseEvent | KeyboardEvent) => {
@@ -62,7 +64,7 @@ export default function ContractListTable({ items, selectedKey, onSelect, highli
               aria-controls={renderDetail && selected ? `payment-company-detail-${item.key}` : undefined}
               data-payment-company-summary data-row={cp.row ?? undefined} data-work-key={item.key}
               onClick={() => selected && renderDetail ? onToggleDetail?.() : !selected ? onSelect(item) : undefined}
-              className={`relative w-full scroll-mt-app-content border px-3 py-2.5 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${selected ? `z-10 border-blue-400 bg-gradient-to-r from-blue-100 via-blue-50 to-white shadow-[0_8px_24px_rgba(37,99,235,.12)] ${inlineOpen ? "rounded-t-xl border-b-blue-100" : renderDetail ? "rounded-xl" : "rounded-l-xl"} pc:rounded-r-none pc:border-r-0` : "rounded-xl border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50"} ${muted && !selected ? "opacity-60" : ""}`}>
+              className={`relative w-full scroll-mt-app-content border px-3 py-2.5 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${selected ? `z-10 border-blue-400 bg-gradient-to-r from-blue-100 via-blue-50 to-white shadow-[0_8px_24px_rgba(37,99,235,.12)] ${inlineOpen ? "rounded-t-xl border-b-blue-100" : renderDetail ? "rounded-xl" : "rounded-l-xl"} pc:rounded-r-none pc:border-r-0` : "rounded-xl border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50"} ${muted && !selected ? "opacity-60" : ""} ${cp.row != null && cp.row === arrivalRow ? "fx-glow" : ""}`}>
               <span className="flex min-w-0 items-center gap-2">
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-px-11 font-bold ${selected ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-500"}`}>{startIndex + index + 1}</span>
                 <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-slate-900">{renderNameWithHighlight(cp.업체명, highlight)}</span>

@@ -28,7 +28,7 @@ export const INITIAL_PAYMENT_SELECTION: PaymentSelection = {
 };
 
 export type PaymentSelectionAction =
-  /** 알림·할 일에서 들어온 포커스 — 그 계약을 고르고 포커스만 다시 요청. */
+  /** 알림·할 일·방금 저장한 계약(?row=)에서 들어온 포커스 — 업체 보기에서 그 계약을 고르고 상세를 펼친다(검색어는 비움). */
   | { type: "focusTarget"; row: number; companyKey: string | null }
   | { type: "selectWork"; key: string; row: number | null }
   | { type: "selectCompany"; key: string; row: number | null }
@@ -45,7 +45,7 @@ export type PaymentSelectionAction =
 export function paymentSelectionReducer(s: PaymentSelection, a: PaymentSelectionAction): PaymentSelection {
   switch (a.type) {
     case "focusTarget":
-      return { ...s, row: a.row, companyKey: a.companyKey, focusId: s.focusId + 1 };
+      return { ...s, listMode: "company", query: "", row: a.row, companyKey: a.companyKey, detailExpanded: true, focusId: s.focusId + 1 };
     case "selectWork":
       return { ...s, workKey: a.key, row: a.row, detailExpanded: true, focusId: s.focusId + 1 };
     case "selectCompany":

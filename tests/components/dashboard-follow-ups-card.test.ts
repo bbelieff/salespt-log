@@ -91,7 +91,7 @@ describe("DashboardFollowUps 할 일 구역", () => {
     expect(links()).toEqual([STALLED, LATE, MEETING, LEAD, NOW]);
     expect(links()).not.toContain(SOON);
     expect(chips().map((c) => c.textContent!.replace(/\s+/g, " ").trim())).toEqual(["전체 5", "7일 넘게 밀림 1", "밀림 3", "오늘 1"]);
-    expect(steps().map((s) => s.getAttribute("aria-label"))).toEqual(["STEP 2 DB관리 1건", "STEP 3 일정·계약 1건", "STEP 4 실무/수납 3건 · 가장 많이 몰림"]);
+    expect(steps().map((s) => s.getAttribute("aria-label"))).toEqual(["STEP 1 DB관리 1건", "STEP 2 일정·계약 1건", "STEP 3 실무/수납 3건 · 가장 많이 몰림"]);
     expect(upcoming()).toBeNull();
     expect(card().textContent).not.toContain("예정된 일");
     // 승인된 용어 변경 — 옛 이름은 화면에 남지 않는다.
@@ -106,7 +106,7 @@ describe("DashboardFollowUps 할 일 구역", () => {
     click(chip("밀림"));
     expect(chip("밀림")!.getAttribute("aria-pressed")).toBe("true");
     expect(links()).toEqual([LATE, MEETING, LEAD]);
-    click(steps()[1]!); // STEP 3
+    click(steps()[1]!); // STEP 2
     expect(steps()[1]!.getAttribute("aria-pressed")).toBe("true");
     expect(links()).toEqual([MEETING]);
     click(steps()[1]!);
@@ -116,13 +116,13 @@ describe("DashboardFollowUps 할 일 구역", () => {
     expect(links()).toHaveLength(5);
 
     click(chip("7일 넘게 밀림"));
-    click(steps()[2]!); // STEP 4
+    click(steps()[2]!); // STEP 3
     expect(links()).toEqual([STALLED]);
     click(rows()[0]!.querySelector(".tz-what"));
     expect(rows()[0]!.querySelector(".tz-detail")!.textContent).toContain("진행기관 없음");
 
     click(steps()[2]!);
-    click(steps()[0]!); // STEP 2 에는 7일 넘게 밀린 일이 없다
+    click(steps()[0]!); // STEP 1 에는 7일 넘게 밀린 일이 없다
     expect(rows()).toHaveLength(0);
     expect(card().querySelector(".tz-row-empty")!.textContent).toContain("이 조건에 해당하는 일이 없어요");
   });
@@ -186,7 +186,7 @@ describe("DashboardFollowUps 할 일 구역", () => {
     render();
     await act(async () => { await sleep(20); });
     expect(card().querySelector(".tz-count")!.textContent).toBe("확인된 4건 남았어요");
-    expect(steps()[0]!.getAttribute("aria-label")).toBe("STEP 2 DB관리 확인 필요");
+    expect(steps()[0]!.getAttribute("aria-label")).toBe("STEP 1 DB관리 확인 필요");
     expect(steps()[0]!.querySelector("strong")!.textContent).toBe("—");
     // 남은 건수가 실제보다 적게 보이는 동안에는 「오늘 N건 처리」를 세지도 적지도 않는다.
     expect(card().querySelector(".tz-done")).toBeNull();
@@ -200,7 +200,7 @@ describe("DashboardFollowUps 할 일 구역", () => {
     await act(async () => { await sleep(20); });
     expect(card().textContent).not.toContain("불러오지 못했어요");
     expect(links()).toEqual([MEETING]);
-    expect(steps()[0]!.getAttribute("aria-label")).toBe("STEP 2 DB관리 0건");
+    expect(steps()[0]!.getAttribute("aria-label")).toBe("STEP 1 DB관리 0건");
   });
 
   it("불러오는 동안 구역 자리만 잡고(aria-busy) 빈 상태·완료 안내는 보이지 않는다", () => {
@@ -235,7 +235,8 @@ describe("할 일 구역 경계", () => {
 });
 
 describe("보조 조회와 전역 로딩 오버레이", () => {
-  it("후속 미팅·DB관리시트 조회(meta.background)는 오버레이를 띄우지 않고, 일반 첫 조회는 띄운다", async () => {
+  // 3STEP 개편(목업 「불러오는 중은 뼈대 하나로」): 조회는 보조든 일반 첫 조회든 가림막 없이 자리(스켈레톤)만, 가림막은 저장할 때만.
+  it("후속 미팅·DB관리시트 조회(meta.background)도, 일반 첫 조회도 오버레이를 띄우지 않고, 저장(뮤테이션)만 띄운다", async () => {
     client.setQueryData(cpKey(), { rows: [] });
     client.setQueryData(["todos", "all"], { todos: [] });
     render(h(LoadingProvider, null, h(DashboardFollowUps, { todayISO: TODAY })));
@@ -246,6 +247,12 @@ describe("보조 조회와 전역 로딩 오버레이", () => {
 
     function Foreground() { useQuery({ queryKey: ["foreground-probe"], queryFn: () => new Promise(() => {}) }); return null; }
     render(h(LoadingProvider, null, h(DashboardFollowUps, { todayISO: TODAY }), h(Foreground)));
+    await act(async () => { await sleep(260); });
+    expect(client.getQueryState(["foreground-probe"])).toMatchObject({ status: "pending", fetchStatus: "fetching" }); // 일반 첫 조회 진행 중
+    expect(host.querySelector('[role="status"]')).toBeNull();
+
+    // 같은 화면에서 저장이 걸리면 가림막은 그대로 뜬다(오버레이 자체는 살아 있다).
+    act(() => { void client.getMutationCache().build(client, { mutationFn: () => new Promise(() => {}) }).execute(undefined); });
     await act(async () => { await sleep(260); });
     expect(host.querySelector('[role="status"]')).not.toBeNull();
   });

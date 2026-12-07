@@ -3,20 +3,24 @@
  * PC 사이드탭 맨 위 — 로고와 「12기 ○○○ 대표님」(2026-11-22 belie 확정 머리줄 정리).
  * 펼침: 로고 | 이름 · 새소식 점. 접힘: 앱 아이콘만(점은 아이콘 모서리) — 이름은 본문 배너로 간다(TopHeader .banner-identity).
  * 로고·아이콘을 누르면 계정 메뉴(로그아웃·새소식 등)가 그 아래에 열린다 — 메뉴 자체는 TopHeader 가 그린다.
- * 폰 서랍(1024px 미만)에서는 숨는다(서랍 머리는 기존 「경영일지」).
+ * 폰 서랍(1024px 미만)에도 같은 줄을 보인다(2026-12-06 목업 — 서랍에서도 내 이름·계정 메뉴가 보이게). 서랍에서 로고를 누르면 서랍을 닫고 계정 메뉴를 연다.
+ * 이 줄에는 이름과 새소식 점만. 사서함은 사이드탭에 두지 않는다 — 하루요약은 「오늘 챙길 일」과 같은 목록의 아침·저녁 요약이라(2026-12-07 belie). 알림이나 계정 메뉴로 연다.
  */
 import { useRef } from "react";
 import { openAccountMenu, useHeaderIdentity } from "./header-identity";
+import { setMobileNavOpen } from "./mobile-nav";
 
 export default function SideIdentity({ compact }: { compact: boolean }) {
   const id = useHeaderIdentity();
   const btnRef = useRef<HTMLButtonElement>(null);
   const open = () => {
     const r = btnRef.current?.getBoundingClientRect();
-    if (r) openAccountMenu(r);
+    if (!r) return;
+    setMobileNavOpen(false); // 폰 서랍이면 닫고 그 자리에 계정 메뉴(PC 는 서랍이 없어 그대로)
+    openAccountMenu(r);
   };
   return (
-    <div className={`hidden min-w-0 items-center pc:flex ${compact ? "justify-center" : "flex-1 gap-2"}`}>
+    <div className={`flex min-w-0 items-center ${compact ? "justify-center" : "flex-1 gap-2"}`}>
       <button ref={btnRef} type="button" onClick={open} aria-label="계정 메뉴 열기" title="계정 메뉴" className="relative flex shrink-0 items-center rounded-lg p-1 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500">
         {compact ? (
           // eslint-disable-next-line @next/next/no-img-element

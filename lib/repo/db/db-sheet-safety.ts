@@ -15,7 +15,7 @@ export async function deleteBlockReason(c:Pick<PoolClient,'query'>,ctx:DbSheetCo
  if(!lead.meetingId)return;
  const rows=await c.query("select row_key,payload from sheet_rows where spreadsheet_id=$1 and tab in ('meetings','contracts')",[ctx.spreadsheetId]);
  const root=rows.rows.find((r:{row_key:string})=>r.row_key===lead.meetingId);
- if(root&&!root.payload._cleared)return '미팅이 남아 있어요. STEP 3에서 먼저 확인해 주세요.';
+ if(root&&!root.payload._cleared)return '미팅이 남아 있어요. STEP 2 일정·계약에서 먼저 확인해 주세요.';
  if(root?.payload.previousMeetingId||rows.rows.some((r:{payload:Record<string,unknown>})=>r.payload.previousMeetingId===lead.meetingId||r.payload.linkedMeetingId===lead.meetingId||r.payload.meetingId===lead.meetingId))return '연결된 일정·계약이 있어 영구삭제할 수 없어요.';
  if(root&&(root.payload.상태==='계약'||root.payload.계약여부===true||root.payload.계약여부==='Y'))return '계약된 업체는 영구삭제할 수 없어요.';
 }

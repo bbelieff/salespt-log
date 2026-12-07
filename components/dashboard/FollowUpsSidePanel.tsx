@@ -5,10 +5,10 @@
  * 그래서 좁히는 방법은 늘 둘(급한 정도 칩 + 이 열 하나)이다.
  * - 단계: 사이드 탭과 같은 STEP 배지를 세로 흐름으로. 건수·급한 정도 막대(길이 = 건수 비례). 가장 많이 몰린 단계에 「몰림」.
  *   「가장 오래 D+n」 글은 belie 2026-12-04 지시로 뺐다(줄마다 D+ 배지가 이미 보인다).
- *   STEP 1 DB생산은 흐름을 끊지 않으려고 흐리게 둔다 — 「오늘 챙길 일」로 세지 않고 주간 목표에서 본다.
+ *   단계는 영업 3단계(STEP 1 DB관리 · 2 일정·계약 · 3 실무/수납, ADR-0040) — DB생산은 STEP 1 안이라 따로 줄을 두지 않는다.
  * - 종류·이유: lib/analytics/follow-up-work-kind 의 분류. 이유는 한 줄에 둘일 수 있어 합계가 전체보다 클 수 있다.
  */
-import StepBadge from "@/components/ui/StepBadge";
+import StepBadge, { STEP_OF_STAGE } from "@/components/ui/StepBadge";
 import type { FollowUpItem, FollowUpStep } from "@/lib/analytics/dashboard-follow-ups";
 import { countFollowUpReasons, followUpReasonLabels, followUpWorkKind, FOLLOW_UP_WORK_KINDS, FOLLOW_UP_WORK_KIND_LABEL, type FollowUpWorkKind } from "@/lib/analytics/follow-up-work-kind";
 import { useSlidingThumb } from "@/components/motion/useSlidingThumb";
@@ -62,12 +62,11 @@ export default function FollowUpsSidePanel({ urgent, incomplete, view, pick, onV
     </div>
 
     {view === "step" && <div className="tz-flow" role="group" aria-label="단계별로 보기">
-      <div className="tz-step-off"><StepBadge step="1" aria-hidden /><span className="tz-step-name">DB생산</span><small>주간 목표에서</small></div>
       {perStep.map(({ step, list }) => {
         const n = list.length;
         return <button key={step} type="button" className="tz-step" data-crowded={crowded === step || undefined} aria-pressed={on("step", step)}
-          aria-label={`STEP ${step} ${FOLLOW_UP_STEP_LABEL[step]} ${incomplete && !n ? "확인 필요" : `${n}건`}${crowded === step ? " · 가장 많이 몰림" : ""}`} onClick={() => onPick({ view: "step", key: step })}>
-          <StepBadge step={step} aria-hidden /><span className="tz-step-name">{FOLLOW_UP_STEP_LABEL[step]}{crowded === step && <em className="tz-crowded">몰림</em>}</span><strong>{num(n)}</strong>
+          aria-label={`STEP ${STEP_OF_STAGE[step]} ${FOLLOW_UP_STEP_LABEL[step]} ${incomplete && !n ? "확인 필요" : `${n}건`}${crowded === step ? " · 가장 많이 몰림" : ""}`} onClick={() => onPick({ view: "step", key: step })}>
+          <StepBadge step={STEP_OF_STAGE[step]} aria-hidden /><span className="tz-step-name">{FOLLOW_UP_STEP_LABEL[step]}{crowded === step && <em className="tz-crowded">몰림</em>}</span><strong>{num(n)}</strong>
           <span className="tz-mini" aria-hidden style={{ width: n ? `${Math.max(14, Math.round(n / most * 100))}%` : undefined }}>{GROUPS.map(g => <i key={g} data-seg={g} style={{ flexGrow: list.filter(i => i.group === g).length }} />)}</span>
         </button>;
       })}

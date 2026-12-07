@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { ArrowRightCircle, ArrowUpRight, CalendarDays, ChevronRight, PencilLine, Phone, SquareCheck, Users, type LucideIcon } from "lucide-react";
 import DisclosureChevron from "@/components/ui/DisclosureChevron";
+import { STEP_OF_STAGE } from "@/components/ui/StepBadge";
 import { followUpBadgeLabel, type FollowUpItem, type FollowUpStep } from "@/lib/analytics/dashboard-follow-ups";
 import { followUpReasonChips, followUpWorkKind, FOLLOW_UP_WORK_KIND_LABEL, type FollowUpWorkKind } from "@/lib/analytics/follow-up-work-kind";
 
@@ -88,7 +89,7 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
     <button type="button" className="tz-what" aria-expanded={expanded} aria-label={`${item.company} · ${item.action} 상세`} onClick={onToggle}>
       <span className="tz-what-text">
         <span className="tz-title"><strong>{item.company}</strong> <span>· {item.action}</span></span>
-        <small><span className="tz-meta-step">STEP {item.step} {FOLLOW_UP_STEP_LABEL[item.step]} · </span>{due}{context ? ` · ${context}` : ""}</small>
+        <small><span className="tz-meta-step">STEP {STEP_OF_STAGE[item.step]} {FOLLOW_UP_STEP_LABEL[item.step]} · </span>{due}{context ? ` · ${context}` : ""}</small>
       </span>
       <DisclosureChevron open={expanded} />
     </button>

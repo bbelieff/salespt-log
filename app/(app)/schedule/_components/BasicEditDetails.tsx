@@ -5,7 +5,7 @@
  * 루틴 편집은 별도 저장 버튼 없이 자동 영속화(aggressive autosave):
  * 텍스트(업체명·장소·예약비고)는 디바운스, 날짜·시간은 stage 후 그룹 blur 커밋.
  * 유효하지 않으면 보내지 않고 DirtyGuard 가 이탈을 보호한다.
- * 상태 전이(계약/완료/변경/취소)와 일정 삭제는 명시적 액션으로 유지.
+ * 상태 전이(계약/완료/변경/취소)는 명시적 액션으로 유지. 삭제는 미팅 창 「더 보기(⋯)」 한 곳(2026-12-06).
  *
  * 저장 코어: components/autosave (Scope A 공유) — 본 파일은 배선만.
  * 예약 상태 카드에서만 사용 (처리완료 카드는 수정 불가).
@@ -32,7 +32,6 @@ interface Props {
   targetKey: string;
   initial: Initial;
   onSave: (partial: Partial<Initial>) => Promise<void> | void;
-  onDelete?: () => void;
   pending: boolean;
 }
 
@@ -44,14 +43,13 @@ const isValidDraft = (d: Initial): boolean =>
 
 const invalidMsg = (d: Initial): string =>
   d.미팅날짜 === "" || d.미팅시간 === ""
-    ? "날짜와 시간은 비울 수 없습니다"
-    : "업체명·장소는 필수입니다";
+    ? "날짜와 시간을 골라 주세요"
+    : "업체명과 장소를 적어 주세요";
 
 export default function BasicEditDetails({
   targetKey,
   initial,
   onSave,
-  onDelete,
   pending,
 }: Props) {
   const onSaveRef = useRef(onSave);
@@ -216,16 +214,6 @@ export default function BasicEditDetails({
           </div>
         )}
 
-        {onDelete && (
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={pending}
-            className="w-full rounded-lg border border-red-200 bg-white py-1.5 text-xs font-medium text-red-500 transition-colors hover:bg-red-50 disabled:opacity-50"
-          >
-            🗑️ 일정 삭제
-          </button>
-        )}
       </div>
     </details>
   );

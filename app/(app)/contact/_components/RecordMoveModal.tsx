@@ -393,7 +393,7 @@ export default function RecordMoveModal({
                 <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-px-11 leading-relaxed text-slate-600">
                   <b>유입은 원래 날짜·채널에 그대로 남아요.</b> 이번에 옮기는 항목은{" "}
                   <b>{describeDeltas(deltas) || "미팅예약 1건"}</b>이에요. 콜·지·기·소 유입은
-                  영업기회 접수 건수로 자동 집계돼요. 유입 날짜도 바꾸려면 STEP 1에서 해당 영업기회의 접수일을 수정해주세요.
+                  영업기회 접수 건수로 자동 집계돼요. 유입 날짜도 바꾸려면 DB관리 「DB생산」 탭에서 해당 영업기회의 접수일을 고쳐 주세요.
                 </p>
               )}
             </>

@@ -64,10 +64,10 @@ describe("ContractListTable 1뎁스 카드", () => {
     items[0]!.work = { ...items[0]!.work, activityKind: "todo", activityDate: "2026-09-28", activityLabel: "D-00" };
     const node = renderList({ items, selectedKey: "row:3", onSelect: vi.fn(), activityState: "ready" });
     // 칩 하나(종류 글자 칩 없음, 2026-11-18) — D-00(오늘)은 다가오는 일정이라 노랑.
-    const badge = node.querySelector('[aria-label="미완료 Todo D-00"]')!;
+    const badge = node.querySelector('[aria-label="남은 할 일 D-00"]')!;
     expect(badge.textContent).toBe("D-00");
     expect(badge.className).toContain("bg-yellow-100");
-    expect(node.querySelector('[aria-label="미완료 Todo D-00"]')).not.toBeNull();
+    expect(node.querySelector('[aria-label="남은 할 일 D-00"]')).not.toBeNull();
     expect(node.querySelectorAll('[role="option"]')).toHaveLength(1);
     const card = node.querySelector('[data-work-key="row:3"]')!;
     expect(card.textContent).toContain("진행 1 · 미소재단");
@@ -152,12 +152,12 @@ describe("payment PC workspace 배선", () => {
 });
 
 describe("업체 보기 정렬 버튼", () => {
-  it("등록 빠른순·등록 늦은순·D-day순만 표시한다", () => {
+  it("D-day순·최근 계약순·오래된 계약순만 표시한다(D-day순이 먼저, 계약일 기준임을 이름에)", () => {
     el = document.createElement("div"); document.body.append(el); root = createRoot(el);
     const onChange = vi.fn();
     act(() => root?.render(h(PaymentSortControl, { value: "date-asc", onChange })));
-    expect(Array.from(el.querySelectorAll("button"), (button) => button.textContent)).toEqual(["등록 빠른순", "등록 늦은순", "D-day순"]);
-    act(() => (el?.querySelectorAll("button")[2] as HTMLButtonElement).click());
+    expect(Array.from(el.querySelectorAll("button"), (button) => button.textContent)).toEqual(["D-day순", "최근 계약순", "오래된 계약순"]);
+    act(() => (el?.querySelectorAll("button")[0] as HTMLButtonElement).click());
     expect(onChange).toHaveBeenCalledWith("dday");
   });
 });
@@ -174,7 +174,7 @@ describe("D-day 배지 색 (belie 2026-09-28)", () => {
     const node = document.createElement("div"); document.body.append(node);
     const root = createRoot(node);
     act(() => root.render(h(WorkActivityBadge, { activity: { activityKind: "history", activityDate: "2026-09-20", activityLabel: "H+08" }, state: "ready" })));
-    const badge = node.querySelector('[aria-label="최근 History H+08"]')!;
+    const badge = node.querySelector('[aria-label="최근 한 일 H+08"]')!;
     expect(badge.textContent).toBe("H+08");
     expect(badge.className).toContain("bg-slate-100");
     act(() => root.unmount()); node.remove();
@@ -183,10 +183,10 @@ describe("D-day 배지 색 (belie 2026-09-28)", () => {
     const node = document.createElement("div"); document.body.append(node);
     const root = createRoot(node);
     act(() => root.render(h(WorkActivityBadge, { activity: { activityKind: "todo", activityDate: "2026-09-30", activityLabel: "D-02" }, state: "ready" })));
-    const badge = node.querySelector('[aria-label="미완료 Todo D-02"]')!;
+    const badge = node.querySelector('[aria-label="남은 할 일 D-02"]')!;
     expect(badge.textContent).toBe("D-02");
     expect(badge.querySelectorAll("span")).toHaveLength(0);
-    expect(badge.getAttribute("title")).toBe("미완료 Todo D-02");
+    expect(badge.getAttribute("title")).toBe("남은 할 일 D-02");
     expect(badge.className).toContain("bg-yellow-100");
     act(() => root.unmount()); node.remove();
   });

@@ -46,8 +46,8 @@ describe("Todo 및 History 바로 추가", () => {
     await act(async () => { button("추가").click(); });
     expect(mocks.create.mock.calls[0]?.[0]).toMatchObject({ 예정일자: kst(1), 기록종류: "todo" });
   });
-  it("History 는 기본 날짜가 오늘이고 같은 바로 저장 경로를 쓴다", async () => {
-    render(); act(() => button("History").click());
+  it("한 일(옛 History)은 기본 날짜가 오늘이고 같은 바로 저장 경로를 쓴다", async () => {
+    render(); act(() => button("한 일").click());
     expect(input("기록 날짜").textContent).toContain(kst(0));
     setValue(input("기록 제목"), "현장 미팅 완료"); await pressEnter(input("기록 제목"));
     expect(mocks.create.mock.calls[0]?.[0]).toMatchObject({ 기록종류: "history", 예정일자: kst(0) });
@@ -77,10 +77,10 @@ describe("Todo 및 History 바로 추가", () => {
     render(); await pressEnter(input("기록 제목"));
     expect(mocks.create).not.toHaveBeenCalled(); expect(button("추가").disabled).toBe(true);
   });
-  it("History에는 완료 체크박스를 표시하지 않고 Todo에는 표시한다", () => {
+  it("한 일에는 완료 체크박스를 표시하지 않고 할 일에는 표시한다", () => {
     const base = { id: "1", contractRef: "c", institutionRef: "i", 업체명: "가나", type: "기타", 예정일자: "2026-09-28", 예정시각: "09:00", 장소: "", 상세: "", showOnCalendar: true, 완료여부: false, 생성시각: "2026-09-27T00:00:00Z", 분류: "기타", slot: null, result: "", prevId: "" } as const;
     const node = render([{ ...base, 제목: "할 일", 기록종류: "todo" }, { ...base, id: "2", 제목: "한 일", 기록종류: "history" }] as Todo[]);
-    expect(node.querySelectorAll('input[aria-label="완료 토글"]')).toHaveLength(1); expect(node.textContent).toContain("Todo"); expect(node.textContent).toContain("History");
+    expect(node.querySelectorAll('input[aria-label="완료 토글"]')).toHaveLength(1); expect(node.textContent).toContain("할 일"); expect(node.textContent).toContain("한 일");
   });
 });
 

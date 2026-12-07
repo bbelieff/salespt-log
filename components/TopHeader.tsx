@@ -19,7 +19,8 @@ import { BADGES } from "@/lib/analytics/badge-catalog";
 import { todayKST } from "@/util/week";
 import { hasRealSheet } from "@/util/tenant-key"; // ADR-0038: 시트 없는 수강생은 「시트 열기」 링크 없음
 import PageContainer from "./PageContainer";
-import { PanelLeftOpen } from "lucide-react";
+import { Menu } from "lucide-react";
+import InboxCount from "./desktop/InboxCount";
 import { MOBILE_NAV_ID, setMobileNavOpen, useMobileNavOpen } from "./desktop/mobile-nav";
 import { ACCOUNT_MENU_EVENT, setHeaderIdentity } from "./desktop/header-identity";
 import { identifyUser, resetUser, markInternal, clearInternal } from "@/analytics";
@@ -175,7 +176,9 @@ export default function TopHeader({
   }, [badgeList, badgeOwner]);
   const navOpen = useMobileNavOpen();
   // PC 학생 화면(.desktop-shell)은 로고·이름을 사이드탭 맨 위에 보인다(2026-11-22 belie) — 같은 값을 사이드탭에 넘긴다.
-  const dotLabel = hasNews ? "새소식 있음" : hasNewBadge ? "새 배지 있음" : inboxUnread > 0 ? "새 하루요약 있음" : null;
+  // 점 = 새소식 한 가지 뜻(2026-12-06 목업). 새 배지는 계정 메뉴의 「배지 수집」 점, 사서함은 숫자 배지로 따로.
+  const dotLabel = hasNews ? "새소식 있음" : null;
+  const inboxCount = ownPush ? inboxUnread : 0;
   const sheetHref = !sessionIdentity && me.data?.spreadsheetId && hasRealSheet(me.data.spreadsheetId) ? `https://docs.google.com/spreadsheets/d/${me.data.spreadsheetId}/edit` : null;
   const shownName = trainer.data?.name && display === "—" ? trainer.data.name : display;
   useEffect(() => { setHeaderIdentity({ display: shownName, sheetHref, dotLabel }); }, [shownName, sheetHref, dotLabel]);
@@ -209,6 +212,7 @@ export default function TopHeader({
           </div>
           {/* 역할 전환(두 역할 계정만) — 「← 대시보드」 링크는 2026-11-16 에 없앴다 */}
           <div data-header-actions className="order-3 ml-auto flex h-14 shrink-0 items-center gap-1 whitespace-nowrap">
+            {inboxCount > 0 && <InboxCount count={inboxCount} />}
             <RoleViewSwitch modeHint={roleMode} />
           </div>
         </PageContainer>
@@ -424,7 +428,7 @@ export default function TopHeader({
         >
           {/* 1024px 미만 학생 화면(.desktop-shell)은 하단 탭 대신 이 버튼으로 메뉴 서랍을 연다(2026-11-07 belie). 다른 화면·PC는 막대 그대로. */}
           <button type="button" onClick={() => setMobileNavOpen(true)} aria-label="메뉴 열기" aria-controls={MOBILE_NAV_ID} aria-expanded={navOpen} className="app-nav-open -ml-2 hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-blue-500">
-            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="app-banner-bar h-5 w-1 shrink-0 rounded-sm bg-slate-500" />
           {/* PC 학생 화면에서 사이드탭을 접었을 때만 보인다(globals.css .banner-identity) — 이름이 사이드탭에서 이리로 온다. */}

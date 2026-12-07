@@ -30,11 +30,13 @@ describe("dashboard shows the performance cards from the first week", () => {
   });
 });
 
-describe("page order — PC: 띠 → 오늘 챙길 일 → 성과 → 차트 / 폰: 진행도 → 오늘 챙길 일 → 매출·비용 → 성과 → 차트", () => {
+/** 2026-12-06 목업(개선 #11): PC 도 폰처럼 진행도 → 오늘 챙길 일 → 매출·비용 — 띠 배치가 더는 폭에 따라 갈리지 않는다. */
+describe("page order — PC·폰 같음: 진행도 → 오늘 챙길 일 → 매출·비용 → 성과 → 차트", () => {
   const css = readFileSync(join(__dirname, "..", "..", "components", "dashboard", "dashboard-action-overview.css"), "utf8");
   const page = readFileSync(join(__dirname, "..", "..", "app", "(app)", "dashboard", "page.tsx"), "utf8");
-  const mobile = css.slice(css.lastIndexOf("@media (max-width: 1023.98px) {\n  .dash-hero.surface-hero"));
-  const desktop = css.slice(css.indexOf("@media (min-width: 1024px) {\n  .dash-hero {"), css.lastIndexOf("@media (max-width: 1023.98px) {\n  .dash-hero.surface-hero"));
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  /** 그 자리가 몇 겹 { } 안인가 — 0 이면 @media 밖(모든 폭에 걸린다). */
+  const depthAt = (i: number) => [...bare.slice(0, i)].reduce((d, c) => d + (c === "{" ? 1 : c === "}" ? -1 : 0), 0);
 
   it("DOM 순서: 띠(진행도 · 기간 칩+재무) → 오늘 챙길 일 → 성과 제목 → 성과 묶음 → 차트", () => {
     const at = (needle: string) => { const i = page.indexOf(needle); expect(i, needle).toBeGreaterThan(0); return i; };
@@ -44,21 +46,22 @@ describe("page order — PC: 띠 → 오늘 챙길 일 → 성과 → 차트 / �
     expect(page.match(/<DashboardFinance/g)).toHaveLength(1);
   });
 
-  it("폰(1024 미만)만 띠를 풀어 매출·비용을 오늘 챙길 일 아래로 내린다 — 그 뒤 구역은 모두 그보다 아래", () => {
-    expect(mobile).toContain(".dash-hero.surface-hero { display: contents; }");
-    expect(mobile).toContain(".dash-hero-money { order: 1; }");
-    expect(mobile).toContain(".dash-after { order: 2; }");
+  it("PC·폰 모두 띠를 풀어 매출·비용을 오늘 챙길 일 아래로 내린다 — 그 뒤 구역은 모두 그보다 아래", () => {
+    for (const rule of [".dash-hero.surface-hero { display: contents; }", ".dash-hero-money { order: 1; }", ".dash-after { order: 2; }"]) {
+      expect(bare, rule).toContain(rule);
+      expect(depthAt(bare.indexOf(rule)), `${rule} 는 @media 밖`).toBe(0);
+    }
     // 오늘 챙길 일 뒤에 오는 구역은 빠짐없이 dash-after(성과 제목·성과 묶음·차트·차트 빈 상태·수료생 목표·불러오는 자리).
     expect(page.match(/dash-after/g)!.length).toBeGreaterThanOrEqual(6);
     for (const cls of ["dashboard-goals-bottom dash-after", 'className="dash-after"><DashboardSkeleton', 'className="dash-after space-y-3', 'className="dash-after surface-panel']) expect(page).toContain(cls);
   });
 
-  it("PC 는 지금까지와 같은 한 띠 — 진행 왼쪽 · 칩 오른쪽, 아래 재무(안쪽 묶음의 상자를 지운다)", () => {
-    expect(desktop).toContain(".dash-hero { display: flex; flex-wrap: wrap; align-items: center; }");
-    expect(desktop).toContain(".dash-hero > .dash-hero-money { display: contents; }");
-    expect(desktop).toMatch(/\.dash-hero > \.dash-hero-progress \{ flex: 1 1 24rem; border: 0; border-radius: 0; background: none; box-shadow: none; \}/);
-    expect(desktop).toContain(".dash-hero-finance { flex: 0 0 100%; min-width: 0; }");
-    expect(desktop).not.toMatch(/[\s;{]order:/); // PC 는 순서를 바꾸지 않는다
+  it("PC 도 옛 한 띠(진행 왼쪽 · 칩 오른쪽 · 아래 재무)가 아니다 — 띠 규칙은 위 세 줄뿐, 폭별(@media) 띠 규칙 없음", () => {
+    expect(bare).not.toContain(".dash-hero { display: flex; flex-wrap: wrap; align-items: center; }");
+    expect(bare).not.toMatch(/\.dash-hero > \.dash-hero-(progress|money)/);
+    expect(bare).not.toContain(".dash-hero-finance {");
+    // 진행도·매출·비용·뒤 구역을 고르는 규칙은 모두 합쳐 이 세 개 — PC 만 다르게 놓는 규칙이 다시 생기지 않게.
+    expect(bare.match(/[^{};]*\.dash-(?:hero|after)[^{};]*\{/g)!.map((s) => s.trim())).toEqual([".dash-hero.surface-hero {", ".dash-hero-money {", ".dash-after {"]);
     // 성과 묶음: 주간 목표 | 생산성 2단, 진행건 판은 띠로 올라가 숨는다.
     expect(css).toContain(".dashboard-action-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }");
     expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.dashboard-work-status-slot \{ display: none; \}/);

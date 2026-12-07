@@ -41,7 +41,8 @@ async function fetchJSON<T>(input: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export function useDBOverview(): UseQueryResult<DBOverview> {
+/** background = 화면을 막지 않는 보조 조회(DB관리 탭의 「구매 기록 없는 공급처」 숫자 — 전역 로딩 팝업 제외). 미지정 = 기존 그대로. */
+export function useDBOverview(opts: { background?: boolean } = {}): UseQueryResult<DBOverview> {
   return useQuery({
     queryKey: dbKey(),
     queryFn: () => fetchJSON<DBOverview>(`/api/db`),
@@ -49,6 +50,7 @@ export function useDBOverview(): UseQueryResult<DBOverview> {
     // 뮤테이션은 invalidateQueries 로 즉시 재요청 → 신선도 보존.
     staleTime: 60_000,
     gcTime: 10 * 60_000, // BBE-242 처방4(2026-08-27) — contact-hooks.ts useDay 주석 참고.
+    ...(opts.background ? { meta: { background: true } } : {}),
   });
 }
 

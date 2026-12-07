@@ -42,7 +42,10 @@ export function companyKeyOfRow(rows: ContractPayment[] | undefined, row: number
   return cp ? companyActivityKey(cp) : null;
 }
 
-/** D-day: D? → 연체 Todo → 오늘 Todo → 오래된 History → 미래 Todo. 동률은 저장 순서. */
+/**
+ * D-day: D? → 연체 Todo → 오늘 Todo → 오래된 History → 미래 Todo. 동률은 저장 순서.
+ * 계약일순: 계약일이 같으면 최근순은 나중에 저장한 계약이 위(방금 넣은 계약이 그날 묶음 맨 위), 오래된순은 저장 순서.
+ */
 export function sortCompanyWorkItems(items: CompanyWorkItem[], key: PaymentSortKey, todayISO = activityTodayISO()): CompanyWorkItem[] {
   return items.map((item, index) => ({ item, index })).sort((a, b) => {
     if (key === "dday") {
@@ -55,6 +58,7 @@ export function sortCompanyWorkItems(items: CompanyWorkItem[], key: PaymentSortK
       const bValid = Number.isFinite(bDate);
       if (aValid !== bValid) return aValid ? -1 : 1;
       if (aValid && bValid && aDate !== bDate) return key === "date-asc" ? aDate - bDate : bDate - aDate;
+      if (key === "date-desc") return b.index - a.index;
     }
     return a.index - b.index;
   }).map(({ item }) => item);

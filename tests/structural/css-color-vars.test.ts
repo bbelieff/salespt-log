@@ -19,6 +19,7 @@ const VAR_CSS_FILES = [
   "app/(app)/db-sheet/recording.css",
   "app/(app)/db-sheet/_components/db-detail-compact.css",
   "app/(app)/db-sheet/_components/adaptive-import.css",
+  "app/(app)/db-sheet/_components/supplier-input.css",
   "components/inbox/inbox.css",
   "components/dashboard/dashboard-follow-ups.css",
   "components/dashboard/followups-launcher.css",

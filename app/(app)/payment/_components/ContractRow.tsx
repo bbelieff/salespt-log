@@ -30,6 +30,7 @@ import { detailSplitFocus } from "./DetailSplitToggle";
 import CompanyInfoContractSection from "@/components/CompanyInfoContractSection";
 import CarryoverBadge from "@/components/CarryoverBadge";
 import { progressPct, initialVisiblePayments, validContractDraft } from "../_lib/payment-progress";
+import { withContractMemo } from "../_lib/contract-memo";
 import { allHalted, averageProgress, isContractComplete, isHaltedSlot, slotOf, slotsOf, slotTotals, withSlot, withoutSlot } from "@/lib/analytics/contract-slots";
 import type { WorkActivitySummary } from "../_lib/institution-view";
 import WorkActivityBadge, { type ActivityLoadState } from "./WorkActivityBadge";
@@ -136,12 +137,12 @@ export default function ContractRow({
     undo,
   } = useAutosave<ContractPayment>({
     target: { kind: "contract", row: cp.row },
-    initial: cp,
+    initial: withContractMemo(cp), // 「계약 메모」 한 칸 — 계약비고가 비면 미팅 계약조건(_lib/contract-memo)
     delayMs: 700,
     save: ({ payload }) =>
       Promise.resolve(onSaveRef.current(payload, { quiet: true })),
   });
-  const cpKey = JSON.stringify(cp);
+  const cpKey = JSON.stringify(withContractMemo(cp));
   const [feedbackResetEpoch, setFeedbackResetEpoch] = useState(0);
   // 모바일 위 줄의 「진행 N · 기관」 — 진행건 안 입력칸에 들어가면 그 진행건, 진행건 밖이면 비움(2026-11-05 belie).
   const [focusSlotLabel, setFocusSlotLabel] = useState("");
@@ -462,9 +463,9 @@ export default function ContractRow({
             <div data-split-col={bare ? "work" : undefined} className={bare ? "payment-detail-scroll min-h-0 min-w-0 space-y-2 pr-1" : "min-w-0 space-y-2"}>
               <details data-payment-contract-info={inline ? "" : undefined} className="group rounded-lg border border-slate-200 bg-white">
                 <summary className="disclosure-summary payment-sticky-title flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-white group-open:rounded-b-none px-3 py-2 text-sm font-bold text-slate-800">
-                  <span className="shrink-0">📑 계약정보 · 업체명</span><span data-payment-contract-summary className="truncate text-xs font-normal text-slate-500">{fmtDate(draft.계약일)} · 수임비 {formatWon(draft.수임비)} · 비고 {draft.계약비고 ? "있음" : "없음"} <DisclosureChevron /></span><span data-payment-contract-caret aria-hidden="true" className="hidden"><DisclosureChevron /></span>
+                  <span className="shrink-0">📑 계약정보 · 업체명</span><span data-payment-contract-summary className="truncate text-xs font-normal text-slate-500">{fmtDate(draft.계약일)} · 수임비 {formatWon(draft.수임비)} · 메모 {draft.계약비고.trim() ? "있음" : "없음"} <DisclosureChevron /></span><span data-payment-contract-caret aria-hidden="true" className="hidden"><DisclosureChevron /></span>
                 </summary>
-                <div className="space-y-2 border-t border-slate-100 p-3"><LinkedFieldsEditor cp={cp} initiallyEditing compactMobile={inline} /><label className="block text-xs font-medium text-slate-600">비고<textarea rows={2} data-payment-draft-input value={draft.계약비고} onChange={(e) => stageDraft((d) => ({ ...d, 계약비고: e.target.value }))} placeholder="계약 관련 특약·지급 조건" className="mt-1 w-full resize-y rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-blue-500 focus:outline-none"/></label></div>
+                <div className="space-y-2 border-t border-slate-100 p-3"><LinkedFieldsEditor cp={cp} initiallyEditing compactMobile={inline} /><label className="block text-xs font-medium text-slate-600">계약 메모<textarea rows={2} data-payment-draft-input value={draft.계약비고} onChange={(e) => stageDraft((d) => ({ ...d, 계약비고: e.target.value }))} placeholder="계약 관련 특약·지급 조건" className="mt-1 w-full resize-y rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-blue-500 focus:outline-none"/></label></div>
               </details>
               <details className="group rounded-lg border border-slate-200 bg-white">
                 <summary className="disclosure-summary payment-sticky-title flex cursor-pointer list-none items-center justify-between rounded-lg bg-white group-open:rounded-b-none px-3 py-2 text-sm font-bold text-slate-800"><span>📋 서류·진행 체크</span><span className="text-xs font-normal text-slate-500">{docsDone} / {TOTAL_CHECKBOXES} <DisclosureChevron /></span></summary>

@@ -1,4 +1,5 @@
-import { METRIC_LABEL, type MetricKey } from "@/types";
+import type { MetricKey } from "@/types";
+import { DAILY_METRIC_LABEL } from "../_lib/channel-meta";
 import type { ChannelDailyRowMetrics } from "@/service";
 const KEYS: MetricKey[] = ["production", "inflow", "contactProgress", "meetingReservation"];
 export default function MetricComparison({ before, after }: {
@@ -10,7 +11,7 @@ export default function MetricComparison({ before, after }: {
       <table className="w-full text-center text-xs tabular-nums">
         <thead className="bg-slate-50 text-slate-500"><tr>
           <th scope="col" className="p-2">채널 숫자</th>
-          {KEYS.map((k) => <th scope="col" key={k}>{METRIC_LABEL[k]}</th>)}
+          {KEYS.map((k) => <th scope="col" key={k}>{DAILY_METRIC_LABEL[k]}</th>)}
         </tr></thead>
         <tbody>
           <tr><th scope="row" className="p-2 font-medium">저장 전</th>

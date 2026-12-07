@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Todo, TodoRecordKind } from "@/types";
+import AppToast from "@/components/ui/AppToast";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 import TimeSelectPair from "@/components/ui/TimeSelectPair";
 import { newTodoOperationId, useCreateTodo, usePatchTodo, useRemoveTodo } from "@/query/todos-hooks";
 import { useFocusScroll } from "@/lib/hooks/useFocusScroll";
 import TodoFormModal, { seedFromTodo, type TodoDraftSeed } from "./TodoFormModal";
 import TodoRow from "./TodoRow";
+import { useUndoableTodoRemove } from "./useUndoableTodoRemove";
 
 const SLOT_ACCENT = {
   emerald: { shell: "border-emerald-300 bg-emerald-100", active: "bg-emerald-600" },
@@ -58,6 +61,12 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
   const { ref: focusedRef, ring } = useFocusScroll<HTMLDivElement>(focusActive);
   const accent = SLOT_ACCENT[accentFamily];
   const canAdd = !!effective && !!title.trim() && !create.isPending;
+  // 지우기는 5초 되돌리기 — 그동안 줄만 숨기고, 시간이 지나면 서버에서 지운다.
+  const removal = useUndoableTodoRemove(
+    (t, { onError }) => remove.mutate({ contractRef, id: t.id }, { onError }),
+    () => setError("지우지 못했어요. 다시 눌러 주세요."),
+  );
+  const shown = todos.filter((t) => !removal.hidden(t.id));
 
   useEffect(() => {
     if (!freshId) return;
@@ -98,7 +107,7 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
     <div className={`rounded-lg border border-dashed p-2.5 ${accent.shell}`}>
       <div className="mb-1.5 text-xs font-bold text-slate-700">할 일</div>
       {/* 목록은 흰 판 하나 + 줄 구분선(상자 다이어트: 기록마다 상자를 치지 않는다). */}
-      {todos.length > 0 && <div className="fx-stagger mb-2 divide-y divide-slate-100 overflow-hidden rounded-md bg-white ring-1 ring-slate-200">{todos.map((t) => (
+      {shown.length > 0 && <div className="fx-stagger mb-2 divide-y divide-slate-100 overflow-hidden rounded-md bg-white ring-1 ring-slate-200">{shown.map((t) => (
         <TodoRow
           key={t.id}
           ref={t.id === focusId ? focusedRef : undefined}
@@ -112,13 +121,13 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
           onCreateNext={effective ? (nextTitle, nextDate) => createNext(t, nextTitle, nextDate) : undefined}
           onEdit={() => setEditTodo(t)}
           onAssignSlot={() => { if (slot) patch.mutate({ contractRef, id: t.id, partial: { slot } }); }}
-          onRemove={() => remove.mutate({ contractRef, id: t.id })}
+          onRemove={() => removal.request(t)}
         />
       ))}</div>}
       {/* 추가 칸 2줄(2026-10-27 belie 「칸 사용이 주먹구구」): 1줄 Todo/History + 제목, 2줄 날짜(요일까지 보이게)·시각·추가·자세히(2026-11-11). 좁으면 버튼이 다음 줄로. */}
       <form className="flex min-w-0 flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); void quickAdd(); }}>
         <div className="flex min-w-0 items-center gap-1.5">
-        <div className="flex shrink-0 rounded-md bg-white p-0.5 ring-1 ring-slate-200">{(["todo", "history"] as TodoRecordKind[]).map((k) => <button type="button" key={k} onClick={() => pickKind(k)} aria-pressed={kind === k} className={`hit-44-y h-7 rounded px-2 text-px-11 font-bold pc:h-8 ${kind === k ? `${accent.active} text-white` : "text-slate-500"}`}>{k === "todo" ? "Todo" : "History"}</button>)}</div>
+        <div className="flex shrink-0 rounded-md bg-white p-0.5 ring-1 ring-slate-200">{(["todo", "history"] as TodoRecordKind[]).map((k) => <button type="button" key={k} onClick={() => pickKind(k)} aria-pressed={kind === k} className={`hit-44-y h-7 rounded px-2 text-px-11 font-bold pc:h-8 ${kind === k ? `${accent.active} text-white` : "text-slate-500"}`}>{k === "todo" ? "할 일" : "한 일"}</button>)}</div>
         <input ref={titleRef} aria-label="기록 제목" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={effective ? (kind === "todo" ? "할 일" : "한 일") : "진행기관 먼저 입력"} disabled={!effective} autoComplete="off" enterKeyHint="done" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-xs focus:border-blue-500 focus:outline-none disabled:bg-slate-100 pc:h-9"/>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -129,6 +138,15 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
         </div>
       </form>
       {error && <p role="alert" className="mt-1 text-px-11 font-medium text-red-600">{error}</p>}
+      {removal.pending && createPortal(
+        <AppToast>
+          <span className="flex max-w-full items-center gap-3">
+            <span className="min-w-0 truncate">「{removal.pending.제목}」 지웠어요</span>
+            <button type="button" onClick={removal.undo} className="-my-3 -mr-3 min-h-11 shrink-0 rounded-lg px-3 font-bold text-amber-300 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">되돌리기</button>
+          </span>
+        </AppToast>,
+        document.body,
+      )}
       {editTodo && <TodoFormModal contractRef={contractRef} institutionRef={editTodo.institutionRef || effective} slot={slot} companyName={companyName} initial={seedFromTodo(editTodo)} editing={editTodo} onClose={() => setEditTodo(null)}/>}
       {seed && <TodoFormModal contractRef={contractRef} institutionRef={effective} slot={slot} companyName={companyName} initial={seed} onClose={() => { setSeed(null); resetDraft(); }}/>}
     </div>

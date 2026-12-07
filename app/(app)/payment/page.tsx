@@ -25,7 +25,7 @@ import { companyStage, isLongTermContract, movedToLongTerm, stagePatch, type Com
 import { slotsOf } from "@/lib/analytics/contract-slots";
 import LongTermFold, { usePaymentLongTermOpen } from "./_components/LongTermFold";
 import LongTermToggle from "./_components/LongTermToggle";
-import PostDeleteNavModal, { type PostDeleteNavTarget } from "./_components/PostDeleteNavModal";
+import PostDeleteNavModal, { meetingCardHref, type PostDeleteNavTarget } from "./_components/PostDeleteNavModal";
 import {
   usePatchContractPayment,
   useRemoveContractPayment,
@@ -42,15 +42,14 @@ import PaymentPerformanceSummary from "./_components/PaymentPerformanceSummary";
 import TerminationModal from "./_components/TerminationModal";
 import DeleteConfirmModal from "./_components/DeleteConfirmModal";
 import TerminationArchive from "./_components/TerminationArchive";
-import PriorContractSection from "./_components/PriorContractSection";
 import StandaloneCompanyAdd from "./_components/StandaloneCompanyAdd";
 import CompanySearchBar from "./_components/CompanySearchBar";
-import PaymentSortControl from "./_components/PaymentSortControl";
+import PaymentSortControl, { usePaymentSort } from "./_components/PaymentSortControl";
 import PaymentListModeTabs from "./_components/PaymentListModeTabs";
 import useMasterPaneWidth, { MASTER_PANE_MIN_WIDTH } from "./_components/useMasterPaneWidth";
 import DetailSplitToggle from "./_components/DetailSplitToggle";
 import usePaymentFocus, { paymentCompanyDetailLabel, usePaymentFocusSelection } from "./_components/usePaymentFocus";
-import { buildCompanyWorkItems, companyKeyOfRow, sortCompanyWorkItems, type CompanyWorkItem, type PaymentSortKey } from "./_lib/company-work-view";
+import { buildCompanyWorkItems, companyKeyOfRow, sortCompanyWorkItems, type CompanyWorkItem } from "./_lib/company-work-view";
 import TopHeader from "@/components/TopHeader";
 import FirstStepTourOffer from "@/components/onboarding/FirstStepTourOffer";
 import DriveLinkBar from "./_components/DriveLinkBar";
@@ -89,7 +88,8 @@ export default function PaymentPage() {
   const [selection, dispatch] = useReducer(paymentSelectionReducer, INITIAL_PAYMENT_SELECTION);
   const { listMode, query: companyQuery, workKey: selectedWorkKey, companyKey: selectedCompanyKey, row: selectedRow, focusId: focusRequestId, detailExpanded: mobileDetailExpanded } = selection;
   const setCompanyQuery = (value: string) => dispatch({ type: "query", value });
-  const [sortKey, setSortKey] = useState<PaymentSortKey>("date-asc");
+  /** 기본 = 최근 계약순, 고른 정렬은 기기에 기억(새 계약이 맨 아래에 묻히지 않게). */
+  const [sortKey, setSortKey] = usePaymentSort();
   /** 장기관리 업체는 목록 맨 아래 접힌 묶음(2026-10-31) — 펼침은 기기에 기억. */
   const [longTermPref, setLongTermPref] = usePaymentLongTermOpen();
   const [toast, setToast] = useState("");
@@ -120,7 +120,7 @@ export default function PaymentPage() {
   const { masterWidth, setMasterWidth, beginResize } = useMasterPaneWidth(workspaceRef);
   const [detailLeftPct, setDetailLeftPct] = useState(60);
 
-  const { safeFocusTodoId, companyOnlyTodoFocus, focusPayment, clearPaymentFocus } = usePaymentFocus(list.data?.rows, isPc);
+  const { safeFocusTodoId, companyOnlyTodoFocus, focusPayment, clearPaymentFocus, arrivalRow } = usePaymentFocus(list.data?.rows, isPc);
   const focusNotice = companyOnlyTodoFocus ? <p role="status" className="px-4 py-2 text-xs text-amber-800">할 일의 연결 진행건을 확인해 주세요. 기관이 일치하는 진행건을 직접 선택할 수 있어요.</p> : null;
   usePaymentFocusSelection(focusPayment, (target) => {
     dispatch({ type: "focusTarget", row: target.row, companyKey: companyKeyOfRow(list.data?.rows, target.row) });
@@ -186,6 +186,7 @@ export default function PaymentPage() {
         setPostDeleteNav({
           미팅날짜: res.미팅날짜,
           업체명: target.label,
+          meetingId: res.meetingId,
         });
         showToast(`삭제 + ${res.cascade ?? "cascade"} ✓`);
       } else {
@@ -333,6 +334,11 @@ export default function PaymentPage() {
                 />
               </> : null;
   const standaloneAdd = <StandaloneCompanyAdd listMode={listMode} className={isPc ? "px-2 pt-2" : "mb-3"} onCreated={(row) => guardedNav(() => { clearPaymentFocus(); dispatch({ type: "created", row }); window.setTimeout(() => { const b = document.querySelector<HTMLElement>(`[data-row="${row}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); }, 80); })} />;
+  // 검색 칸 — 폰(MobileTools)·PC(CompanySearchBar)가 같은 값, 정렬 칩도 한 벌.
+  const byCompany = listMode === "company";
+  const searchProps = { value: companyQuery, onChange: (v: string) => guardedNav(() => setCompanyQuery(v)), matchCount: byCompany ? companyItems.length : institutionVisible.length,
+    total: institutionItems.length, placeholder: byCompany ? "업체명 검색" : "기관·상품·업체 검색", unit: byCompany ? "개 항목" : "건 진행", matchUnit: byCompany ? "개 항목" : "건" };
+  const sortControl = <PaymentSortControl value={sortKey} onChange={(k) => guardedNav(() => setSortKey(k))} showSort={byCompany} />;
   return (
     <>
       <div data-payment-desktop-shell className="min-[1280px]:flex min-[1280px]:h-[100dvh] min-[1280px]:min-h-0 min-[1280px]:flex-col min-[1280px]:overflow-clip">
@@ -358,25 +364,15 @@ export default function PaymentPage() {
           }}
         />
 
-        {isPc ? <DriveLinkBar /> : <MobileTools value={companyQuery} onChange={(v) => guardedNav(() => setCompanyQuery(v))} onNews={() => guardedNav(() => router.push("/payment/news"))}
-          matchCount={listMode === "company" ? companyItems.length : institutionVisible.length} total={institutionItems.length}
-          placeholder={listMode === "company" ? "업체명 검색" : "기관·상품·업체 검색"} unit={listMode === "company" ? "개 항목" : "건 진행"} matchUnit={listMode === "company" ? "개 항목" : "건"} />}
-        {isPc && <PriorContractSection />}
-        {/* 업체 검색·정렬: PC에서는 한 줄, 모바일에서는 기존 순서. */}
-        {!list.isLoading && !list.isError && rows.length > 0 && (
-          <div className="mb-3 space-y-2 min-[1280px]:mb-2 min-[1280px]:flex min-[1280px]:items-center min-[1280px]:gap-3 min-[1280px]:space-y-0">
-            {isPc && <CompanySearchBar
-              value={companyQuery}
-              onChange={(v) => guardedNav(() => setCompanyQuery(v))}
-              matchCount={listMode === "company" ? companyItems.length : institutionVisible.length}
-              total={institutionItems.length}
-              placeholder={listMode === "company" ? "업체명 검색" : "기관·상품·업체 검색"}
-              unit={listMode === "company" ? "개 항목" : "건 진행"}
-              matchUnit={listMode === "company" ? "개 항목" : "건"}
-            />}
-            <PaymentSortControl value={sortKey} onChange={(k) => guardedNav(() => setSortKey(k))} showSort={listMode === "company"} />
+        {isPc ? <DriveLinkBar /> : <MobileTools {...searchProps} onNews={() => guardedNav(() => router.push("/payment/news"))} />}
+        {/* 업체 검색·정렬: PC 는 아래 작업판과 같은 칸 나눔 — 검색은 목록 칸 폭(업체/진행기관 상자와 양끝 맞춤),
+            정렬 칩은 오른쪽 상세(2뎁스) 상자 왼쪽 끝에서 시작(belie 2026-12-06). 목록 칸을 끌어 넓히면 함께 움직인다. 모바일은 기존 순서. */}
+        {!list.isLoading && !list.isError && rows.length > 0 && (isPc ? (
+          <div className="mb-2 grid items-center" style={{ gridTemplateColumns: `${masterWidth}px 8px minmax(0, 1fr)` }}>
+            <div className="min-w-0 px-1.5 [&>div]:mb-0"><CompanySearchBar {...searchProps} /></div>
+            <div className="col-start-3 min-w-0">{sortControl}</div>
           </div>
-        )}
+        ) : <div className="mb-3">{sortControl}</div>)}
 
         {/* 리스트 */}
         {list.isLoading ? null : list.isError ? (
@@ -402,12 +398,12 @@ export default function PaymentPage() {
               ) : listMode === "company" ? <>{activeCompanyItems.length > 0 && <ContractListTable grants={grants}
                 items={activeCompanyItems} activityState={activityState}
                 selectedKey={selectedCompany?.key ?? null} onSelect={selectCompany}
-                highlight={companyQuery}
+                highlight={companyQuery} arrivalRow={arrivalRow}
                 courseStartISO={courseStartISO}
               />}<LongTermFold count={longCompanyItems.length} open={longTermOpen} onToggle={toggleLongTerm}><ContractListTable grants={grants}
                 items={longCompanyItems} startIndex={activeCompanyItems.length} activityState={activityState}
                 selectedKey={selectedCompany?.key ?? null} onSelect={selectCompany}
-                highlight={companyQuery} courseStartISO={courseStartISO}
+                highlight={companyQuery} courseStartISO={courseStartISO} arrivalRow={arrivalRow}
               /></LongTermFold></> : <><InstitutionWorkList groups={institutionGroups} selectedKey={selectedWork?.key ?? null} onSelect={selectWork} />
               <LongTermFold label="장기관리 진행건" unit="건" count={longInstitutionCount} open={longTermOpen} onToggle={toggleLongTerm}><InstitutionWorkList groups={longInstitutionGroups} selectedKey={selectedWork?.key ?? null} onSelect={selectWork} /></LongTermFold></>}
               {archivedRows.length > 0 && <div className="px-2 pt-2"><TerminationArchive contracts={archivedRows} /></div>}
@@ -466,7 +462,7 @@ export default function PaymentPage() {
                 items={items} startIndex={long ? activeCompanyItems.length : 0} selectedKey={selectedCompanyKey} onSelect={selectCompany}
                 activityState={activityState} detailExpanded={mobileDetailExpanded}
                 onToggleDetail={() => dispatch({ type: "toggleDetail" })}
-                highlight={companyQuery} courseStartISO={courseStartISO}
+                highlight={companyQuery} courseStartISO={courseStartISO} arrivalRow={arrivalRow}
                 renderDetail={mobileCompanyDetail} />;
               return long ? <LongTermFold key="long" count={longCompanyItems.length} open={longTermOpen} onToggle={toggleLongTerm}>{list}</LongTermFold> : items.length > 0 && list;
             })}</>}
@@ -491,7 +487,7 @@ export default function PaymentPage() {
       )}
 
       {/* 삭제 후 바로가기 팝업 — 2026-05-17 [3] (PostDeleteNavModal 로 분리, 500줄 캡) */}
-      {postDeleteNav && <PostDeleteNavModal target={postDeleteNav} onClose={() => setPostDeleteNav(null)} onGo={() => { setPostDeleteNav(null); router.push("/schedule"); }} />}
+      {postDeleteNav && <PostDeleteNavModal target={postDeleteNav} onClose={() => setPostDeleteNav(null)} onGo={() => { setPostDeleteNav(null); router.push(meetingCardHref(postDeleteNav)); }} />}
     </>
   );
 }

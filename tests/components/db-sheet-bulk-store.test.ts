@@ -65,7 +65,7 @@ describe("bulk delete goes straight to the trash (2026-10-26)", () => {
   });
   it("keeps blocked rows and rows whose delete fails, with the reason", async () => {
     const { store } = setup([lead(0), lead(1)], (b) => {
-      if (b.action === "delete-preview" && b.id === ids[1]) return { impact: { inflow: 0, contacts: 0, meetings: 0, rows: [], blockedReason: "미팅이 남아 있어요. STEP 3에서 먼저 확인해 주세요." } };
+      if (b.action === "delete-preview" && b.id === ids[1]) return { impact: { inflow: 0, contacts: 0, meetings: 0, rows: [], blockedReason: "미팅이 남아 있어요. STEP 2 일정·계약에서 먼저 확인해 주세요." } };
       if (b.action === "delete") throw new Error("동시 수정");
       return undefined;
     });
@@ -96,7 +96,7 @@ describe("bulk supplier change (2026-10-26)", () => {
     const out = await store.bulkSupplier([ids[0]!, ids[1]!, ids[2]!], { channel: "매입DB", supplier: "가상공급처" });
     expect(out.done).toBe(1);
     expect(out.unchanged).toBe(1);
-    expect(out.blocked).toEqual([{ id: ids[2], company: "예시상사2", reason: "미팅이 연결돼 유형은 STEP 3 일정·계약에서 바꿔 주세요" }]);
+    expect(out.blocked).toEqual([{ id: ids[2], company: "예시상사2", reason: "미팅이 잡혀 있어 유형을 바꿀 수 없어요" }]);
     const saves = calls.filter((c) => c.action === "save") as unknown as { lead: { id: string; channel: string; supplier: string } }[];
     expect(saves.map((c) => [c.lead.id, c.lead.channel, c.lead.supplier])).toEqual([[ids[0], "매입DB", "가상공급처"], [ids[2], "직접생산", "가상공급처"]]);
   });

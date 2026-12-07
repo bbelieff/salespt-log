@@ -1,14 +1,11 @@
 /**
- * PaymentSlotForm v2 — 1 분할수납 슬롯 입력 (6 필드).
+ * PaymentSlotForm v3 — 1 분할수납 슬롯 입력.
  * 시트 매핑: M~R (수납1) / S~X (수납2) / Y~AD (수납3)
  *
- * 필드: 진행기관 / 진행률(dropdown) / 현황 / 승인금액(원) / 수납액(원) / 수납일
- *
- * v9 prototype 매칭:
+ * 펼친 순서(3STEP 개편 — 폰에서 수납액을 적으려면 할 일 목록 아래까지 내려가야 했다):
+ *   승인금액·수납일·수납액 → 진행률·현황(진행률은 이 칸 하나만) → 진행기관·진행상품 → 메모 → 할 일.
  *   - 슬롯별 색상 (1=emerald / 2=blue / 3=violet)
- *   - 진행도 볼륨바 (5등분 클릭 — 0/20/40/60/80/100%)
  *   - 천 단위 콤마 input + 커서 위치 보정
- *   - 동일 % 재클릭 시 0% 토글
  */
 "use client";
 
@@ -37,9 +34,6 @@ const SLOT_STYLES = {
     pctText: "text-emerald-700",
     chip: "bg-emerald-100 text-emerald-800",
     chipFull: "bg-emerald-600 text-white",
-    segLow: "bg-emerald-300",
-    segMid: "bg-emerald-500",
-    segHigh: "bg-emerald-700",
   },
   2: {
     name: "진행 2",
@@ -49,9 +43,6 @@ const SLOT_STYLES = {
     pctText: "text-blue-700",
     chip: "bg-blue-100 text-blue-800",
     chipFull: "bg-blue-700 text-white",
-    segLow: "bg-blue-300",
-    segMid: "bg-blue-500",
-    segHigh: "bg-blue-700",
   },
   3: {
     name: "진행 3",
@@ -61,9 +52,6 @@ const SLOT_STYLES = {
     pctText: "text-violet-700",
     chip: "bg-violet-100 text-violet-800",
     chipFull: "bg-violet-600 text-white",
-    segLow: "bg-violet-300",
-    segMid: "bg-violet-500",
-    segHigh: "bg-violet-700",
   },
 } as const;
 
@@ -77,21 +65,8 @@ function progressToPct(p: Progress): number {
   return parseInt(p, 10) || 0;
 }
 
-function pctToProgress(pct: number): Progress {
-  if (pct === 0) return "";
-  return `${pct}%` as Progress;
-}
-
 /** 진행건 색 — 1·2·3 색을 4번부터 되풀이한다(진행건 개수 제한 없음, 2026-10-31). */
 const styleOf = (slotIdx: number) => SLOT_STYLES[(((slotIdx - 1) % 3) + 1) as 1 | 2 | 3];
-
-function getSegClass(slotIdx: number, pct: number): string {
-  if (pct === 0) return "bg-slate-300";
-  const s = styleOf(slotIdx);
-  if (pct <= 40) return s.segLow;
-  if (pct <= 80) return s.segMid;
-  return s.segHigh;
-}
 
 interface Props {
   slotId?: string;
@@ -142,14 +117,10 @@ export default function PaymentSlotForm({
 }: Props) {
   const style = styleOf(index);
   const pct = progressToPct(slot.진행률);
-  const fillClass = getSegClass(index, pct);
   const chipClass = pct >= 100 ? style.chipFull : style.chip;
 
   const set = <K extends keyof PaymentSlot>(key: K, value: PaymentSlot[K]) =>
     onChange({ ...slot, [key]: value });
-
-  // 5등분 클릭 영역 (각 영역 = 20%, 동일 % 재클릭 시 0%)
-  const segments = [20, 40, 60, 80, 100] as const;
 
   // 진행건은 모두 접힌 채 시작(2026-10-27·31 belie 「실무진행은 다 접어 놓기」 — 비어 있는 진행건도 접힘).
   // 예외(autoOpen): 캘린더·알림으로 찾아온 진행건, 방금 「진행 추가」로 만든 진행건(바로 적어야 하므로 — ContractSlots).
@@ -231,119 +202,75 @@ export default function PaymentSlotForm({
       </div>
 
       {open && (
-        <div className="card-open-anim">
-
-
-      {/* 진행도 볼륨바 (5등분 클릭) */}
-      <div className={`mb-3 ${halted ? "opacity-60" : ""}`} data-halted={halted || undefined}>
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-xs text-slate-500">진행도</span>
-          {halted ? <span className={HALTED_BADGE}>중도중지</span> : waiting ? <WaitBadge slot={slot} /> : <span className={`text-xs font-semibold ${pctColor}`}>{pct}%</span>}
-        </div>
-        <div className="relative h-3 overflow-hidden rounded-full bg-slate-200">
-          <div
-            className={`absolute inset-y-0 left-0 rounded-full ${fillClass}`}
-            style={{
-              width: `${pct}%`,
-              transition: "width 0.3s ease-out",
-            }}
-          />
-          <div className="absolute inset-0 flex">
-            {segments.map((target) => {
-              const next = pct === target ? 0 : target;
-              return (
-                <button
-                  key={target}
-                  type="button"
-                  onClick={() => set("진행률", pctToProgress(next))}
-                  className="flex-1 transition-colors hover:bg-white/30"
-                  aria-label={`진행도 ${target}%`}
-                  title={`${target}%`}
-                />
-              );
-            })}
+        <div className="card-open-anim space-y-1.5">
+          {/* 돈 칸이 맨 위 — 펼치자마자 수납을 적는다. 430px 미만은 두 칸씩(잘림 방지 2026-11-07). */}
+          <div data-payment-slot-money className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-2 lg:grid-cols-3">
+            <FieldMoney
+              label="승인금액 (원)"
+              value={slot.승인금액}
+              placeholder="3,000,000"
+              onChange={(v) => set("승인금액", v)}
+            />
+            <FieldDate
+              label="수납일"
+              value={slot.수납일}
+              onChange={(v) => set("수납일", v)}
+            />
+            <FieldMoney
+              label="수납액 (원)"
+              value={slot.수납액}
+              placeholder="2,000,000"
+              onChange={(v) => set("수납액", v)}
+            />
           </div>
-        </div>
-        <div className="mt-1 flex justify-between px-0.5 text-px-11 text-slate-400">
-          <span>0</span>
-          <span>20</span>
-          <span>40</span>
-          <span>60</span>
-          <span>80</span>
-          <span>100</span>
-        </div>
-      </div>
+          {/* 진행률은 여기 한 곳(옛 진행도 막대는 같은 값을 두 번 보여 줘 뺐다). 중도중지·조건 대기도 이 칸에서. */}
+          <div className="grid grid-cols-2 gap-2">
+            <FieldSelect
+              label="진행률"
+              value={slot.진행률}
+              options={PROGRESS_OPTIONS}
+              onChange={(v) => onChange(v === WAITING_PROGRESS ? { ...slot, 진행률: v, 대기기간: slot.대기기간 ?? "단기" } : { ...slot, 진행률: v as Progress })}
+            />
+            <FieldText
+              label="현황"
+              value={slot.현황}
+              placeholder="예: 실사 진행 중"
+              onChange={(v) => set("현황", v)}
+            />
+          </div>
+          {waiting && <ProgressWaitFields slot={slot} onChange={(patch) => onChange({ ...slot, ...patch })} />}
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,3.5fr)_minmax(0,6.5fr)]">
+            <FieldCombo label="진행기관" value={slot.진행기관} placeholder="예: 소진공" options={institutionOptions ?? []} onChange={(v) => set("진행기관", v)}/>
+            <FieldText label="진행상품" value={slot.진행상품} placeholder="예: 혁신성장촉진자금 일반형" onChange={(v) => set("진행상품", v)}/>
+          </div>
+          <FieldTextarea
+            label="메모"
+            value={slot.메모}
+            placeholder="이 기관 진행 메모"
+            onChange={(v) => set("메모", v)}
+          />
+          {/* ToDo 섹션 (Scope 2) — 맨 아래, 이 기관(슬롯) 단위.
+              키는 저장본(cp) 진행기관 — draft(미저장)가 아니라 저장값과만 묶음.
 
-      {/* 입력 필드 — 2026-05-17 재구성:
-          진행기관 → 메모 → (진행률 + 진행내용) → (승인금액 + 수납일 + 수납액). 430px 미만은 두 칸씩(잘림 방지 2026-11-07). */}
-      <div className="space-y-1.5">
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,3.5fr)_minmax(0,6.5fr)]">
-          <FieldCombo label="진행기관" value={slot.진행기관} placeholder="예: 소진공" options={institutionOptions ?? []} onChange={(v) => set("진행기관", v)}/>
-          <FieldText label="진행상품" value={slot.진행상품} placeholder="예: 혁신성장촉진자금 일반형" onChange={(v) => set("진행상품", v)}/>
-        </div>
-        <FieldTextarea
-          label="메모"
-          value={slot.메모}
-          placeholder="이 기관 진행 메모"
-          onChange={(v) => set("메모", v)}
-        />
-        {/* ToDo 섹션 (Scope 2) — 메모와 진행률 사이, 이 기관(슬롯) 단위.
-            키는 저장본(cp) 진행기관 — draft(미저장)가 아니라 저장값과만 묶음.
-
-            2026-09-19: 공백만 달라도 ToDo 가 통째로 사라지던 것을 고쳤다 — 실제 사고.
-            슬롯 진행기관이 「신용보증기금 」(끝 공백 1개), ToDo 는 「신용보증기금」이라
-            `===` 가 어긋나 탭에서 안 보였다. 캘린더는 날짜로만 보니 계속 보여서
-            「캘린더엔 뜨는데 탭엔 안 뜬다」가 됐다. 눈에 보이지도 않는 차이로 기록이
-            사라지면 안 되므로 `sameInstitution` 으로 **양끝 공백을 무시하고** 비교한다. */}
-        {contractRef && (
-          <TodoSection
-            accentFamily={style.family}
-            contractRef={contractRef}
-            institutionRef={savedInstitution ?? ""}
-            draftInstitution={slot.진행기관}
-            companyName={companyName ?? ""}
-            onEnsureSaved={onEnsureSaved}
-            focusId={focusTodoId}
-            slot={index}
-            todos={slotTodos}
-            ambiguousIds={savedContract ? new Set((todos ?? []).filter((t) => todoSlotOf(savedContract, t).ambiguous).map((t) => t.id)) : undefined}
-          />
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <FieldSelect
-            label="진행률"
-            value={slot.진행률}
-            options={PROGRESS_OPTIONS}
-            onChange={(v) => onChange(v === WAITING_PROGRESS ? { ...slot, 진행률: v, 대기기간: slot.대기기간 ?? "단기" } : { ...slot, 진행률: v as Progress })}
-          />
-          <FieldText
-            label="현황"
-            value={slot.현황}
-            placeholder="예: 실사 진행 중"
-            onChange={(v) => set("현황", v)}
-          />
-        </div>
-        {waiting && <ProgressWaitFields slot={slot} onChange={(patch) => onChange({ ...slot, ...patch })} />}
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 lg:grid-cols-3">
-          <FieldMoney
-            label="승인금액 (원)"
-            value={slot.승인금액}
-            placeholder="3,000,000"
-            onChange={(v) => set("승인금액", v)}
-          />
-          <FieldDate
-            label="수납일"
-            value={slot.수납일}
-            onChange={(v) => set("수납일", v)}
-          />
-          <FieldMoney
-            label="수납액 (원)"
-            value={slot.수납액}
-            placeholder="2,000,000"
-            onChange={(v) => set("수납액", v)}
-          />
-        </div>
-      </div>
+              2026-09-19: 공백만 달라도 ToDo 가 통째로 사라지던 것을 고쳤다 — 실제 사고.
+              슬롯 진행기관이 「신용보증기금 」(끝 공백 1개), ToDo 는 「신용보증기금」이라
+              `===` 가 어긋나 탭에서 안 보였다. 캘린더는 날짜로만 보니 계속 보여서
+              「캘린더엔 뜨는데 탭엔 안 뜬다」가 됐다. 눈에 보이지도 않는 차이로 기록이
+              사라지면 안 되므로 `sameInstitution` 으로 **양끝 공백을 무시하고** 비교한다. */}
+          {contractRef && (
+            <TodoSection
+              accentFamily={style.family}
+              contractRef={contractRef}
+              institutionRef={savedInstitution ?? ""}
+              draftInstitution={slot.진행기관}
+              companyName={companyName ?? ""}
+              onEnsureSaved={onEnsureSaved}
+              focusId={focusTodoId}
+              slot={index}
+              todos={slotTodos}
+              ambiguousIds={savedContract ? new Set((todos ?? []).filter((t) => todoSlotOf(savedContract, t).ambiguous).map((t) => t.id)) : undefined}
+            />
+          )}
         </div>
       )}
     </div>

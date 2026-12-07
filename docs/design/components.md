@@ -565,7 +565,7 @@ function getTimeValue(hourId, minuteId) {
 
 ### 메뉴 서랍 (1024px 미만) — 사이드탭 하나 (ADR-0036, 2026-11-07)
 
-> 결정: [ADR-0036](../decisions/0036-mobile-nav-drawer.md). 하단 TabBar 는 (app) 셸에서 렌더하지 않는다 — 아래 「Bottom Navigation」은 4단계 정의(`NAV_STEPS`)·아이콘의 정본으로만 남는다.
+> 결정: [ADR-0036](../decisions/0036-mobile-nav-drawer.md). 하단 TabBar 는 (app) 셸에서 렌더하지 않는다 — 아래 「Bottom Navigation」은 영업 3단계 정의(`NAV_STEPS`, ADR-0040)·아이콘의 정본으로만 남는다.
 
 - **같은 컴포넌트**: `components/desktop/DesktopNav.tsx`. PC(1024px+)는 본문을 밀고 붙어 있음(접기·펼치기, 224px/68px). 1024px 미만은 `fixed` 서랍 `w-72 max-w-[85vw]`, **본문을 덮는다**(`z-[61]`, 덮개 `bg-slate-900/40 z-[60]`).
 - **닫힘 = 안 보임**: `invisible -translate-x-full`(초점도 안 감). 열림 200ms ease-out 미끄러짐, 움직임 줄이기 설정이면 바로.
@@ -585,7 +585,7 @@ function getTimeValue(hourId, minuteId) {
 - **접힘일 때**: 이름이 배너 탭 이름 앞으로 온다(`.banner-identity`, 「12기 ○○○ 대표님 ›」, 180ms 흐려졌다 나타남). 펼치기 단추는 메뉴 첫 줄(44×44)로 내려간다.
 - **역할 전환**(두 역할 계정): 배너 오른쪽(`.banner-role`). 관리자·트레이너·폰 화면은 바뀌지 않는다.
 
-### Bottom Navigation (모바일) — 4+1 (ADR-0019) — ⚠️ ADR-0036 으로 셸에서 제외, 4단계 정의·아이콘 정본으로만 유지
+### Bottom Navigation (모바일) — 4+1 (ADR-0019) — ⚠️ ADR-0036 으로 셸에서 제외, 영업 3단계 정의·아이콘 정본으로만 유지(ADR-0040)
 
 > 정본: `docs/design/prototypes/bottom-nav-4plus1.html`. 결정: [ADR-0019](../decisions/0019-bottom-nav-4plus1.md)(4+1 구조) + [ADR-0027](../decisions/0027-bottom-nav-step-indicator.md)(STEP 배지·탭별 컬러). 변경 시 새 ADR 필요.
 
@@ -1384,11 +1384,11 @@ app/(app)/dashboard/page.tsx
 | 컴포넌트 | 역할 / Props |
 |---|---|
 | **WeekHeader** | 컨택탭 주차 네비 (이전/다음 화살표 + 7일 그리드 + 일자 클릭 = 그 day 이동) + 선택 날짜 라벨 + **주차합계 inline** (2026-05-17, WeekFunnelBar 통합). Props: `weekIndex`, `courseStart`, `selectedDate`, `todayISO`, `countsByDay?`, `weekFunnel?: { 생산, 유입, 컨택진행, 미팅예약 }`, `onPrevWeek`, `onNextWeek`, `onSelectDay`. 날짜 라벨 옆에 `주차합계 : 생산 N · 유입 N · 컨택진행 N · 미팅예약 N` 한 줄 표시 (gray/amber/indigo/green 색 강조). 별도 funnel bar 없음. |
-| **ChannelTabsAndPanel** | 4채널 전환 탭 + 패널 컨테이너. 탭 전환 시 그 채널의 4지표 폼 표시. 컨택탭 핵심 UI |
+| **ChannelTabsAndPanel** | 4채널 전환 탭 + 패널 컨테이너. 탭 전환 시 그 채널의 4지표 폼 표시. 컨택탭 핵심 UI. 2026-12-06(3STEP): `contactProgress` 화면 이름은 DB 목록과 같은 「컨택완료」(`DAILY_METRIC_LABEL`, 저장 키 그대로). `meetingsFromDbSheet` 면 미팅예약은 ＋ 없이 숫자 + [DB 목록에서 잡기]. 직접생산 기간 없음·현수막 재고 0 은 모달·토스트 대신 그 줄 amber 글자 + [생산기간 추가]/[제작목록 추가] |
 | **MeetingSlotItem** | 컨택탭 미팅 슬롯 입력 카드 (신규). Props: `slot: NewSlot` / `onSave` / `onRemove`. [등록] 시 미팅 append |
 | **MeetingPickerModal** | 미팅예약 -1 시 삭제할 미팅 선택 모달 (Phase 4). Props: `meetings` / `onPick` / `onClose`. 선택 시 cascade 삭제 2026-11-10: AppDialog 로 통일(Esc·✕·바깥 누르기로 닫힘). |
 | **LeadPickerModal** | 컨택탭 콜·지·기·소 미팅 슬롯 [발굴에서 가져오기] 피커 (lead-chain PR-3). `useDBOverview().leads`(접수일 desc·검색) 선택 시 부모가 mergeLeadDraft 프리필. Props: `onPick(lead: DBLead)` / `onClose`. matched 필터는 PR-6 2026-11-10: AppDialog 로 통일(검색 칸이 있어 바깥 누르기로는 안 닫힘, Esc·✕). |
-| **MeetingSlotList** | 컨택탭 미팅 슬롯 리스트 (page.tsx 분할, 2026-06). 저장 미팅 + 미등록 신규 슬롯을 채널 순서로 렌더. Props: `slots: SlotEntry[]`, `reservationDate`, `onPatchSaved`, `onRemoveSaved`, `onChangeNew`, `onRegisterNew`, `onRemoveNew`. |
+| **MeetingSlotList** | 컨택탭 미팅 슬롯 리스트 (page.tsx 분할, 2026-06). 저장 미팅 + 미등록 신규 슬롯을 채널 순서로 렌더. Props: `slots: SlotEntry[]`, `reservationDate`, `onPatchSaved`, `onRemoveSaved`, `onChangeNew`, `onRegisterNew`, `onRemoveNew`. `fromDbSheet`(2026-12-06) = DB 목록이 있는 기수: 제목 「미팅예약」, 빈 상태 「DB 목록에서 미팅예약을 잡으면 여기 보여요」+[DB 목록 열기]. |
 | **DirtyGuard** | **미저장 이탈 가드(전역, 2026-06-23)**. `components/DirtyGuard.tsx` — `DirtyProvider`(app/(app)/layout 에서 children+TabBar 감쌈) + 훅 `useDirtyRegister`(입력이 dirty 시 {save,discard,label} 등록)·`useGuardedNav`(인앱 이탈 래핑)·`useGuardedRouter`(TabBar 라우팅 가드)·`useSaveAllDirty`(통합 저장). dirty 면 [저장하고 이동]/[무시하고 이동]/취소 모달 + 브라우저 닫기 beforeunload. (옛 MeetingDirtyGuard 를 대체 — 2026-10-15 삭제). |
 | **SaveConfirmModal** | 컨택탭 **저장 전 확인 화면**(2026-09-03 belie). 「이렇게 기록할까요?」 — **기록하는 날짜·채널·예약된 미팅·회사명을 정확히 같은 크기**(`text-base font-bold`)로 보여주고 그날 4지표를 붙인다. 버튼 두 개: [잘못 적었어요] / [저장하기]. 덜 채운 신규 미팅이 있으면 메인 저장이 잠기며 카드별 누락 항목과 확인하기를 표시한다. 확인창에서도 저장만 잠기고 [입력 수정하기]/X로 돌아갈 수 있다. 미팅날짜=기록날짜면 그 칸은 빨강(경고만, 안 막음), 필수 미입력은 노랑이다. 새 미팅 0건이면 호출부가 아예 안 띄운다. Props: `open`, `date`, `slots: NewSlot[]`, `draft`, `saving`, `onFix`, `onSave`, `onClose`. `formatKoreanDate`·`isSlotComplete`·`CHANNEL_TEXT`(채널 4색 정적 매핑) 재수출. |
 | **RecordMoveModal** | 컨택탭 **기록 옮기기**(2026-09-03 belie). 「잘못 적었어요」에서 열리는 최대 4단계 — `어느 미팅`(2건 이상일 때만) → `무엇을`(4선다 + 선택지마다 ⟨?⟩ 로 언제 고르는지 펼침) → `어디로`(채널 칩 + 그 주 7일) → `최종 확인·저장`(양쪽 수치 비교). **각 단계에 뒤로가기**. 「같은 날짜에서 채널만 바꾸기」를 고르면 날짜 버튼이 잠긴다. 옮길 자리에 기록이 있으면 「더해집니다」, 콜·지·기·소가 끼면 유입은 원래 날짜·채널에 남고 실제로 이동하는 항목·수량만 명시(유입 제외 부분 이동). 규칙은 `_lib/record-move.ts`, 적용은 `_lib/use-record-move.ts`. Props: `open`, `fromDate`, `candidates: MoveCandidate[]`, `draft`, `onBack`, `onApply(MoveDecision)`. 2026-11-12: AppDialog(size sm) — Esc·×·바깥 누르기 = `dismiss`(고른 게 있으면 묻기, 저장 중·오류 땐 안 닫힘). |
@@ -1408,6 +1408,8 @@ app/(app)/dashboard/page.tsx
 | **BasicEditDetails** | 기본 정보 편집 폼 (액션 폼 5종 중 하나). 미팅 데이터 patch |
 | **CancelForm** | 취소 액션 폼 — 취소 사유 입력 (`업체명, 이유` 형식) |
 | **ContractForm** | 계약 액션 폼 — 수임비 + 계약조건 입력. 02 계약수납관리 row 자동 생성 트리거 |
+| **ContractHandoff** | 계약 저장 뒤 알림 카드(2026-12-06 3STEP, `app/(app)/schedule/_components/ContractHandoff.tsx`). 「계약 저장, 실무/수납에 추가됐어요」 + 「실무/수납에서 열기」 — 미팅 창이 닫혀도 이어 갈 곳이 남게 `AppToast` 자리에 띄운다. 띄우는 쪽 `useManualLinkPrompt`, 10초 뒤·✕·이동하면 닫힘. `data-board-keep` = 주간 보드 미팅 창이 닫히지 않게. Props: `handoff:{row,linked}`, `onClose` |
+| **MeetingMoreMenu** | 미팅 창 맨 아래 「더 보기(⋯)」 메뉴(2026-12-06 3STEP, `app/(app)/schedule/_components/board/MeetingMoreMenu.tsx`). 미팅 지우기처럼 드문 동작을 한곳에 — 결과가 난 미팅도 같은 자리에서 지운다. 위로 펼침, Esc·바깥 누르기로 닫힘(Esc 는 미팅 창으로 안 번짐). Props: `disabled?`, `onDelete` |
 | **DoneForm** | 완료(미팅했으나 미계약) 액션 폼 — 완료 사유 입력 |
 | **RescheduleForm** | 변경(재예약) 액션 폼 — 새 미팅 row 자동 생성 + 기존 row.previousMeetingId 보존 |
 | **AddMeetingForm** | 추가 미팅 폼 (2026-05-17 [2b]) — 완료/취소/계약 카드에서 같은 업체로 새 미팅. Props: `vendor`, `defaultDate`, `onConfirm(newDate, newTime)`, `onCancel`, `pending`. 채널/장소 동일, 상태=예약, previousMeetingId 없음 (독립 미팅). |
@@ -1436,7 +1438,8 @@ app/(app)/dashboard/page.tsx
 | **RowCard** | DB raw row 표시 카드. 클릭 시 RowForm으로 편집, 펼친 카드는 제목 줄(번호·배지 ▴)이나 × 로 접는다. 기본은 자동저장, `channel.manualSave`(콜·지·기·소)는 자동 전송 없이 「저장」 버튼으로만 저장하고 추가 폼도 「저장」으로 추가한다(2026-10-08) |
 | **RowForm** | DB raw row 입력/편집 폼 (4채널 각각 다른 필드 — DBPurchase/DBProduction/DBBanner/DBLead) |
 <!-- BannerPostingLog 폐기 — ADR-0025: 현수막 게시=생산은 컨택 게시 스테퍼가 영업관리 E 소유. -->
-| **DbNudgeBanner** | 미기록 넛지(C5) — 직접생산 종료일 지난 미완·비용 0 감지 배너(클라 빈도제어) |
+| **DbNudgeBanner** | 미기록 넛지(C5) — 직접생산 종료일 지난 미완·비용 0 감지 배너(클라 빈도제어). 2026-12-06: 생산개수 0 은 「그 기간 유입을 일별 기록에 적으면 채워져요」+ [일별 기록 열기](채널·유입·기간 첫날) |
+| **SupplierCostPanel** | 매입DB 아래 「공급처별 비용」(2026-12-06 3STEP) — 구매목록 공급처(저장 키 업체명) × DB 목록 매입DB 를 `normalizeDbSheetCompany` 로 이어 구매비·DB 수·미팅·계약·DB당·미팅당·계약당(부가세 제외·전체 기간). 계산 `_lib/supplier-cost.ts`. PC 표·폰 줄+3칸. DB 20건 이상 공급처 둘 이상일 때만 가장 싼 곳 파란 바탕·「최저」. DB 목록을 쓰지 않는 기수는 숨김 |
 
 ### 10-6. payment 탭 (`app/(app)/payment/_components/`)
 
@@ -1462,7 +1465,7 @@ D R7 PC bare 상세는 `page.tsx` 기존 제목줄의 `data-payment-pc-status-sl
 | **DeleteConfirmModal** | 계약수납 삭제 확인 모달(cascade 옵션) — page.tsx 500줄 캡으로 분리(contract-termination PR), 마크업·동작 무변경. Props: `label`, `cascadeOpt`, `onCascadeChange`, `onCancel`, `onConfirm`. 2026-11-10: AppDialog 로 통일(Esc·바깥 = 취소, [취소] 기본 초점). |
 | **TerminationArchive** | 해지 보관함 (contract-termination 스펙) — 숨김(soft delete) 해지 계약을 접힌 아코디언에서 열람. 행: 업체명·해지일·사유·반환액(읽기전용). 기본 접힘, 숨김 건 0이면 미표시. Props: `contracts: ContractPayment[]`(숨김 해지만). |
 | **nameHighlight** | (컴포넌트 아님·헬퍼 모듈) `renderNameWithHighlight`(업체명 검색어 `<mark>`)·`fmtMoney`·`fmtDate` — ContractRow 500줄 캡으로 분리. |
-| **PriorContractSection** | 모바일의 업무매뉴얼·정책자금 뉴스 외부 링크 2개. 아레나/이월 매출 보조 카드는 성과 요약과 중복되어 제거했다. Props 없음. |
+| ~~**PriorContractSection**~~ | 2026-12-06 3STEP 목업에서 삭제 — 화면에 그리지 않던 칸 정리(목업 「sort-name」). |
 | **PriorContractRegister** | 「이전 계약업체 등록」 흐름(버튼 + 2단계 모달 + 토스트). **2026-09-05 belie 요청으로 화면에서 뗐다** — 실무·수납 탭 그 자리는 업무매뉴얼(노션) 버튼이 차지. 기능은 **지우지 않고 통째로 보존**: 되살리려면 `page.tsx` 에 import 한 줄 + `<PriorContractRegister courseStartISO={courseStartISO} />` 한 줄(파일 머리말에 안내). 서버(POST /api/contract-payment/prior · lib/service/contract-payment-add.ts)는 손대지 않아 붙이는 즉시 동작한다. **이미 등록된 이월 계약 데이터는 계약 목록에 그대로 보인다.** Props: `courseStartISO`. |
 | **CheckboxList** | 6개 서류·진행 체크. 과거 `플러그이관` 값은 표시·완료 집계에서 제외. Props: `value: ContractPayment` 부분 |
 | **PaymentSlotForm** | 분할 수납 1 슬롯 입력 폼 (6필드: 진행기관/진행률/현황/승인금액/수납액/수납일). 슬롯 색 = teal/cyan/fuchsia. 진행기관·진행상품·현황·메모는 입력 중 draft만 보관하고 칸 blur 시 저장한다. 로드맵·계약 비고도 같으며 진행률·체크 선택은 기존 자동저장 유지. 실패·재시도·이탈 보호는 공유 큐를 사용한다. 2026-10-27: 모든 진행건은 접힌 채 시작(belie) — 예외 autoOpen(캘린더·알림·진행기관 목록에서 고른 진행건). 2026-10-31: 비어 있는 진행건도 접힘, 방금 「진행 추가」로 만든 진행건만 펼침(ContractSlots `added`). 업체 목록에서 대표 진행건을 자동으로 펼치던 동작 제거(page.tsx). 2026-10-28: 펼칠 때 본문이 `card-open-anim`(위에서 4px 내려오며 나타남, 0.2초). 2026-10-31: 펼친 진행건의 제목 줄(`.payment-slot-head`, 진행건 색 바탕)이 「실무진행」 제목 바로 아래에 붙어 있다 — 스크롤 중에도 어느 진행건인지 보인다. top = 제목 top + 2.25rem(PC 1.875rem), 휴대폰에서 입력 중이면 제목처럼 풀린다. 2026-10-31: 제목 줄 오른쪽에 그 진행건의 다음 할 일 배지(`WorkActivityBadge`, 목록 카드와 같은 모양) — 미완료 Todo 의 가장 이른 예정일, 지남 D+N 빨강·오늘 D0·앞으로 D-N 노랑. 미완료 Todo 가 없으면 없음. 접혀 있어도 어느 진행건을 챙길지 보인다. |
@@ -1683,7 +1686,7 @@ button:focus, input:focus, select:focus {
 - 분기는 **CSS 로만** 한다: 사이드바 `hidden pc:flex`, `TabBar` 루트 `pc:hidden`.
   둘 다 렌더되고 하나만 보인다. `window.innerWidth`·`matchMedia` 로 가르면 서버/클라이언트
   렌더가 갈려 hydration 이 깨지고 첫 화면이 깜빡인다 — **금지**.
-- 4단계(DB생산·DB관리·일정·계약·실무/수납)는 `TabBar` 가 export 하는 **`NAV_STEPS` 단일 원천**을
+- 영업 3단계(DB관리·일정·계약·실무/수납, ADR-0040 — 옛 STEP 1 DB생산은 DB관리 첫 탭)는 `TabBar` 가 export 하는 **`NAV_STEPS` 단일 원천**을
   돌려 그린다. 사이드바가 라벨·색·`match` 를 따로 정의하면 두 벌이 되어 어긋난다.
 - 이동은 `useGuardedRouter` 경유 — 사이드바도 미저장 이탈 가드를 받는다.
   그래서 `(app)/layout.tsx` 의 **`DirtyProvider` 안**에 있어야 한다.
@@ -1692,12 +1695,12 @@ button:focus, input:focus, select:focus {
   데스크탑 TabBar 는 `pc:hidden` 이라 `.desktop-shell` 스코프가 0으로 덮는다
   (중복 `pc:[--app-tabbar-height:2.5rem]` 변수 덮개는 제거됨). 각 페이지는
   자신의 작은 `pc:pb` 만 유지한다.
-- 데스크탑은 대시보드 바로 아래 캘린더, 그 아래 영업 4단계, 마지막에 업무도구를 배치한다. 축소 버튼은 224px ↔ 68px 폭을 전환하며 선택을 브라우저에 보관한다. 축소 상태에서도 각 단계의 공통 아이콘과 1~4 숫자 배지, 이동 링크의 전체 이름·키보드 접근을 유지한다.
+- 데스크탑은 대시보드 바로 아래 캘린더, 그 아래 영업 3단계, 마지막에 업무도구를 배치한다. 축소 버튼은 224px ↔ 68px 폭을 전환하며 선택을 브라우저에 보관한다. 축소 상태에서도 각 단계의 공통 아이콘과 1~3 숫자 배지, 이동 링크의 전체 이름·키보드 접근을 유지한다.
 - **업무도구 상자 제목 줄**(2026-12-03 belie): 「업무도구 · 전체 보기 ›」가 `/work-tools` 안내 페이지 링크(SideLink, 그 페이지에 있으면 흰 바탕·파랑 글자). 접힌 사이드바에서는 상자 맨 위 공구(Wrench) 아이콘 한 칸.
 - **업무도구 9개**는 영업 단계 바깥의 음영 라운드 박스로 묶는다(2026-12-03 belie: 안내 페이지와 같은 순서·묶음).
   이름·순서·묶음·주소는 `lib/config/work-tools.ts` `WORK_TOOL_GROUPS` 한 곳 — 사이드바는 종류(`internal`·`external`·`drive`)로만 그린다.
-  **메인은 영업 4단계**(2026-12-04 belie 「메인은 포스텝」): 4단계는 판 하나(`data-step-panel`, `rounded-xl border-slate-200 bg-slate-50 p-1`)에 모아 큰 행(`SideLink step` — min-h-12·text-base·늘 굵게), 지금 단계는 그 색 100 바탕(`STEP_ACTIVE`). 대시보드·캘린더·주간목표는 판 밖 보통 행 그대로.
-  업무도구는 바탕 없는 조용한 목록(위 가는 선, 회색 글자). 펼침: 묶음 이름 줄 = 버튼(색 점 + 이름 + 개수 + ›, `aria-expanded`) — 기본 닫힘, 지금 보는 도구가 든 묶음은 늘 열림, 눌러 연 묶음은 브라우저가 기억(`salespt:desktop-nav:tool-groups`). PC 마우스를 업무도구 영역에 0.15초 올리면(또는 Tab 진입) 세 묶음이 미끄러지듯 펼쳐지고(`.nav-tools-fold` — grid 0fr→1fr 220ms + 안쪽 4px 내려오며 나타남, 묶음마다 40ms 차례), 벗어나 0.3초 뒤 접힌다. 닫힌 목록은 `inert`. 터치는 누르기만, 움직임 줄이기는 높이 즉시·글자만 옅게. 묶음 색 = 쓰는 영업 단계 색(2026-12-04 belie: 준비 보라 = STEP 3 · 실무 빨강(rose) = STEP 4 · 배우기 주황), 입체 아이콘 판·안내 페이지 칩도 같은 색. 닫힘 = 점만, 펼침 = 묶음 제목 줄만 같은 색 띠(`bg-{색}-50 ring-1 ring-{색}-200`, 굵게 {색}-800)로 영역 구분(belie 「제목행만」). 축소: 도구 아이콘 전부 + 묶음 사이 같은 색 2px 선. 안내 페이지 묶음 제목은 칩(`.wt-chip[data-group]`, --ui-* 변수).
+  **메인은 영업 단계**(2026-12-04 belie 「메인은 포스텝」 → 2026-12-06 3STEP, ADR-0040): 단계는 판 하나(`data-step-panel`, `rounded-xl border-slate-200 bg-slate-50 p-1`)에 모아 큰 행(`SideLink step` — min-h-12·text-base·늘 굵게), 지금 단계는 그 색 100 바탕(`STEP_ACTIVE`). 대시보드·캘린더·주간목표는 판 밖 보통 행 그대로.
+  업무도구는 바탕 없는 조용한 목록(위 가는 선, 회색 글자). 펼침: 묶음 이름 줄 = 버튼(색 점 + 이름 + 개수 + ›, `aria-expanded`) — 기본 닫힘, 지금 보는 도구가 든 묶음은 늘 열림, 눌러 연 묶음은 브라우저가 기억(`salespt:desktop-nav:tool-groups`). PC 마우스를 업무도구 영역에 0.15초 올리면(또는 Tab 진입) 세 묶음이 미끄러지듯 펼쳐지고(`.nav-tools-fold` — grid 0fr→1fr 220ms + 안쪽 4px 내려오며 나타남, 묶음마다 40ms 차례), 벗어나 0.3초 뒤 접힌다. 닫힌 목록은 `inert`. 터치는 누르기만, 움직임 줄이기는 높이 즉시·글자만 옅게. 묶음 색 = 쓰는 영업 단계 색(2026-12-04 belie: 준비 보라 = STEP 2 · 실무 빨강(rose) = STEP 3 · 배우기 주황), 입체 아이콘 판·안내 페이지 칩도 같은 색. 닫힘 = 점만, 펼침 = 묶음 제목 줄만 같은 색 띠(`bg-{색}-50 ring-1 ring-{색}-200`, 굵게 {색}-800)로 영역 구분(belie 「제목행만」). 축소: 도구 아이콘 전부 + 묶음 사이 같은 색 2px 선. 안내 페이지 묶음 제목은 칩(`.wt-chip[data-group]`, --ui-* 변수).
 
   | 묶음 | 소탭 | 이동 | 표시 |
   |---|---|---|---|
@@ -1788,7 +1791,7 @@ DB생산은 전체 4채널 종합 바로 아래에 채널 선택을 두고, 선�
 #### DbChannelWorkspace
 채널별 DB 추가·수정 상태와 미저장 등록을 소유한다. 부모가 방문한 인스턴스를 유지하고 비활성 인스턴스는 hidden으로 숨긴다. 신규 등록 ID를 채널별로 분리한다.
 
-채널 선택(네 버튼 바로 아래 선택 채널 설명)→목록 추가 폼(닫으면 추가 버튼)→해당 채널 목록→단독채널 합계→전체 4채널 종합 순서로 읽힌다(2026-11-10). 채널 설명에는 별도 카드를 쓰지 않는다. 1440px 이상에서는 추가 폼을 왼쪽, 목록·합계를 오른쪽에 둔다(2026-11-10). 좁은 화면은 같은 DOM 순서로 한 열이다. 채널별 목록은 기본 펼침이며 제목 버튼으로 접으면 건수만 남는다. 편집 중 접기는 기존 미저장 이동 보호를 따른다. 채널 안내 배너는 작업대 뒤에 둔다. 입력 필드·자동저장·미저장 이동 보호는 유지한다.
+채널 선택(네 버튼 바로 아래 선택 채널 설명)→목록 추가 폼(닫으면 추가 버튼)→해당 채널 목록→단독채널 합계→전체 4채널 종합 순서로 읽힌다(2026-11-10). 2026-12-06(3STEP): 추가 뒤 안내는 모달 대신 추가 자리 아래 한 줄(`role="status"`, 직접생산=유입·현수막=게시만, [일별 기록 열기]·✕). 콜·지·기·소는 DB 목록이 있는 기수면 추가 폼 대신 「영업기회는 DB 목록에 등록해요」+[DB 목록에 등록](`/db-sheet?add=콜·지·기·소` → 직접 입력 창)이고 옛 영업기회는 「보기 전용」 줄(RowList `readOnly`). 매입DB 공급처 칸은 DB 목록과 같은 SupplierInput. 채널 설명에는 별도 카드를 쓰지 않는다. 1440px 이상에서는 추가 폼을 왼쪽, 목록·합계를 오른쪽에 둔다(2026-11-10). 좁은 화면은 같은 DOM 순서로 한 열이다. 채널별 목록은 기본 펼침이며 제목 버튼으로 접으면 건수만 남는다. 편집 중 접기는 기존 미저장 이동 보호를 따른다. 채널 안내 배너는 작업대 뒤에 둔다. 입력 필드·자동저장·미저장 이동 보호는 유지한다.
 
 ### 추가 비용 원장 진입
 FinanceSummaryBoxes의 별도 비용 추가하기 문구를 제거한다. 추가 비용 행 전체를 최소 44px 높이의 버튼으로 사용하고 옅은 강조 배경과 우측 화살표로 원장 진입을 안내한다. 합계 표시와 실제 비용 저장 로직은 유지한다.
@@ -1860,14 +1863,15 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
   - 글자 칸(2026-12-03): 상담메모·업체 글자 칸은 `LocalText.tsx`(`LocalTextArea`·`LocalInput`) — 치는 글자는 칸 안에만 두고 0.3초 멈추거나 칸을 떠나거나 창이 닫힐 때 한 번 넘긴다(한 글자마다 목록 전체를 다시 그려 느리던 것). 날짜·선택 칸은 그대로 바로 넘긴다.
 - DB 목록 기본 정렬(2026-12-03): `sort-rows.ts` `DEFAULT_SORT` = 도달 STEP 낮은 순(2026-12-04 belie, 12-03 「높은 순」에서 바꿈) → 같은 STEP 은 유입일 최근 순. 「기본 순서」를 고르면 받은 순서 그대로.
 - 화면 오류(2026-12-03): `app/(app)/error.tsx` — 흰 「Application error」 대신 「화면을 불러오지 못했어요」 + 새로고침·다시 시도. 배포 직후 옛 조각 파일 실패(ChunkLoadError)는 1분에 한 번 저절로 새로고침, 오류 문장은 오류신고 기록(`recordError`)에 남긴다.
-- `ContactPanel`: 기존 CompanyInfoEditor 재사용, 날짜별 상담 기록 및 미팅 생성. 등록 후 연결 정보는 기존 미팅 편집 경로가 정본. 미팅예약을 골랐거나(`book`) 이번에 날짜·시간·소재지를 채우면 1.2초 뒤 스스로 예약 등록, 아니면 `.db-meeting-pending` 한 줄로 빠진 칸·[예약 등록]을 안내(2026-11-08). 도달 STEP 칸은 미팅 없는 미팅예약을 「일정 미등록」으로 보인다.
-- `MeetingBookedCard` (`app/(app)/db-sheet/_components/MeetingBookedCard.tsx`, 2026-11-08): 미팅이 이어진 DB 의 미팅예약 칸 아래 확인 카드 — 「STEP 3 일정에 등록돼 있어요」(방금 등록이면 초록 강조·스크롤) · 미팅 날짜·시간·장소·예약비고 · 일별 기록 컨택진행/미팅예약 +1(꺼짐이면 그 안내) · [날짜·시간 고치기](일정 변경 edit=schedule) · [STEP 3 일정에서 보기]. 값은 미팅 정본 투영만. `meetingWhen(date,time)` = 「11/12(목) 15:00」.
+- `ContactPanel`: 기존 CompanyInfoEditor 재사용, 날짜별 상담 기록 및 미팅 생성. 등록 후 연결 정보는 기존 미팅 편집 경로가 정본. 미팅예약을 골랐거나(`book`) 이번에 날짜·시간·소재지를 채우면 1.2초 뒤 스스로 예약 등록, 아니면 `.db-meeting-pending` 한 줄로 빠진 칸·[예약 등록]을 안내(2026-11-08). 도달 STEP 칸은 미팅 없는 미팅예약을 「일정 미등록」으로 보인다. 2026-12-06: 「업체정보 수정 →」(일별 기록 이동) 버튼 없음 — 미팅 뒤 업체정보는 이 칸에서 바로 고친다. 미팅이 잡힌 DB 의 공급처 유형 잠금 이유는 title 대신 칸 아래 `.db-lock-hint` 글자.
+- `MeetingBookedCard` (`app/(app)/db-sheet/_components/MeetingBookedCard.tsx`, 2026-11-08): 미팅이 이어진 DB 의 미팅예약 칸 아래 확인 카드 — 「STEP 2 일정에 등록돼 있어요」(방금 등록이면 초록 강조·스크롤) · 미팅 날짜·시간·장소·예약비고 · 일별 기록 컨택진행/미팅예약 +1(꺼짐이면 그 안내) · [날짜·시간 고치기](일정 변경 edit=schedule) · [STEP 2 일정에서 보기]. 값은 미팅 정본 투영만. `meetingWhen(date,time)` = 「11/12(목) 15:00」.
 - `ContactDbLeads`: 일별 기록의 날짜·채널별 DB 목록 바로가기(「DB 목록 업체 N」). 유입일 이후부터 표시.
 
 
 ## DB관리시트 상단·SupplierSummary (2026-10-13)
 - TopHeader의 선택적 pageNavigation에 DB생산/DB관리시트 탭 배치. 기존 호출 화면은 그대로 유지.
   - 2026-11-07(ADR-0037): 이 자리는 **`DbManagementTabs`**(`components/DbManagementTabs.tsx`) — [DB 목록 | 일별 기록] 두 탭, DB 목록(/db-sheet)·일별 기록(/contact) 위 띠에 같이 쓴다. 현재 탭 = 파란 밑줄·`aria-current=page`, 이동은 `useGuardedRouter`(미저장 확인). DB생산 화면 위 「DB생산 · DB관리시트」 탭은 없앴다.
+  - 2026-12-06~07(ADR-0040 영업 3단계): 탭 = [DB생산(/db) | DB 목록(/db-sheet) | 일별 기록(/contact)] — 초록 알약(`bg-emerald-700`), 일별 기록은 혼용 기간에만(`DAILY_RECORD_TAB_OPEN`, 빼는 날 false → 옛 /contact 는 DB 목록 「오늘 활동」으로). 구매 기록이 빈 매입DB 공급처 수(`useMissingPurchase`)를 DB생산 탭 옆 호박색 배지로. DB 목록 머리줄 「＋ DB 추가」 바로 앞에 같은 이름·배지의 「DB생산」 단추(`.sheet-make-btn`, 폰은 글자 알약 — 아이콘만이면 못 알아본다).
 - 목록 우선: 첫 행 검색·공급처별 보기·보여줄 항목·입력·가져오기. 좁은 폭에서는 필터를 다음 행으로 줄바꿈. 버튼은 공통 app-header-pill, SVG 펼침 아이콘 사용.
 - 공급처 패널은 기본 접힘, 명시적인 ?view=suppliers 진입만 펼침. 사용자 펼침 상태를 영구 저장하지 않음.
 - SupplierSummary DB 0건 안내는 글만(「목록 위 「＋ DB 추가」로…」) — 별도 「DB 가져오기」 버튼·`onImport` prop 없음(2026-11-10).
@@ -1888,7 +1892,7 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
   - 급한 정도 칩(`aria-pressed` 필터): 전체 / 7일 넘게 밀림 / 밀림 / 오늘 + 건수(날짜 확인은 건수가 있을 때만). 다시 누르면 풀린다. 오른쪽 끝 「✓ 오늘 N건 처리」. 폰도 PC 처럼 칩·보기 전환(단계·종류·이유) 높이 28px, 누르는 영역만 `::after` 로 세로 44px, 칩은 한 줄(넘치면 옆으로 밀기) — `.follow-ups-card button` 44px 규칙보다 강한 카드 범위 선택자로 건다(2026-12-06).
   - 줄 목록: 접힘 PC 6줄·폰 3줄(폰은 CSS `:nth-child(n+4)` 숨김) → 「남은 N건 모두 보기」(좁힌 상태면 「해당 N건…」)로 그 자리에서 펼침 → 「접기」. PC 는 안쪽 스크롤(화면 높이의 70%, 위 한도 44rem). 폰은 안쪽 스크롤 없이 페이지와 함께 내려가고(2026-12-04 belie — 목록 안을 밀면 페이지가 안 내려가던 문제), 접을 때 구역 머리가 화면 위로 지나갔으면 그 자리로 되돌린다.
   - 오른쪽(폰은 아래) 열 = **FollowUpsSidePanel**(2026-11-25): 「단계 · 종류 · 이유」 보기 전환(`.tz-views`, 미끄러지는 표시 `data-tone="paper"`). 한 번에 한 기준만 보이고 줄을 누르면 목록이 좁혀진다(다시 누르면 풀림). 보기를 바꾸면 고른 조건이 풀려, 좁히는 방법은 늘 둘(급한 정도 칩 + 이 열 하나)이다. 고른 조건은 목록 위 `.tz-picked` 「…만 보는 중 · 풀기」. 본 보기는 기기에 기억(`followups-side-view`). 그 아래 「예정된 일 · 7일 안 N건」(누르면 FollowUpsDetailPanel). 「세는 기준」 안내는 없앴다(belie 2026-11-25). PC 열 폭 19rem.
-    - 단계 보기(`.tz-flow`): 사이드 탭과 같은 `StepBadge` 를 세로 흐름으로(사이를 잇는 짧은 선). STEP 2·3·4 는 건수 + 급한 정도 막대(길이 = 건수 비례). 「가장 오래 D+NN」 글은 2026-12-04 belie 지시로 뺐다. 폰은 세 칸 가로 타일(STEP 배지·건수 / 이름 / 막대, DB생산 줄·잇는 선 없음), 종류·이유는 두 칸 — 열 전체 높이를 낮췄다. 건수가 혼자 가장 많고 3건 이상이면 「몰림」(`.tz-crowded`). STEP 1 DB생산은 흐리게 「주간 목표에서」(세지 않음).
+    - 단계 보기(`.tz-flow`): 사이드 탭과 같은 `StepBadge` 를 세로 흐름으로(사이를 잇는 짧은 선). STEP 1·2·3 은 건수 + 급한 정도 막대(길이 = 건수 비례). 「가장 오래 D+NN」 글은 2026-12-04 belie 지시로 뺐다. 폰은 세 칸 가로 타일(STEP 배지·건수 / 이름 / 막대, DB생산 줄·잇는 선 없음), 종류·이유는 두 칸 — 열 전체 높이를 낮췄다. 건수가 혼자 가장 많고 3건 이상이면 「몰림」(`.tz-crowded`). 옛 흐린 DB생산 줄은 3STEP 에서 뺐다(DB생산은 STEP 1 DB관리 안, 2026-12-06).
     - 종류 보기 · 이유 보기(`.tz-pick`): `lib/analytics/follow-up-work-kind` 의 분류별 건수 + 4px 막대. 이유는 한 줄에 둘일 수 있어 합계 안내를 붙인다.
   - 상태(`data-state`): `list` · `done`(0건 — 「오늘 챙길 일을 모두 끝냈어요」 한 줄 + 오늘 처리 건수) · `first`(기록 없음 — DB 등록하기) · `unconfirmed`(조회 실패로 확인된 일 없음 — 「확인 필요」, 0건·완료로 보이지 않는다). 일부 실패는 「확인된 N건」, 확인 못 한 0 은 「—」. 불러오는 중은 `fx-skeleton`(DashboardFollowUps).
   - 용어(승인): 「장기누락」→「7일 넘게 밀림」(7일~), 「경과」→「밀림」(1~6일).
@@ -1956,6 +1960,7 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 - `TrashTable`(`app/(app)/trash/_components`, 2026-10-28 앱 휴지통): 지운 할 일·미팅·DB관리시트를 한 표로 — 체크·종류 배지·이름(휴대폰은 내용을 이름 아래)·지운 때. 행을 눌러도 고르기(누름 색), 되살릴 수 없는 줄은 흐리게+이유·선택 불가. 되살리기만(영구 삭제 없음), 아래 붙는 「N개 골랐어요 · 되살리기」 막대. 데이터 `lib/service/trash.ts`, 진입 = 로고 메뉴 「휴지통」.
 - `DeletedMeetings`, `MeetingSafetyDialog`, `use-meeting-delete-confirm`: 삭제 전 일정 변경 우선 안내. 삭제된 단순 예약은 원래 ID로 복원; 계약·후속 미팅 이력이 연결된 복합건은 별도 안내로 개별 복원 차단.
 - `use-draft-remove-confirm`: 아직 등록 안 한 새 미팅 카드의 「✕ 삭제」. 업체명·장소·시간·비고·업체정보 중 적은 게 있으면 「적던 미팅 카드를 지울까요?」(돌아가기 / 카드 지우기)를 묻고, 빈 카드는 바로 지운다. 컨택 −버튼 동작은 그대로.
+- `use-meeting-confirm`(2026-12-06 3STEP): 미팅 화면의 「정말 할까요?」를 브라우저 confirm() 대신 `MeetingSafetyDialog` 하나로. `ask({title, body, confirmLabel})` 가 고른 값을 돌려준다(돌아가기·Esc·바깥 = false). 되돌리기·추가 미팅 지우기처럼 함께 사라지는 게 있는 동작에 쓴다. 모양은 `use-draft-remove-confirm` 과 같다.
 
 - DB관리시트 컨택결과 선택지: 집계 제외 / STEP 2 컨택진행 +1 표시. 활동 기록 OFF는 기록 꺼짐. 저장하는 결과 문자열은 기존값을 유지하고 업체별 하루 1건 안내.
 
@@ -2000,7 +2005,7 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 - `InboxList` (`components/inbox/`, `/inbox`): 하루요약 목록. 날짜(오늘·어제·M월 D일 요일)별 카드, 줄마다 해(아침)·달(저녁) 칸 + 「아침 요약/저녁 요약」 + 시각 + 구역별 건수(구역 색, 0은 회색). 안 읽음 = 빨간 점 + 「새 요약」. 빈 상태·다른 사람 화면 안내 포함.
 - `DailyReportView` (`/inbox/<id>`): 요약 한 건. 날짜·시각 → 「아침 요약」 → 한 문장 브리핑 → 구역 바로가기 알약 → 구역 카드(아이콘 칸 + 제목 + 건수). 연락할 곳 = 상태 꼬리표, 미팅·내일 약속 = 왼쪽 시간(시간 없는 할 일은 「할 일」), 놓친 일 = 「N일 지남」. 끝에 「대시보드에서 지금 상태 보기」.
 - `SECTION_META` (`components/inbox/report-sections.ts`): 구역 짧은 이름·아이콘(lucide)·색·빈 문구. 색은 하단 탭 단계색 — 컨택 emerald, 미팅 violet, 실무 rose, 놓친 일 amber, 남은 일 slate. 스타일 `components/inbox/inbox.css`.
-- 상단 로고 메뉴 「비서 사서함」: 알림 대상 본인일 때만, 안 읽은 수 배지. 로고 옆 빨간 점에도 포함.
+- 상단 로고 메뉴 「비서 사서함」: 알림 대상 본인일 때만, 안 읽은 수 배지(`InboxCount`). 폰 머리줄에도 같은 수. 로고 옆 빨간 점은 새소식만(2026-12-06). PC 사이드탭 이름 줄에는 두지 않는다 — 이름이 잘리고, 하루요약은 「오늘 챙길 일」과 같은 목록이라(2026-12-07 belie).
 
 ## 모바일 대시보드 첫 시선 순서 (2026-10-23 belie)
 - `DashboardActionOverview`: 모바일(<1024px)은 주차와 상관없이 오늘 챙길 일 → 주간 목표 → 진행건(`dashboard-work-status-slot`) → 생산성 순. CSS `order`·`display: contents`로만 바꾸며 PC grid 배치는 그대로. 대시보드 페이지는 매출·비용을 액션 영역 뒤에 두고 PC에서만 `pc:order-first`로 맨 위에 올린다.

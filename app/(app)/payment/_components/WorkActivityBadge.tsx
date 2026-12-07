@@ -23,7 +23,7 @@ export default function WorkActivityBadge({ activity, state = "ready" }: {
   const kind = activity?.activityKind ?? "none";
   const label = activity?.activityLabel ?? "D?";
   const description = state === "loading" ? "활동 불러오는 중" : state === "error" ? "활동 조회 실패" :
-    kind === "none" ? "Todo·History 없음" : kind === "history" ? `최근 History ${label}` : `미완료 Todo ${label}`;
+    kind === "none" ? "할 일·한 일 없음" : kind === "history" ? `최근 한 일 ${label}` : `남은 할 일 ${label}`;
   if (state !== "ready") {
     return (
       <span aria-label={description} className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-px-11 font-semibold text-slate-600">

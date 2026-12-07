@@ -23,3 +23,9 @@ export const ST_BLOCK: Record<MeetingState, { box: string; text: string }> = {
 export const ST_BAR: Record<MeetingState, string> = {
   예약: "bg-amber-400", 계약: "bg-green-600", 완료: "bg-orange-400", 변경: "bg-purple-500", 취소: "bg-red-500",
 };
+
+/** 미팅 결과 숫자 — PC 「이번 주 미팅 결과」 판과 폰 주간 요약이 같은 낱말·순서·색을 쓴다(2026-12-06). 0건은 흐린 회색. */
+export const RESULT_STATES: readonly MeetingState[] = ["예약", "계약", "완료", "변경", "취소"];
+export const ST_TEXT: Record<MeetingState, string> = {
+  예약: "text-amber-700", 계약: "text-green-700", 완료: "text-orange-700", 변경: "text-purple-700", 취소: "text-red-700",
+};

@@ -289,7 +289,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
   }
   /**
    * 체크한 줄의 공급처 유형·공급처 이름 한꺼번에(2026-10-26 belie). 빈 값은 그대로. 줄마다 바로 저장한다.
-   * 미팅이 연결된 DB의 유형은 STEP 3 일정·계약이 정본이라 바꾸지 않는다(공급처 이름은 바꾼다).
+   * 미팅이 연결된 DB의 유형은 바꾸지 않는다 — 미팅 숫자를 함께 옮기는 서버 명령이 아직 없다(DB정보 잠금과 같은 규칙). 공급처 이름은 바꾼다.
    */
   async function bulkSupplier(ids: readonly string[], patch: { channel?: string; supplier?: string }): Promise<BulkOutcome> {
     const out: BulkOutcome = { done: 0, unchanged: 0, blocked: [] };
@@ -298,7 +298,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
       const lockedChannel = !!patch.channel && !!row.meetingId && row.channel !== patch.channel;
       const next = { ...(patch.channel && !lockedChannel ? { channel: patch.channel as DbSheetLead["channel"] } : {}), ...(patch.supplier ? { supplier: patch.supplier } : {}) };
       const changes = (next.channel !== undefined && next.channel !== row.channel) || (next.supplier !== undefined && next.supplier !== row.supplier);
-      if (lockedChannel) out.blocked.push({ id, company: row.company, reason: "미팅이 연결돼 유형은 STEP 3 일정·계약에서 바꿔 주세요" });
+      if (lockedChannel) out.blocked.push({ id, company: row.company, reason: "미팅이 잡혀 있어 유형을 바꿀 수 없어요" });
       if (!changes) { if (!lockedChannel) out.unchanged++; continue; }
       try { mutate(id, (r) => ({ ...r, ...next })); await flush(id); if (!lockedChannel) out.done++; }
       catch (e) { if (!lockedChannel) out.blocked.push({ id, company: row.company, reason: (e as Error).message }); }

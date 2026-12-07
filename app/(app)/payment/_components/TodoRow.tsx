@@ -62,7 +62,7 @@ const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ri
     <div ref={ref} data-todo-id={t.id} className={`px-2 py-1.5 transition-colors duration-700 ${tint}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {!history && <input type="checkbox" aria-label="완료 토글" checked={t.완료여부} onChange={(e) => { setPop(e.target.checked); onToggleDone(e.target.checked); }} onAnimationEnd={() => setPop(false)} className={`h-4 w-4 shrink-0 accent-blue-600 ${pop ? "fx-check-pop" : ""}`}/>}
-        {history && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-px-11 font-bold text-amber-700">History</span>}
+        {history && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-px-11 font-bold text-amber-700">한 일</span>}
         {t.type !== "기타" && <span className={`shrink-0 rounded px-1.5 py-0.5 text-px-11 ${TYPE_BADGE[t.type]}`}>{t.type}</span>}
         {onEdit ? (
           <button type="button" onClick={onEdit} aria-label={`${t.제목} 고치기`} className={`min-w-12 flex-1 truncate rounded text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${done ? "text-slate-400 line-through" : "text-slate-800"}`}>{t.제목}</button>
@@ -78,7 +78,8 @@ const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ri
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {done && !result && !editing && <button type="button" onClick={open} aria-label={`${t.제목} 결과 적기`} className={ACTION}><span className={TAG}>+ 결과</span></button>}
           {canNext && !nextOpen && <button type="button" onClick={() => setNextOpen(true)} aria-label={`${t.제목} 다음 할 일 적기`} className={ACTION}><span className={TAG}>+ 다음</span></button>}
-          <button type="button" onClick={onRemove} className="-mr-1 inline-flex h-7 w-6 shrink-0 items-center justify-center text-slate-300 hover:text-red-500" aria-label="기록 삭제">×</button>
+          {/* 지우기 — 폰 44px 누름 칸(옆 「+ 결과」·「+ 다음」과 같은 높이). 바로 지우지 않고 5초 되돌리기(TodoSection). */}
+          <button type="button" onClick={onRemove} className="-mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded text-base leading-none text-slate-400 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 pc:h-9 pc:w-9" aria-label="기록 삭제">×</button>
         </div>
       </div>
       {/* 아래 줄 — 결과 메모(초록)·진행건 지정. 없으면 줄 자체가 없다. */}

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3STEP 라이브 목업</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE: 조용한 작업대 — 주인공은 가운데 실제 앱 화면, 틀은 물러선다.
+   IDEA: 디자인 리뷰 책상 위의 기기 두 대(지금/바뀐 뒤)와 옆의 확인 목록.
+   PICTURE: 실제 앱(진짜 컴포넌트)이 PC 창·폰 안에서 돌아간다 — 화면의 대부분.
+   COLOUR and TYPE: 앱과 같은 Noto Sans KR · slate 바탕 · 단계색(초록·보라·빨강)만 표시에.
+   LAYOUT: 왼쪽 확인 목록 320px · 오른쪽 무대. 900px 아래는 무대 위·목록 아래. */
+:root{color-scheme:light;--bg:#eef1f5;--ink:#0f172a;--sub:#475569;--line:#dbe1e8;--card:#fff;--s1:#059669;--s2:#7c3aed;--s3:#e11d48;--acc:#0f172a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Noto Sans KR',system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:340px minmax(0,1fr);height:100dvh}
+aside{background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.head{padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+.head h1{margin:0;font-size:19px;font-weight:900;letter-spacing:-.01em}
+.head p{margin:4px 0 0;font-size:13px;color:var(--sub)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:#f1f5f9;border-radius:10px;padding:3px}
+.seg button{border:0;background:none;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;color:var(--sub);cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.12)}
+.seg button:focus-visible,.item:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.list{overflow-y:auto;padding:6px 10px 24px;flex:1}
+.grp{margin:14px 8px 6px;font-size:12px;font-weight:700;color:var(--sub)}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:9px 8px;cursor:pointer}
+.item:hover{background:#f8fafc}
+.item[aria-current=true]{background:#f1f5f9}
+.dot{grid-row:span 2;width:9px;height:9px;border-radius:50%;margin-top:7px;background:#94a3b8}
+.dot[data-s="1"]{background:var(--s1)}.dot[data-s="2"]{background:var(--s2)}.dot[data-s="3"]{background:var(--s3)}
+.item b{font-size:14px;font-weight:700}
+.item small{font-size:12.5px;color:var(--sub);line-height:1.45}
+.try{margin:2px 0 0;font-size:12.5px;color:#334155;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:6px 8px;grid-column:2}
+.stage{position:relative;overflow:auto;display:flex;align-items:flex-start;justify-content:center;gap:28px;padding:22px}
+.dev{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
+.tag{font-size:12.5px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:6px}
+.tag i{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+.tag[data-v=after] i{background:var(--s1)}
+.pc{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px -18px rgba(15,23,42,.35);overflow:hidden}
+.bar{height:30px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.bar span{width:9px;height:9px;border-radius:50%;background:#dbe1e8}
+.bar em{margin-left:10px;font-style:normal;font-size:12px;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 10px}
+.phone{background:#0f172a;border-radius:44px;padding:11px;box-shadow:0 24px 50px -20px rgba(15,23,42,.55)}
+.phone .scr{border-radius:34px;overflow:hidden;background:#fff}
+.clip{overflow:hidden;position:relative}
+iframe{border:0;display:block;background:#f8fafc;transform-origin:0 0}
+.note{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;padding:7px 12px;border-radius:999px;opacity:0;transition:opacity .2s}
+.note[data-on]{opacity:.92}
+@media (max-width:900px){body{overflow:auto}.app{grid-template-columns:1fr;height:auto}aside{border-right:0;border-top:1px solid var(--line);order:2}.stage{order:1;min-height:70dvh;padding:14px}.list{overflow:visible}}
+@media (prefers-reduced-motion:reduce){.note{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="head">
+      <h1>영업 3단계 개편 · 라이브 목업</h1>
+      <p>실제 앱 화면에 가상 데이터를 넣었어요. 눌러 보고 저장해 봐도 운영에는 아무것도 안 바뀌어요.</p>
+    </div>
+    <div class="ctrl">
+      <div class="seg" role="group" aria-label="버전"><button data-ver="before">지금</button><button data-ver="after">바뀐 뒤</button><button data-ver="both">나란히</button></div>
+      <div class="seg" role="group" aria-label="기기"><button data-dev="pc">PC</button><button data-dev="phone">폰</button></div>
+    </div>
+    <nav class="list" id="list" aria-label="둘러볼 곳"></nav>
+  </aside>
+  <main class="stage" id="stage"></main>
+</div>
+<div class="note" id="note" role="status"></div>
+<script src="items.js"></script>
+<script>
+{
+const ITEMS = window.ITEMS || [];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const st = { ver: "after", dev: innerWidth < 900 ? "phone" : "pc", path: "/dashboard", cur: null };
+try { const s = JSON.parse(localStorage.getItem("mock-frame") || "{}"); if (s.ver) st.ver = s.ver; if (s.dev) st.dev = s.dev; } catch {}
+const save = () => { try { localStorage.setItem("mock-frame", JSON.stringify({ ver: st.ver, dev: st.dev })); } catch {} };
+const list = document.getElementById("list"), stage = document.getElementById("stage"), note = document.getElementById("note");
+let groups = [];
+ITEMS.forEach(it => { if (!groups.includes(it.group)) groups.push(it.group); });
+list.innerHTML = groups.map(g => `<p class="grp">${esc(g)}</p>` + ITEMS.filter(i => i.group === g).map(i =>
+  `<button class="item" data-id="${esc(i.id)}"><span class="dot" data-s="${esc(i.step || "")}"></span><b>${esc(i.title)}</b><small>${esc(i.what)}</small>${i.try ? `<p class="try">${esc(i.try)}</p>` : ""}</button>`).join("")).join("");
+function size() {
+  const n = st.ver === "both" ? 2 : 1;
+  // 무대 안쪽 = 여백 22×2 빼고, 기기마다 테두리·이름표(약 36px)까지 빼야 스크롤바가 안 생긴다.
+  const each = (stage.clientWidth - 44 - 28 * (n - 1)) / n, h = stage.clientHeight - 44 - 36;
+  if (st.dev === "phone") {
+    const W = 390, H = 844, k = Math.min(1, (h - 22) / H, (each - 22) / W);
+    return { W, H, k: Math.max(.45, k) };
+  }
+  const W = 1440, H = 900, k = Math.min((each - 2) / W, (h - 32) / H);
+  return { W, H, k: Math.max(.3, k) };
+}
+function frame(ver, path) {
+  const { W, H, k } = size();
+  const src = `${ver}/index.html#${path}`;
+  const ifr = `<div class="clip" style="width:${Math.floor(W * k)}px;height:${Math.floor(H * k)}px"><iframe title="${ver === "after" ? "바뀐 뒤" : "지금"} 화면" data-ver="${ver}" src="${esc(src)}" style="width:${W}px;height:${H}px;transform:scale(${k})"></iframe></div>`;
+  const body = st.dev === "phone" ? `<div class="phone"><div class="scr">${ifr}</div></div>` : `<div class="pc"><div class="bar"><span></span><span></span><span></span><em>salesptlog.online${esc(path.split("?")[0])}</em></div>${ifr}</div>`;
+  return `<div class="dev"><div class="tag" data-v="${ver}"><i></i>${ver === "after" ? "바뀐 뒤" : "지금"}</div>${body}</div>`;
+}
+function render() {
+  document.querySelectorAll("[data-ver]").forEach(b => b.tagName === "BUTTON" && b.setAttribute("aria-pressed", String(b.dataset.ver === st.ver)));
+  document.querySelectorAll("[data-dev]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.dev === st.dev)));
+  stage.innerHTML = st.ver === "both" ? frame("before", st.path) + frame("after", st.path) : frame(st.ver, st.path);
+}
+function go(path) {
+  st.path = path;
+  const frames = [...stage.querySelectorAll("iframe")];
+  if (!frames.length) return render();
+  frames.forEach(f => f.contentWindow?.postMessage({ type: "mock-go", path }, "*"));
+}
+function flash(t) { note.textContent = t; note.dataset.on = ""; clearTimeout(flash.t); flash.t = setTimeout(() => delete note.dataset.on, 2400); }
+document.querySelectorAll("button[data-ver]").forEach(b => b.addEventListener("click", () => { st.ver = b.dataset.ver; save(); render(); }));
+document.querySelectorAll("button[data-dev]").forEach(b => b.addEventListener("click", () => { st.dev = b.dataset.dev; save(); render(); }));
+list.addEventListener("click", e => {
+  const b = e.target.closest(".item"); if (!b) return;
+  const it = ITEMS.find(i => i.id === b.dataset.id); if (!it) return;
+  list.querySelectorAll(".item").forEach(x => x.setAttribute("aria-current", String(x === b)));
+  if (it.dev && it.dev !== st.dev) { st.dev = it.dev; save(); st.path = it.route; render(); }
+  else if (st.path === it.route) render(); else go(it.route);
+  if (it.try) flash(it.try);
+});
+addEventListener("message", e => {
+  if (e.data?.type !== "mock-route") return;
+  st.path = e.data.path;
+  if (st.ver !== "both") return;
+  // 나란히: 한쪽에서 옮기면 다른 쪽도 같은 화면으로
+  stage.querySelectorAll("iframe").forEach(f => { if (f.contentWindow !== e.source) f.contentWindow?.postMessage({ type: "mock-go", path: st.path, quiet: true }, "*"); });
+});
+let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(render, 120); }); ro.observe(stage);
+render();
+}
+</script>
+</body>
+</html>

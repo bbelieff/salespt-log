@@ -398,7 +398,7 @@ export default function RowCard({
       }}
       onKeyDown={(e) => {
         if (channel.manualSave) return;
-        if (e.key === "Enter" && (e.target as HTMLElement)?.tagName === "INPUT") {
+        if (e.key === "Enter" && !e.defaultPrevented && (e.target as HTMLElement)?.tagName === "INPUT") {
           e.preventDefault();
           void flush().catch(() => {});
         }

@@ -41,6 +41,7 @@ import BoardMeetingPop from "./_components/board/BoardMeetingPop";
 import BoardPopover from "./_components/board/BoardPopover";
 import MeetingPopHead from "./_components/board/MeetingPopHead";
 import { useMobileExtras } from "./_components/board/useMobileExtras";
+import { PendingPanel } from "./_components/board/SidePanels";
 
 const TODAY_ISO = fmtISO(new Date());
 
@@ -191,7 +192,7 @@ export default function SchedulePage() {
   const meetingPop = (m: Meeting, initialAct?: "chg") => (
     <BoardMeetingPop key={m.id} meeting={m} pending={pendingId === m.id} initialAct={initialAct}
       onPatch={(partial, opts) => handlePatch(m.id, partial, opts)} onReschedule={(d, t, r) => handleReschedule(m, d, t, r)}
-      onRevert={() => handleRevert(m.id)} onAddMeeting={(d, t) => handleAddMeeting(m, d, t)} onDelete={() => handleDelete(m)}
+      onRevert={() => handleRevert(m.id)} onAddMeeting={(d, t) => handleAddMeeting(m, d, t)} onDelete={(o) => handleDelete(m, o)}
       hasFollowUp={followUpParentIds.has(m.id)} onReviveCase={() => handleReviveCase(m)} />
   );
   const sheetMeeting = openId ? allMeetings.find((m) => m.id === openId) : undefined;
@@ -245,6 +246,8 @@ export default function SchedulePage() {
       </div>
 
       <PageContainer width="fluid"><div className="px-4 pt-3 pc:px-0">
+        {/* 결과 입력 대기 — 요약 줄 바로 아래, 접어 둔 채 건수만(PC 는 옆 「이번 주 미팅 결과」 판 안에 같은 목록). */}
+        <PendingPanel className="mb-3" meetings={allMeetings} now={new Date()} onPending={(m) => setOpenId(m.id)} />
         {mobile.issuesPanel}
         <FirstStepTourOffer tour="result" available={allMeetings.some((m) => m.상태 === "예약" || m.상태 === "변경")}
           alreadyDone={allMeetings.some((m) => m.상태 === "계약" || m.상태 === "완료")} />

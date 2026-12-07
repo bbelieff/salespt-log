@@ -152,18 +152,18 @@ it('컨택결과 꼬리표는 장기관리·진행종료만, 미팅 뒤는 진�
  expect(resultTag({stage:'장기관리',result:'단순거절',meetingId:null})).toBe('장기관리');
  expect(resultTag({stage:'진행종료',result:'AS예정',meetingId:null})).toBe('');
  expect(stepShortcut({stage:'DB컨택중',meetingId:null})).toBeNull();
- expect(stepShortcut({stage:'미팅예약',meetingId:'m1',contact:{meetingDate:'2026-10-23'}})).toEqual({label:'STEP 3 일정',href:'/schedule?date=2026-10-23&focus=m1',state:'미팅예약'});
+ expect(stepShortcut({stage:'미팅예약',meetingId:'m1',contact:{meetingDate:'2026-10-23'}})).toEqual({label:'STEP 2 일정',href:'/schedule?date=2026-10-23&focus=m1',state:'미팅예약'});
  expect(stepShortcut({stage:'미팅변경',meetingId:'m1',effectiveMeetingId:'m2'})?.href).toBe('/schedule?focus=m2');
- expect(stepShortcut({stage:'수납대기',meetingId:'m1',contractRow:7})).toEqual({label:'STEP 4 실무/수납',href:'/payment?row=7',state:'수납대기'});
+ expect(stepShortcut({stage:'수납대기',meetingId:'m1',contractRow:7})).toEqual({label:'STEP 3 실무/수납',href:'/payment?row=7',state:'수납대기'});
  expect(stepShortcut({stage:'미팅 삭제됨',meetingId:'m1'})).toBeNull();
 });
-it('진행 단계 분류 — 재통화 이하 「STEP 2 컨택 전」 · 미팅예약/컨택완료 「STEP 2 컨택 완료」 · 미팅 STEP 3 · 계약 STEP 4, 정렬은 그 순서(2026-11-07 1.5·2 통합)', async () => {
+it('진행 단계 분류 — 재통화 이하 「STEP 1 컨택 전」 · 미팅예약/컨택완료 「STEP 1 컨택 완료」 · 미팅 STEP 2 · 계약 STEP 3, 정렬은 그 순서(2026-11-07 1.5·2 통합, 2026-12-06 영업 3단계)', async () => {
  const {stepStage}=await import('@/app/(app)/db-sheet/_components/model');
  const base={stage:'',meetingId:null as string|null};
- for(const result of ['미컨택','부재','단순거절','재통화','AS예정'])expect(stepStage({...base,result})).toMatchObject({step:'1.5',name:'컨택 전',label:'STEP 2 컨택 전',href:null});
- expect(stepStage({...base,result:'컨택진행'})).toMatchObject({step:'2',name:'컨택 완료',label:'STEP 2 컨택 완료',href:null,state:'일정 미등록'});
+ for(const result of ['미컨택','부재','단순거절','재통화','AS예정'])expect(stepStage({...base,result})).toMatchObject({step:'1.5',name:'컨택 전',label:'STEP 1 컨택 전',href:null});
+ expect(stepStage({...base,result:'컨택진행'})).toMatchObject({step:'2',name:'컨택 완료',label:'STEP 1 컨택 완료',href:null,state:'일정 미등록'});
  expect(stepStage({...base,result:'상담 후 거절'})).toMatchObject({step:'2',state:'컨택완료'});
- expect(stepStage({result:'컨택진행',stage:'미팅예약',meetingId:'m1'})).toMatchObject({step:'3',name:'일정·계약',label:'STEP 3 일정·계약'});
+ expect(stepStage({result:'컨택진행',stage:'미팅예약',meetingId:'m1'})).toMatchObject({step:'3',name:'일정·계약',label:'STEP 2 일정·계약'});
  expect(stepStage({result:'컨택진행',stage:'수납대기',meetingId:'m1',contractRow:7})).toMatchObject({step:'4'});
  const ranks=[stepStage({...base,result:'미컨택'}),stepStage({...base,result:'재통화'}),stepStage({...base,result:'컨택진행'}),stepStage({...base,result:'상담 후 거절'}),stepStage({result:'컨택진행',stage:'미팅예약',meetingId:'m1'}),stepStage({result:'컨택진행',stage:'계약',meetingId:'m1',contractRow:3})].map(s=>s.rank);
  expect([...ranks].sort((x,y)=>x-y)).toEqual(ranks);

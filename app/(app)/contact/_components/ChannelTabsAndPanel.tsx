@@ -3,63 +3,22 @@
 import { useLeadCandidates } from "@/query/db-hooks";
 import { countUnmatchedLeads } from "../_lib/lead-backlog";
 import { type ReactNode, useEffect, useState } from "react";
-import Link from "next/link";
+import { useGuardedRouter } from "@/components/DirtyGuard";
 import { CHANNEL_ORDER, type Channel } from "@/types";
 import type { ChannelDailyRowMetrics } from "@/service";
 import { useDBOverview } from "@/query/db-hooks";
 import { loadChannelOrder, moveChannel, saveChannelOrder } from "../_lib/channel-order";
-import { CHANNEL_META } from "../_lib/channel-meta";
+import { CHANNEL_META, COLOR_CLASS, DAILY_METRIC_LABEL } from "../_lib/channel-meta";
 import { metricMinimum, type MetricKey } from "../_lib/metrics-autosave";
-const COLOR_CLASS: Record<
-  "blue" | "green" | "amber" | "purple",
-  { bg50: string; bg100: string; bg500: string; text700: string; under: string; hover: string; border: string }
-> = {
-  blue: {
-    bg50: "bg-blue-50",
-    bg100: "bg-blue-100",
-    bg500: "bg-blue-500",
-    text700: "text-blue-700",
-    under: "bg-blue-500",
-    hover: "hover:bg-blue-600",
-    border: "border-blue-200",
-  },
-  green: {
-    bg50: "bg-green-50",
-    bg100: "bg-green-100",
-    bg500: "bg-green-500",
-    text700: "text-green-700",
-    under: "bg-green-500",
-    hover: "hover:bg-green-600",
-    border: "border-green-200",
-  },
-  amber: {
-    bg50: "bg-amber-50",
-    bg100: "bg-amber-100",
-    bg500: "bg-amber-500",
-    text700: "text-amber-700",
-    under: "bg-amber-500",
-    hover: "hover:bg-amber-600",
-    border: "border-amber-200",
-  },
-  purple: {
-    bg50: "bg-purple-50",
-    bg100: "bg-purple-100",
-    bg500: "bg-purple-500",
-    text700: "text-purple-700",
-    under: "bg-purple-500",
-    hover: "hover:bg-purple-600",
-    border: "border-purple-200",
-  },
-};
 const METRICS: Array<{
   key: MetricKey;
   label: string;
   upstream?: MetricKey;
 }> = [
-  { key: "production", label: "생산" },
-  { key: "inflow", label: "유입" },
-  { key: "contactProgress", label: "컨택진행" },
-  { key: "meetingReservation", label: "미팅예약", upstream: "contactProgress" },
+  { key: "production", label: DAILY_METRIC_LABEL.production },
+  { key: "inflow", label: DAILY_METRIC_LABEL.inflow },
+  { key: "contactProgress", label: DAILY_METRIC_LABEL.contactProgress },
+  { key: "meetingReservation", label: DAILY_METRIC_LABEL.meetingReservation, upstream: "contactProgress" },
 ];
 interface Props {
   contextHeader?: ReactNode;
@@ -78,6 +37,13 @@ interface Props {
   onSetVal: (key: MetricKey, value: number) => void;
   /** 교차탭 이동 도착 시 잠깐 강조할 지표 행 (예: DB관리→컨택 시 "production"). */
   highlightKey?: MetricKey;
+  /** DB 목록이 있는 기수 — 미팅은 DB 목록 DB정보에서만 잡고, 여기 미팅예약은 숫자만 보인다(2026-12-06 3STEP 목업). */
+  meetingsFromDbSheet?: boolean;
+}
+/** 같은 DB관리 안의 다른 탭으로 — 미저장 확인(DirtyGuard)을 거친다. */
+function TabLink({ href, className = "text-blue-700", children }: { href: string; className?: string; children: ReactNode }) {
+  const router = useGuardedRouter();
+  return <button type="button" onClick={() => router.push(href)} className={`hit-44 shrink-0 text-xs font-semibold underline underline-offset-2 ${className}`}>{children}</button>;
 }
 // 합계·탭 배지는 유입~미팅예약만 (생산 첫 행은 합산 제외).
 function totalOf(m: ChannelDailyRowMetrics): number {
@@ -122,6 +88,7 @@ export default function ChannelTabsAndPanel({
   onStep,
   onSetVal,
   highlightKey,
+  meetingsFromDbSheet = false,
 }: Props) {
   const ch = CHANNEL_META[active];
   const cls = COLOR_CLASS[ch.color];
@@ -280,9 +247,7 @@ export default function ChannelTabsAndPanel({
                     <div className="break-keep text-xs text-slate-400">
                       {strF(directActive as never, "시작일")}~
                       {strF(directActive as never, "종료일")} ·{" "}
-                      <Link href="/db?channel=직접생산" className="text-green-600 underline">
-                        DB생산에서 보기
-                      </Link>
+                      <TabLink href="/db?channel=직접생산" className="text-green-700">DB생산에서 보기</TabLink>
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
@@ -294,13 +259,12 @@ export default function ChannelTabsAndPanel({
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-slate-500">진행 중 생산 없음</span>
-                  <Link
-                    href="/db?channel=직접생산"
-                    className="shrink-0 text-xs text-green-600 underline"
-                  >
-                    생산목록 추가
-                  </Link>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-slate-500">진행 중 생산 없음</div>
+                    {/* 유입을 적었는데 기간이 없으면 생산개수에 안 더해진다 — 모달 대신 이 줄에서 알린다(2026-12-06). */}
+                    {(cell?.inflow ?? 0) > 0 && <div className="break-keep text-xs text-amber-700">유입 {cell.inflow}건이 생산개수에 안 더해져요</div>}
+                  </div>
+                  <TabLink href="/db?channel=직접생산" className="text-green-700">생산기간 추가</TabLink>
                 </div>
               )
             ) : active === "현수막" ? (
@@ -308,7 +272,8 @@ export default function ChannelTabsAndPanel({
                 <div className="min-w-0 pr-1">
                   <div className="text-sm font-medium text-slate-800">게시</div>
                   {/* 설명 없으면 아래 「유입」에 적는 사고가 난다 — 2026-09-19 실제 발생. */}
-                  <div className="break-keep text-xs text-slate-400">{ch.helps.production} · 재고 {bannerStock}개</div>
+                  <div className="break-keep text-xs text-slate-400">{ch.helps.production} · <span className={bannerStock <= 0 ? "font-semibold text-amber-700" : ""}>재고 {bannerStock}개</span></div>
+                  {bannerStock <= 0 && <TabLink href="/db?channel=현수막" className="text-amber-700">제작목록 추가</TabLink>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <button
@@ -358,7 +323,7 @@ export default function ChannelTabsAndPanel({
                   <div className="line-clamp-2 break-keep text-xs text-slate-400">
                     {active === "매입DB"
                       ? "구매 누적 − 유입 누적 (유입할수록 감소)"
-                      : "DB생산 탭에서 기록 · 자동 반영"}
+                      : meetingsFromDbSheet ? "DB 목록에서 등록 · 자동 반영" : "DB생산에서 기록 · 자동 반영"}
                   </div>
                 </div>
                 <div className="shrink-0 num-mono text-sm font-semibold text-slate-700">
@@ -393,6 +358,8 @@ export default function ChannelTabsAndPanel({
         const isHighlight = highlightKey === m.key;
         // 콜·지·기·소 유입 = 생산(03 접수 건수) 파생 — 스테퍼 없이 🔒DB자동 (ADR-0029).
         const isLeadInflow = active === "콜·지·기·소" && m.key === "inflow";
+        // 미팅은 DB 목록 DB정보에서만 잡는다 — 여기선 숫자만(DB 목록이 없는 기수는 예전처럼 ＋).
+        const isDbMeeting = meetingsFromDbSheet && m.key === "meetingReservation";
         return (
           <div
             key={m.key}
@@ -411,14 +378,18 @@ export default function ChannelTabsAndPanel({
                     </span>
                   )}
                 </div>
-                <div className="line-clamp-2 break-keep text-xs text-slate-400">
-                  {isLeadInflow ? "생산과 동일 · 자동" : help}
-                </div>
+                {isDbMeeting ? (
+                  <TabLink href="/db-sheet">DB 목록에서 잡기</TabLink>
+                ) : (
+                  <div className="line-clamp-2 break-keep text-xs text-slate-400">
+                    {isLeadInflow ? "생산과 동일 · 자동" : help}
+                  </div>
+                )}
               </div>
-              {isLeadInflow ? (
-                /* 파생값 — 입력 불가. 생산 행("발굴 N건")과 같은 라이브 소스라 항상 생산과 일치. */
+              {isLeadInflow || isDbMeeting ? (
+                /* 파생값 — 입력 불가. 콜 유입은 생산 행("발굴 N건")과 같은 라이브 소스, 미팅예약은 등록된 미팅 수. */
                 <div className="shrink-0 num-mono text-sm font-semibold text-slate-700">
-                  {leadInflow}
+                  {isDbMeeting ? cell.meetingReservation : leadInflow}
                 </div>
               ) : (
                 /* 스테퍼 */
@@ -470,7 +441,7 @@ export default function ChannelTabsAndPanel({
           </div>
         );
       })}
-      {active === "콜·지·기·소" && leadBacklog > 0 && (
+      {active === "콜·지·기·소" && !meetingsFromDbSheet && leadBacklog > 0 && (
         <div className="flex items-center gap-2 border-t border-slate-100 bg-violet-50 px-3 py-2.5 text-xs text-violet-900">
           <span aria-hidden="true">📌</span>
           <span>

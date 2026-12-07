@@ -1,7 +1,7 @@
 /**
  * AddMeetingForm — 같은 업체에 추가 미팅 잡기 (2026-05-17 [2b]).
  *
- * 사용: 닫힌 미팅카드(완료/취소/계약)에서 [➕ 추가미팅] 클릭 시 인라인 폼.
+ * 사용: 결과가 난 미팅 창(완료/취소/계약)의 「추가 미팅 잡기」 → 창 안 입력칸.
  * 동작 (호출 측): appendMeeting 호출 — 새 uuid, 같은 채널/업체/장소,
  *   미팅날짜·시간만 새 입력. 상태=예약, previousMeetingId 없음 (독립 미팅).
  *
@@ -68,9 +68,6 @@ export default function AddMeetingForm({
       <div className="flex items-center gap-1 text-xs font-bold text-blue-800">
         ➕ 추가 미팅 — {vendor}
       </div>
-      <div className="text-xs text-slate-600">
-        같은 업체로 새 예약 카드 생성 (채널/장소 동일, 상태=예약).
-      </div>
 
       <div className="flex gap-2">
         <div className="shrink-0" style={{ width: 130 }}>
@@ -94,15 +91,15 @@ export default function AddMeetingForm({
           type="button"
           onClick={onCancel}
           disabled={pending}
-          className="rounded-lg border border-slate-300 bg-white py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 pc:min-h-0"
         >
-          취소
+          그만두기
         </button>
         <button
           type="button"
           onClick={submit}
           disabled={pending}
-          className="btn-depth-blue rounded-lg py-2 text-sm font-bold disabled:cursor-not-allowed"
+          className="btn-depth-blue min-h-11 rounded-lg py-2 text-sm font-bold disabled:cursor-not-allowed pc:min-h-0"
         >
           {pending ? "저장중.." : "➕ 추가 확정"}
         </button>

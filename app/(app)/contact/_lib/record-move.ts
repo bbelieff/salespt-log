@@ -18,7 +18,8 @@
  *    건수」로 정의한다 — 파생값이라 손으로 옮기면 접수 원장과 어긋난다. 옮기려면 STEP 1 에서
  *    그 영업기회의 접수일을 고쳐야 한다.
  */
-import { METRIC_LABEL, type Channel } from "@/types";
+import type { Channel } from "@/types";
+import { DAILY_METRIC_LABEL } from "./channel-meta";
 import type { ChannelDailyRowMetrics } from "@/service";
 
 /** 옮길 수 있는 지표 — `production` 은 의도적으로 없다(위 규칙 ①). */
@@ -122,12 +123,12 @@ export function hasMetricMove(deltas: Partial<Record<MovableMetric, number>>): b
   return MOVABLE_METRICS.some((k) => (deltas[k] ?? 0) > 0);
 }
 
-/** "유입 1 · 컨택진행 1 · 미팅예약 1" — 미리보기 한 줄. */
+/** "유입 1 · 컨택완료 1 · 미팅예약 1" — 미리보기 한 줄(일별 기록 화면 이름). */
 export function describeDeltas(
   deltas: Partial<Record<MovableMetric, number>>,
 ): string {
   return MOVABLE_METRICS.filter((k) => (deltas[k] ?? 0) > 0)
-    .map((k) => `${METRIC_LABEL[k]} ${deltas[k]}`)
+    .map((k) => `${DAILY_METRIC_LABEL[k]} ${deltas[k]}`)
     .join(" · ");
 }
 

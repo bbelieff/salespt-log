@@ -23,6 +23,9 @@ describe("paymentSelectionReducer", () => {
   it("새 업체 추가·외부 포커스·접기", () => {
     expect(r({ ...S0, companyKey: "old", query: "q" }, { type: "created", row: 11 })).toMatchObject({ companyKey: null, query: "", row: 11, detailExpanded: true, focusId: 1 });
     expect(r(S0, { type: "focusTarget", row: 2, companyKey: "c" })).toMatchObject({ row: 2, companyKey: "c", focusId: 1, detailExpanded: true });
+    // 주소로 찾아온 계약(?row=)은 기관 보기·검색·접힌 상세 중이어도 업체 보기에서 펼쳐 보인다.
+    expect(r({ ...S0, listMode: "institution", query: "다른 업체", detailExpanded: false }, { type: "focusTarget", row: 9, companyKey: "c9" }))
+      .toMatchObject({ listMode: "company", query: "", row: 9, companyKey: "c9", detailExpanded: true });
     expect(r(S0, { type: "toggleDetail" }).detailExpanded).toBe(false);
     expect(r(S0, { type: "collapseDetail" }).detailExpanded).toBe(false);
   });

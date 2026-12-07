@@ -88,29 +88,28 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
           partial: { 상태: "변경", 미팅사유: accumulated },
         });
         showToast("✓ 일정 변경 완료");
-      } catch (e) {
-        showToast(
-          `⚠ 새 미팅은 추가됐으나 원본 표시 실패: ${(e as Error).message} — 시트에서 직접 원본 행 J열 "변경"으로 수정 필요`,
-        );
+      } catch {
+        // 새 미팅은 생겼고 원래 미팅만 「예약」으로 남았다 — 같은 미팅이 두 번 잡혀 보인다. 새 미팅을 지우고 다시 옮기면 정리된다.
+        showToast("⚠ 새 일정은 잡았지만 원래 미팅이 「예약」으로 남았어요. 새로 잡은 미팅을 지우고 다시 옮겨 주세요.");
       }
-    } catch (e) {
-      showToast(`변경 실패 (새 미팅 추가 안 됨): ${(e as Error).message}`);
+    } catch {
+      showToast("일정을 옮기지 못했어요. 잠시 뒤 다시 해 주세요.");
     } finally {
       setPendingId(null);
     }
   };
 
   /**
-   * 미팅 결과 되돌리기 (2026-05-17 [2a]).
-   * 서버에서 상태별 cascade 처리 후 응답에서 cascade 요약 받아 토스트.
+   * 미팅 결과 되돌리기 (2026-05-17 [2a]). 서버가 상태별로 함께 지울 것을 지운다(계약 → 장부 행, 변경 → 새로 잡은 미팅).
+   * 응답의 cascade 요약은 개발용 문구라 화면에는 결과만 띄운다(2026-12-06).
    */
   const handleRevert = async (id: string) => {
     setPendingId(id);
     try {
-      const result = await revertMeeting.mutateAsync({ id, weekStart });
-      showToast(`✓ 되돌림 (${result.status}) — ${result.cascade}`);
-    } catch (e) {
-      showToast(`되돌리기 실패: ${(e as Error).message}`);
+      await revertMeeting.mutateAsync({ id, weekStart });
+      showToast("✓ 예약으로 되돌렸어요");
+    } catch {
+      showToast("되돌리지 못했어요. 잠시 뒤 다시 해 주세요.");
     } finally {
       setPendingId(null);
     }
@@ -156,21 +155,22 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
         date: newMeeting.예약일,
         meeting: newMeeting,
       });
-      showToast(`✓ 추가 미팅 생성: ${cleanVendor} ${newDate} ${newTime}`);
-    } catch (e) {
-      showToast(`추가 미팅 실패: ${(e as Error).message}`);
+      showToast(`✓ 추가 미팅을 잡았어요 · ${newDate.slice(5).replace("-", "/")} ${newTime}`);
+    } catch {
+      showToast("추가 미팅을 잡지 못했어요. 잠시 뒤 다시 해 주세요.");
     } finally {
       setPendingId(null);
     }
   };
 
   /**
-   * 일정 삭제 (2026-05-19) — 컨택탭 cascade 와 동일.
-   * confirm: "함께 사라지는 것" 명시. cascade: 계약카드 (있으면) + 미팅카드.
+   * 일정 삭제 (2026-05-19) — 컨택탭 cascade 와 동일. 결과가 난 미팅도 지울 수 있다(서버가 계약 행·이어 잡은 미팅까지 정리).
+   * 확인 창(앱 공용 MeetingSafetyDialog)이 함께 사라지는 것을 보여 준다. reschedule = 창의 「날짜·시간만 바꾸기」를
+   * 그 자리에서 처리할 화면(일정·계약 탭 미팅 창)이 넘긴다 — 없으면 일정·계약 탭으로 보낸다.
    */
-  const handleDelete = async (meeting: Meeting) => {
+  const handleDelete = async (meeting: Meeting, opts?: { reschedule?: () => void }) => {
     const hasContract = meeting.상태 === "계약";
-    if (!await deleteConfirm.request(meeting)) return;
+    if (!await deleteConfirm.request(meeting, opts)) return;
     setPendingId(meeting.id);
     try {
       // DELETE 라우트가 cascade 처리 (PR #241). UI 측은 invalidate 만 의존.
@@ -178,35 +178,31 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
         date: meeting.예약일 || meeting.미팅날짜,
         id: meeting.id,
       });
-      showToast(
-        hasContract
-          ? `✕ ${meeting.업체명} 미팅 + 계약카드 삭제`
-          : `✕ ${meeting.업체명} 미팅 삭제`,
-      );
-    } catch (e) {
-      showToast(`삭제 실패: ${(e as Error).message}`);
+      showToast(hasContract ? `✓ ${meeting.업체명} 미팅과 실무/수납 계약을 지웠어요` : `✓ ${meeting.업체명} 미팅을 지웠어요`);
+    } catch {
+      showToast("지우지 못했어요. 잠시 뒤 다시 해 주세요.");
     } finally {
       setPendingId(null);
     }
   };
 
-  /** 케이스 종료 되살리기 (2026-05-19) — 자식 추가미팅 삭제. */
+  /** 케이스 종료 되살리기 (2026-05-19) — 이어서 잡은 추가 미팅을 지우고 이 미팅으로 돌아온다. 확인은 앱 공용 창. */
   const handleReviveCase = async (meeting: Meeting) => {
-    if (
-      !confirm(
-        `'${meeting.업체명}' 케이스를 되살릴까요?\n\n자식 추가미팅 카드가 삭제됩니다 (계약 있었으면 계약카드도 함께 삭제).`,
-      )
-    )
-      return;
+    const ok = await deleteConfirm.ask({
+      title: "추가 미팅을 지울까요?",
+      body: `${meeting.업체명} 다음에 잡은 추가 미팅이 지워지고, 이 미팅에서 다시 이어 가요. 추가 미팅이 계약이었으면 실무/수납 계약도 함께 지워져요. 되돌릴 수 없어요.`,
+      confirmLabel: "추가 미팅 지우기",
+    });
+    if (!ok) return;
     setPendingId(meeting.id);
     try {
-      const result = await reviveCaseClosure.mutateAsync({
+      await reviveCaseClosure.mutateAsync({
         id: meeting.id,
         weekStart,
       });
-      showToast(`✓ 되살림 — ${result.cascade}`);
-    } catch (e) {
-      showToast(`되살리기 실패: ${(e as Error).message}`);
+      showToast("✓ 추가 미팅을 지웠어요");
+    } catch {
+      showToast("지우지 못했어요. 잠시 뒤 다시 해 주세요.");
     } finally {
       setPendingId(null);
     }

@@ -61,19 +61,20 @@ describe("줄의 종류·이유 칩", () => {
     expect(pc).toContain(".tz-row > .tz-call { display:none; }");
     expect(pc).toContain(".tz-row > .tz-go { grid-column:5; }");
     render();
-    expect(rows()[1]!.querySelector(".tz-meta-step")!.textContent).toBe("STEP 4 실무/수납 · ");
+    expect(rows()[1]!.querySelector(".tz-meta-step")!.textContent).toBe("STEP 3 실무/수납 · ");
   });
 });
 
 describe("오른쪽 열 — 단계 · 종류 · 이유", () => {
-  it("단계 보기: STEP 배지 흐름, DB생산은 흐리게, 가장 많이 몰린 단계에 「몰림」 — 「가장 오래 D+」 글은 없다", () => {
+  // 3STEP 개편(목업 「메뉴가 3단계로」): DB생산은 STEP 1 DB관리 안으로 들어가 따로 흐린 줄이 없다.
+  it("단계 보기: STEP 1~3 배지 흐름(DB생산 줄 없음), 가장 많이 몰린 단계에 「몰림」 — 「가장 오래 D+」 글은 없다", () => {
     render();
     expect(view("단계").getAttribute("aria-pressed")).toBe("true");
-    const off = host.querySelector(".tz-step-off")!;
-    expect(off.textContent).toContain("STEP 1");
-    expect(off.textContent).toContain("주간 목표에서");
+    expect(host.querySelector(".tz-step-off")).toBeNull();
+    expect(host.querySelector(".tz-flow")!.textContent).not.toContain("DB생산");
     const steps = [...host.querySelectorAll<HTMLButtonElement>(".tz-step")];
-    expect(steps.map(s => s.getAttribute("aria-label"))).toEqual(["STEP 2 DB관리 2건", "STEP 3 일정·계약 1건", "STEP 4 실무/수납 4건 · 가장 많이 몰림"]);
+    expect(steps.map(s => s.firstElementChild!.textContent)).toEqual(["STEP 1", "STEP 2", "STEP 3"]);
+    expect(steps.map(s => s.getAttribute("aria-label"))).toEqual(["STEP 1 DB관리 2건", "STEP 2 일정·계약 1건", "STEP 3 실무/수납 4건 · 가장 많이 몰림"]);
     expect(steps.map(s => s.querySelector("small"))).toEqual([null, null, null]);
     expect(host.querySelector(".tz-aside")!.textContent).not.toMatch(/가장 오래|7일 넘게/);
     expect(steps.filter(s => s.querySelector(".tz-crowded"))).toHaveLength(1);
@@ -136,7 +137,7 @@ describe("오른쪽 열 — 단계 · 종류 · 이유", () => {
     render(items.filter(i => i.step === "4").slice(0, 2), { incomplete: true });
     const steps = [...host.querySelectorAll<HTMLButtonElement>(".tz-step")];
     expect(steps[0]!.querySelector("strong")!.textContent).toBe("—");
-    expect(steps[0]!.getAttribute("aria-label")).toBe("STEP 2 DB관리 확인 필요");
+    expect(steps[0]!.getAttribute("aria-label")).toBe("STEP 1 DB관리 확인 필요");
     expect(host.querySelector(".tz-crowded")).toBeNull();
   });
 });

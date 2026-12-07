@@ -32,6 +32,8 @@ export interface FieldDef {
   span?: 2;
   /** 클라이언트 미리보기 계산식 (formula=true일 때). */
   calc?: (row: Record<string, unknown>) => number;
+  /** "supplier" = DB 목록과 같은 공급처 고르기(SupplierInput) — 같은 이름이라야 공급처별 비용이 이어진다. */
+  suggest?: "supplier";
 }
 
 export interface ChannelMeta {
@@ -72,7 +74,8 @@ export const CHANNELS: Record<ChannelKey, ChannelMeta> = {
     isCost: true,
     fields: [
       { key: "구매일", label: "구매일", type: "date" },
-      { key: "업체명", label: "업체명", type: "text", placeholder: "예: 디비딩프로" },
+      // 저장 키는 업체명 그대로, 화면 이름만 DB 목록과 같은 「공급처」(2026-12-06 3STEP).
+      { key: "업체명", label: "공급처", type: "text", placeholder: "예: 디비딩프로", suggest: "supplier" },
       // 부가세 역산: 총액+개수+부가세토글 → 개당단가. 총액은 입력 도우미(저장 X),
       // 부가세여부는 매입DB F열에 저장(재편집 시 토글 복원, ADR-0021).
       { key: "총액", label: "결제 총액", type: "number", unit: "원", formOnly: true, placeholder: "실제 결제한 금액" },

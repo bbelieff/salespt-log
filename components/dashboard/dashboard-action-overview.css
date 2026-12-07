@@ -27,17 +27,10 @@
    폰: 진행도 한 줄 → 오늘 챙길 일 → 매출·비용·영업이익(기간 칩) → 주간 목표 → 진행건 → 생산성 → 차트(성과 묶음은 DOM 순서 그대로).
    띠 하나를 두 번 그리지 않는다 — 폰에서는 바깥 띠를 풀고(display:contents) 안의 두 묶음이 각각 띠가 되며, 돈 묶음만 order 로 내려간다.
    PC 에서는 반대로 안쪽 묶음의 상자를 지워 지금까지와 같은 한 띠(진행 왼쪽 · 칩 오른쪽 / 아래 재무)로 보인다. */
-@media (min-width: 1024px) {
-  .dash-hero { display: flex; flex-wrap: wrap; align-items: center; }
-  .dash-hero > .dash-hero-progress { flex: 1 1 24rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
-  .dash-hero > .dash-hero-money { display: contents; }
-  .dash-hero-finance { flex: 0 0 100%; min-width: 0; }
-}
-@media (max-width: 1023.98px) {
-  .dash-hero.surface-hero { display: contents; }
-  .dash-hero-money { order: 1; }
-  .dash-after { order: 2; }
-}
+/* 2026-12-06 목업(개선 #11): PC 도 폰처럼 「진행도 → 오늘 챙길 일 → 매출·비용」 — 매일 할 일이 돈 숫자보다 먼저. */
+.dash-hero.surface-hero { display: contents; }
+.dash-hero-money { order: 1; }
+.dash-after { order: 2; }
 
 /* 수료생: 모바일은 목표 카드를 대시보드 맨 아래(page 의 .dashboard-goals-bottom)로 옮긴다(belie 2026-11-05). */
 @media (max-width: 1023.98px) {

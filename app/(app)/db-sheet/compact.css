@@ -103,6 +103,9 @@ body.db-sheet-route .sheet-save-status.is-error{color:var(--ui-red-700)}
  body.db-sheet-route .sheet-panel-head .sheet-add-actions .sheet-btn::before{content:"";position:absolute;inset:2px;border:1px solid transparent;border-top-color:rgba(255,255,255,.95);border-left-color:rgba(255,255,255,.65);border-radius:inherit;pointer-events:none;opacity:var(--liquid-glass-glint)}
  body.db-sheet-route .sheet-add-actions .sheet-mobile-action-icon{display:block}
  body.db-sheet-route .db-sheet-panel .sheet-panel-head .sheet-add-actions .sheet-toolbar-pill{display:none}
+ /* DB생산 입구는 폰에서도 글자로(아이콘만이면 못 알아본다, 2026-12-07 belie) — 둥근 단추 대신 알약. */
+ body.db-sheet-route .db-sheet-panel .sheet-panel-head .sheet-add-actions .sheet-btn.sheet-make-btn{width:auto;min-width:44px;flex:none;padding:0 12px;border-radius:999px}
+ body.db-sheet-route .db-sheet-panel .sheet-panel-head .sheet-add-actions .sheet-make-btn .sheet-toolbar-pill{display:inline-flex;height:auto;min-height:0;padding:0;border:0;background:transparent;color:inherit;font-weight:700}
  body.db-sheet-route .db-sheet-panel .sheet-panel-head :is(.sheet-mobile-date-trigger,.sheet-mobile-status-trigger).sheet-btn{flex:none;background:rgba(226,232,240,.65);border-color:rgba(226,232,240,.8);box-shadow:none}
  body.db-sheet-route .db-sheet-panel .sheet-panel-head .sheet-mobile-date-trigger{color:var(--ui-teal-700)}
  body.db-sheet-route .db-sheet-panel .sheet-panel-head .sheet-mobile-date-trigger.is-on{background:var(--ui-teal-700);border-color:var(--ui-teal-700);color:white}

@@ -118,12 +118,12 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
   // 조회가 실패해 확인된 일이 하나도 없으면 0건·완료로 보이지 않게 한다.
   if (!urgent.length && incomplete) return shell("unconfirmed", <div className="tz-state">
     <span className="tz-state-icon" data-tone="unknown" aria-hidden><CircleAlert size={20} /></span>
-    <div><h2>오늘 챙길 일 <b className="tz-unconfirmed">확인 필요</b></h2><p>불러오지 못한 항목이 있어 남은 건수를 아직 알 수 없습니다. 아래 「다시 시도」를 눌러 주세요.</p></div>
+    <div><h2>오늘 챙길 일 <b className="tz-unconfirmed">확인 필요</b></h2></div>
   </div>);
 
   if (!urgent.length && firstRun) return shell("first", <div className="tz-state">
     <span className="tz-state-icon" data-tone="first" aria-hidden><Plus size={20} /></span>
-    <div><h2>아직 챙길 일이 없어요</h2><p>DB를 등록하면 첫 연락할 업체가 여기에 나타납니다. 매일 이 칸을 0건으로 만드는 것이 목표예요.</p></div>
+    <div><h2>아직 챙길 일이 없어요</h2><p>DB를 등록하면 연락할 업체가 여기에 나와요.</p></div>
     <Link href={"/db-sheet" as Route} className="tz-go btn-depth-blue">DB 등록하기</Link>
   </div>);
 
@@ -162,7 +162,7 @@ export default function DashboardFollowUpsView({ items: latest, notice, incomple
         {(open ? shown : shown.slice(0, PC_ROWS)).map((item, index) => <FollowUpRow key={item.key} item={item} primary={index === 0} expanded={detail === item.key} onToggle={() => setDetail(detail === item.key ? null : item.key)}
           transitionName={index < NAMED_ROWS ? followUpTransitionName(item.key) : undefined}
           inline={renderInline?.(item) ?? undefined} phone={phoneOf?.(item)} acting={acting === item.key} onAct={() => setActing(acting === item.key ? null : item.key)} />)}
-        {!shown.length && <li className="tz-row tz-row-empty"><span /><p><strong>이 조건에 해당하는 일이 없어요</strong><small>위의 「전체」를 누르면 남은 일을 모두 볼 수 있습니다.</small></p></li>}
+        {!shown.length && <li className="tz-row tz-row-empty"><span /><p><strong>이 조건에 해당하는 일이 없어요</strong></p></li>}
       </ul>
       {shown.length > PHONE_ROWS && <button type="button" className="tz-more" data-pc-hidden={shown.length <= PC_ROWS} aria-expanded={open} onClick={toggleOpen}>
         {open ? "접기" : `${filtered ? "해당" : "남은"} ${shown.length}건 모두 보기`} <DisclosureChevron open={open} />

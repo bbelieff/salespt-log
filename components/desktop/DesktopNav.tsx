@@ -310,7 +310,6 @@ export default function DesktopNav() {
     >
       {/* 맨 위: 폰 서랍 = 「경영일지」 + 닫기 / PC = 로고·이름(SideIdentity) + 축소 단추. 높이는 본문 배너(h-12)와 맞춘다(2026-11-22). */}
       <div className={`flex h-16 shrink-0 items-center border-b border-slate-100 pc:h-12 ${compact ? "justify-center px-1" : "gap-2 px-4 pc:px-2.5"}`}>
-        {!compact && <span className="truncate text-sm font-black text-slate-900 pc:hidden">경영일지</span>}
         <SideIdentity compact={compact} />
         {!compact && (
           <button type="button" onClick={toggleCollapsed} aria-label="사이드탭 축소하기" title="축소하기" className="ml-auto hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500 pc:flex">
@@ -348,7 +347,7 @@ export default function DesktopNav() {
           <Target className="h-5 w-5 shrink-0" aria-hidden="true" />
           {!compact && "주간목표"}
         </SideLink>
-        {!compact && <p className="px-3 pb-1.5 pt-4 text-xs font-bold text-slate-500">영업 4단계</p>}
+        {!compact && <p className="px-3 pb-1.5 pt-4 text-xs font-bold text-slate-500">영업 3단계</p>}
         {compact && <div className="mx-2 my-3 border-t border-slate-200" aria-hidden="true" />}
         {/* 영업 4단계 = 사이드탭의 주인공(belie 2026-12-04 「메인은 포스텝」) — 판 하나에 모아 큰 행·굵은 글자. */}
         <div data-step-panel className={compact ? undefined : "rounded-xl border border-slate-200 bg-slate-50 p-1"}>
