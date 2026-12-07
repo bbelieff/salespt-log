@@ -12,6 +12,8 @@ import { usePathname } from "next/navigation";
 import DirtyProvider from "@/components/DirtyGuard";
 import DesktopNav from "@/components/desktop/DesktopNav";
 import FollowUpsLauncher from "@/components/dashboard/FollowUpsLauncher";
+// 기본 묶음은 빈 껍데기(build.mjs stub), --with-guide 면 진짜 새소식 게이트 → 영업 3단계 첫 안내.
+import AnnouncementsGate from "@/components/announcements/AnnouncementsGate";
 import { LoadingProvider } from "@/components/ui/LoadingProvider";
 import Dashboard from "@/app/(app)/dashboard/page";
 import Db from "@/app/(app)/db/page";
@@ -62,6 +64,7 @@ function Shell() {
           </div>
         </div>
         <FollowUpsLauncher />
+        <AnnouncementsGate />
       </DirtyProvider>
     </div>
   );

@@ -14,6 +14,7 @@ import { useEffect, useRef } from "react";
 import { guideUrl } from "@/config";
 import type { Notice, UpdateItem } from "@/types";
 import NoticeContentView from "./NoticeContentView";
+import { OPEN_THREE_STEP_GUIDE_EVENT, threeStepGuideActive } from "./ThreeStepGuide";
 import UpdateAccordion from "./UpdateAccordion";
 
 interface Props {
@@ -111,6 +112,15 @@ export default function NoticePopup({ notices, updates, onConfirm, onDismiss }: 
             >
               📚 사용 가이드 보기
             </a>
+          )}
+          {threeStepGuideActive() && (
+            <button
+              type="button"
+              onClick={() => { onConfirm(); window.dispatchEvent(new Event(OPEN_THREE_STEP_GUIDE_EVENT)); }}
+              className="h-11 w-full rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-50"
+            >
+              영업 3단계 안내 다시 보기
+            </button>
           )}
           <button
             type="button"

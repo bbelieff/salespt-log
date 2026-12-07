@@ -1,6 +1,7 @@
 /**
  * 3STEP 라이브 목업 묶기.
  *   node tests/browser/three-step-live/build.mjs --root <코드 뿌리> --out <출력 폴더> [--label 지금|바뀐 뒤] [--weekly-in-shell]
+ *   --with-guide: 새소식 게이트(AnnouncementsGate)를 진짜로 묶어 영업 3단계 첫 안내까지 띄운다(2026-12-07).
  * 코드 뿌리의 실제 컴포넌트·CSS 를 App.tsx(이 폴더)로 묶고, mock.js(가상 /api)는 이 폴더 것을 공유한다.
  * 출력: index.html · app.js · app.css · style.css · mock.js · assets/*
  * 폰트는 Google Fonts 의 Noto Sans KR(앱 next/font 와 같은 글꼴·굵기 400~900).
@@ -21,6 +22,7 @@ const ROOT = resolve(arg("--root", "."));
 const OUT = resolve(arg("--out", "dist/three-step-mockup/after"));
 const LABEL = arg("--label", "바뀐 뒤");
 const WEEKLY_IN_SHELL = argv.includes("--weekly-in-shell");
+const WITH_GUIDE = argv.includes("--with-guide");
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "assets"), { recursive: true });
 
@@ -65,7 +67,7 @@ const plugin = {
     b.onResolve({ filter: RE_STUB }, (a) => ({ path: a.path, namespace: "stub" }));
     b.onResolve({ filter: /^pdfjs-dist/ }, (a) => ({ path: a.path, namespace: "stub" }));
     b.onResolve({ filter: /auth\/RoleViewSwitch$/ }, () => ({ path: "role", namespace: "stub" }));
-    b.onResolve({ filter: /announcements\/AnnouncementsGate$/ }, () => ({ path: "ann", namespace: "stub" }));
+    if (!WITH_GUIDE) b.onResolve({ filter: /announcements\/AnnouncementsGate$/ }, () => ({ path: "ann", namespace: "stub" }));
     b.onResolve({ filter: /^@\// }, (a) => {
       const p = aliasResolve(a.path);
       if (!p) return { errors: [{ text: "alias not found: " + a.path }] };
@@ -117,6 +119,17 @@ for (const f of readdirSync(pub)) {
     copyFileSync(join(pub, f), join(OUT, "assets", f));
     js = js.replaceAll(`"${needle}"`, `"assets/${f}"`).replaceAll(`'${needle}'`, `'assets/${f}'`).replaceAll("`" + needle, "`assets/" + f);
     css = css.replaceAll(`(${needle})`, `(assets/${f})`).replaceAll(`("${needle}")`, `("assets/${f}")`);
+  }
+}
+// 3단계 안내 그림(public/guide/three-step/*) — 같은 상대 경로로 옮긴다.
+const guideDir = join(pub, "guide", "three-step");
+if (existsSync(guideDir)) {
+  for (const f of readdirSync(guideDir)) {
+    const needle = `/guide/three-step/${f}`;
+    if (!js.includes(needle)) continue;
+    mkdirSync(join(OUT, "guide", "three-step"), { recursive: true });
+    copyFileSync(join(guideDir, f), join(OUT, "guide", "three-step", f));
+    js = js.replaceAll(`"${needle}"`, `"guide/three-step/${f}"`);
   }
 }
 writeFileSync(join(OUT, "app.js"), js);
