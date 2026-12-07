@@ -61,7 +61,7 @@
 - **AutosaveStatus** (`components/autosave/AutosaveStatus.tsx`): 기존 제목 옆에 작은 저장 중/저장됨/실패·재시도/직전 변경 되돌리기를 표시한다. 서버 응답을 받기 전에는 저장됨을 표시하지 않는다. `useAutosave`는 대상을 고정한 단일 요청 큐와 최신 입력 보존, 명시적 재시도, 이탈 전 `flush`, 입력 버리기 `discard`를 제공한다. 초기 조회·재조회만으로 쓰지 않는다.
 - 금액·날짜는 개별 필드 blur가 아니라 유효한 **입력 묶음 전체를 벗어날 때** 반영한다. 일반 입력은 저장 요청 중에도 편집할 수 있다. 없어지는 저장 버튼의 래퍼·구분선·고정바 여백도 제거하되 스텝바 safe-area는 보존한다.
 - **MeetingSlotForm**: 컨택의 공통 예약 필드. 기존 예약은 기본정보 자동저장, 신규 예약은 카드 안의 `예약 등록` 한 번으로 확정한다. 수치 자동저장이 신규 예약을 만들지 않는다.
-- **ContractSlots**: 기존 수납 슬롯 입력. 2026-10-31: 진행건 개수 제한 없음 — 「진행 추가 (N회차)」가 늘 보이고 4번부터는 `추가진행`, 색은 1·2·3 색을 되풀이, 맨 뒤 진행건만 지울 수 있다. 유효한 슬롯 묶음을 자동 반영하며 계약 확정·해지·삭제 같은 결과 동작은 별도로 유지한다. 연동 필드는 연결 저장 완료 후에만 저장됨으로 표시한다.
+- **ContractSlots**: 기존 수납 슬롯 입력. 2026-10-31: 진행건 개수 제한 없음 — 「진행 추가 (N회차)」가 늘 보이고 4번부터는 `추가진행`, 색은 1·2·3 색을 되풀이, 맨 뒤 진행건만 지울 수 있다. 유효한 슬롯 묶음을 자동 반영하며 계약 확정·해지·삭제 같은 결과 동작은 별도로 유지한다. 연동 필드는 연결 저장 완료 후에만 저장됨으로 표시한다. 2026-12-06: 폰·태블릿에서 진행건 입력 칸·「진행 추가」·계약해지·삭제는 32px(PC 기존 높이).
 - **ExpenseRecurringManager**: 비용 원장의 기존 반복 규칙 관리를 분리한 컴포넌트. 반복 등록·중지·향후 적용·삭제는 명시적 동작이다. 일회성 비용의 자동저장과 함께 실행하지 않는다.
 - **ExpenseEntryEditor**: 기존 일회성 비용의 원본 금액·인식 기간 편집 영역. 월별 배분 금액을 원본 금액으로 저장하지 않는다. 반복 발생분은 이 편집기를 사용하지 않는다.
 - 공지·업데이트 편집은 관리자별 세션 초안을 보존한다. 공개 게시/게시 반영은 명시적 버튼으로만 수행하며 브라우저 세션을 넘는 영속 보존으로 설명하지 않는다.
@@ -306,7 +306,7 @@
 | `.date-pop` | 달력 컨테이너 · `position:fixed` · `z-index:400` · 288px |
 | `.date-pop-head` / `.date-pop-title` / `.date-pop-nav` | 달 이동 헤더 |
 | `.date-pop-dow` / `.date-pop-grid` | 요일 헤더 · 7열 그리드 |
-| `.date-pop-day` | 날짜 칸 — **높이 36px 이상 유지(모바일 터치 타깃)** |
+| `.date-pop-day` | 날짜 칸 — PC 36px, 폰·태블릿(1024px 미만) 32px(2026-12-06 belie 「캘린더 버튼이 모바일이기에는 크다」). 이전/다음·오늘·닫기는 폰 28px + 세로 44px 누름 영역 — [tokens 터치 타겟](tokens.md#터치-타겟) |
 | `.date-pop-day.is-selected` / `.is-today` / `.is-out` | 선택 / 오늘 / 앞뒤 달 |
 | `.date-pop-foot` / `.date-pop-today` / `.date-pop-close` | 오늘·닫기 |
 
@@ -1469,7 +1469,7 @@ D R7 PC bare 상세는 `page.tsx` 기존 제목줄의 `data-payment-pc-status-sl
 | **CompanyNameEdit** | 실무/수납 PC 상세 제목 옆 ✎(누르면 제목 아래 작은 창: 입력칸·[저장]·[취소], Enter 저장·Esc 취소). 이름이 「(변경)」으로 시작하면 [「(변경)」 떼기] 버튼(옛 계약 정리). 저장 경로 = LinkedFieldsEditor 와 같은 `useEditContractLinkedFields`(연결 미팅 id 로 02·04·06 이름 함께 이동). Props: `cp: ContractPayment`. 2026-11-22 belie. |
 | **LinkedFieldsEditor** | 계약 핵심필드(업체명·계약일·수임비) 수정 토글(payment_contract_edit_toggle). Props: `cp: ContractPayment`. **평소 = [✎ 계약정보 수정] 버튼만**(값 미표시 — 업체명·계약일·수임비는 ContractRow 헤더가 이미 표시. 중복 박스 제거 2026-07-14; 헤더가 `<button>`이라 버튼 중첩 불가 → 펼침 본문 최상단 우측 배치). 클릭 시 이 카드만 편집모드(input+[저장]/[취소]+배지). 변경 없으면 시트 쓰기 0. 저장 시 연결 미팅 id(AK)로 대상 특정해 02↔04↔06 양방향 연동(업체명→02 D+04 G+06 / 계약일→02 C만, 미팅날짜·통계 불변 / 수임비→02 E+04 L). `useEditContractLinkedFields`, DirtyGuard(편집중 변경 시), 일부 시트 실패 시 시트명 안내+save throw. contract-edit-linked-fields. |
 | **DriveLinkBar** | Drive 바로가기 버튼. 미연결 시 재연결 폼. |
-| **TodoSection** | 진행 슬롯 내 ToDo 목록 + 한 줄 바로 추가 (Scope 2). (계약×기관) 단위, institutionRef=슬롯 진행기관(빈값이면 추가 비활성). 제목·날짜 Enter/「추가」 = 팝업 없이 저장(날짜 비면 할 일 내일·한 일 오늘, 09:00), 「자세히」 = TodoFormModal. 새 줄 2초 강조·제목 칸 재포커스. Props: `contractRef/institutionRef/companyName/todos/slot`. 2026-10-27: 목록은 흰 판 하나 + 줄 구분선(기록마다 상자 없음), 추가 칸 2줄(Todo/History+제목 / 날짜·시각·추가·자세히, 날짜와 시각 높이는 동일), 제목 누르면 TodoFormModal 수정 모드. 2026-10-28: 목록에 `fx-stagger`(줄마다 40ms씩 늦게 떠오름, 0.3초 안). |
+| **TodoSection** | 진행 슬롯 내 ToDo 목록 + 한 줄 바로 추가 (Scope 2). (계약×기관) 단위, institutionRef=슬롯 진행기관(빈값이면 추가 비활성). 제목·날짜 Enter/「추가」 = 팝업 없이 저장(날짜 비면 할 일 내일·한 일 오늘, 09:00), 「자세히」 = TodoFormModal. 새 줄 2초 강조·제목 칸 재포커스. Props: `contractRef/institutionRef/companyName/todos/slot`. 2026-10-27: 목록은 흰 판 하나 + 줄 구분선(기록마다 상자 없음), 추가 칸 2줄(Todo/History+제목 / 날짜·시각·추가·자세히, 날짜와 시각 높이는 동일), 제목 누르면 TodoFormModal 수정 모드. 2026-10-28: 목록에 `fx-stagger`(줄마다 40ms씩 늦게 떠오름, 0.3초 안). 2026-12-06: 폰·태블릿 높이 — Todo/History 전환 28px(`hit-44-y`, 상자 포함 32px), 제목·날짜·시각·추가·자세히 32px, 할 일 줄 「+ 결과」「+ 다음」 28px(`hit-44-y`), 「자세히」 창 날짜·시·분·제목 32px. PC 는 기존(`pc:h-9`·`pc:h-10`) — [tokens 터치 타겟](tokens.md#터치-타겟). |
 | **TodoRow** | TodoSection 의 기록 한 줄. 완료 토글·삭제·「진행 N 기록으로」. 완료 Todo 는 점선 「+ 결과」 → 한 줄 입력(Enter 저장·Esc/빈 blur 취소), 결과는 초록 「결과 · …」 눌러 고침. 완료 Todo·History 는 점선 「+ 다음」 → 제목+날짜(기본 내일) 한 줄, Enter = 같은 진행건에 새 할 일(prevId=원래 기록). 2026-10-27: 한 줄(체크·[History]·[종류≠기타]·제목(누르면 고치기)·날짜·×), 「+ 결과」·「+ 다음」은 삭제 옆에 두고 좁을 때만 줄바꿈. 아래 줄은 결과 메모·진행건 지정·열린 입력이 있을 때만. 「+ 다음」 입력은 바깥 누르기로 닫히지 않고 저장·취소 버튼(휴대폰 달력 열면 입력칸이 닫히던 버그). 2026-10-28: 방금 완료로 바꾼 체크만 `fx-check-pop`(톡 튐, 처음 그릴 때 완료인 줄은 가만히). |
 | **TodoFormModal** | 실무 ToDo 생성 팝업 (Pluuug 모티브, 담당자 없음). type 4종·제목·예정일자·예정시각(시08~20/분00·30)·상세·캘린더표시 ON. Props: `contractRef/institutionRef/companyName/onClose`. 2026-10-27: `editing` 이면 수정 모드(만들기와 같은 모양 — 제목 「할 일」·버튼 「저장」, 종류 탭 숨김, 저장 = PATCH type·제목·예정일자·예정시각·상세·showOnCalendar), 목록 밖 시각(예 14:20)도 유지. 날짜·시·분 칸 = 4열 격자(날짜 2칸) 같은 높이 h-10·min-w-0·appearance-none. 2026-10-28: 휴대폰(<768) = 아래에서 올라오는 서랍(`fx-sheet-wrap`·`fx-sheet`, 위 모서리만 둥글게·높이 88vh), PC 는 가운데 창 그대로. 2026-11-10: AppDialog 로 통일 — 서랍/가운데 배치·초점·뒤 스크롤 잠금은 AppDialog(lg 기준, `fx-sheet` 대신 `app-dialog.css`), Esc·× = 미저장 가드, 바깥 누르기로는 안 닫힘. |
 

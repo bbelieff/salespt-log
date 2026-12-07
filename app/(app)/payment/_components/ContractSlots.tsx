@@ -88,7 +88,7 @@ export default function ContractSlots({
         <button
           type="button"
           onClick={() => { setAdded(visiblePayments + 1); onAddSlot(); }}
-          className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-dashed border-slate-300 bg-transparent px-3 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-700"
+          className="flex min-h-8 w-full items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-dashed border-slate-300 bg-transparent px-3 py-1 pc:min-h-[44px] pc:py-2.5 text-sm font-medium text-slate-500 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-700"
         >
           <span className="text-base leading-none">+</span>
           <span>진행 추가 ({visiblePayments + 1}회차)</span>

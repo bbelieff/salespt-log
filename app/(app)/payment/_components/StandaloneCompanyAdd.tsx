@@ -77,14 +77,14 @@ export default function StandaloneCompanyAdd({ listMode, onCreated, className = 
     return (
       <div className={className}>
         <button ref={addBtnRef} type="button" onClick={openForm} data-standalone-add
-          className="flex h-11 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-blue-300 bg-white px-3 text-sm font-semibold text-blue-600 transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+          className="flex h-8 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-blue-300 pc:h-11 bg-white px-3 text-sm font-semibold text-blue-600 transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
           ＋ 영업기록 없이 업체추가
         </button>
       </div>
     );
   }
 
-  const inputCls = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
+  const inputCls = "h-8 pc:h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
   return (
     <div className={className}>
       <form onSubmit={submit} data-standalone-form aria-label="영업기록 없이 업체추가"
@@ -97,7 +97,7 @@ export default function StandaloneCompanyAdd({ listMode, onCreated, className = 
         <div className="grid grid-cols-2 gap-2">
           <label className="block text-xs font-semibold text-slate-600">
             계약일
-            <DateInputCustom className="mt-1 h-10" compact value={계약일} required
+            <DateInputCustom className="mt-1 h-8 pc:h-10" compact value={계약일} required
               onChange={set계약일} name="계약일" ariaLabel="계약일" />
           </label>
           <label className="block text-xs font-semibold text-slate-600">
@@ -110,11 +110,11 @@ export default function StandaloneCompanyAdd({ listMode, onCreated, className = 
         {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => { setOpen(false); setRefocus(true); }} disabled={pending}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 pc:h-9 hover:bg-slate-50 disabled:opacity-50">
             취소
           </button>
           <button type="submit" disabled={!canSubmit}
-            className="h-9 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
+            className="h-8 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white pc:h-9 hover:bg-blue-800 disabled:opacity-50">
             {pending ? "추가 중…" : "추가"}
           </button>
         </div>
