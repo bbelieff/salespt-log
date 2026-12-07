@@ -1,22 +1,24 @@
 /**
- * SummaryBar — 주간 요약 (5 카운터 + 매출 합계 — 한 row 통합, 2026-05-17 [A2]).
+ * SummaryBar — 폰·태블릿 주간 요약 (결과 5칸 + 이번 주 계약 금액).
  *
- * v5 (2026-05-17): 5 counters + 매출 합계를 1 row 로 통합.
- *   [미팅총건][예정][완료][취소][계약]  💰 X원 (수임+수수료)
+ * 결과 5칸 = PC 「이번 주 미팅 결과」 판과 같은 정의·낱말·순서·색(2026-12-06 3STEP 정리):
+ *   [예약][계약][완료][변경][취소] — 보이는 주 미팅을 지금 상태로 센다(_lib/board.ts resultCounts).
+ *   옛 [총건][예정(예약+변경)][완료][취소][계약(해지 제외)] 은 PC 와 숫자가 달랐다 — 일정 변경한 미팅은
+ *   원래 카드(변경)와 새 카드(예약)가 둘 다 「예정」에 들어갔고, 해지 계약은 카드엔 「계약」인데 숫자에서 빠졌다.
  *
  * sticky 제거 (부모 schedule/page.tsx가 WeekHeader와 묶어 sticky 처리).
- * "변경" 상태 미팅도 미팅예정에 포함 (재예약된 미팅도 진행 예정).
  * SSOT: docs/domains/sheet-structure.md §4 v2 (수수료 = Q+W+AC = 슬롯별 수납액)
  */
 "use client";
 
 import { contractRef } from "@/util/contract-ref";
 import { useMemo, type ReactNode } from "react";
-import { isTerminatedContract } from "@/types";
 import type { Meeting } from "@/types";
 import { useContractPayments } from "@/query/contract-payment-hooks";
 import { formatWon } from "@/lib/format/money";
 import { slotTotals } from "@/lib/analytics/contract-slots";
+import { resultCounts } from "../_lib/board";
+import { RESULT_STATES, ST_TEXT } from "./board/board-style";
 
 interface Props {
   meetings: Meeting[];
@@ -26,12 +28,7 @@ interface Props {
 /** 공용 부품 별칭 — 중복 구현 제거(PR-1 lib/format/money 가 단일 원천). */
 
 export default function SummaryBar({ meetings, goalSummary }: Props) {
-  const total = meetings.length;
-  const reserved = meetings.filter(
-    (m) => m.상태 === "예약" || m.상태 === "변경",
-  ).length;
-  const done = meetings.filter((m) => m.상태 === "완료").length;
-  const canceled = meetings.filter((m) => m.상태 === "취소").length;
+  const counts = resultCounts(meetings);
 
   // "이번 주 계약" = 이번 주 계약 수임비 + 그 계약의 수납액(2026-10-15 D7 — 기간 매출과 구분해 이름을 바꿈).
 // 이월(arena-carryover §4) 계약은 제외 — 아레나 점수 비합산. 기간 매출은 대시보드·실무수납(ADR-0034).
@@ -40,21 +37,6 @@ export default function SummaryBar({ meetings, goalSummary }: Props) {
     .reduce((s, m) => s + (m.수임비 || 0), 0);
 
   const cpQuery = useContractPayments();
-  // 해지 계약(02 AL 해지일)은 '계약' 카운터에서 제외 — 대시보드·아레나와 통일.
-  // 조인 = commissionSum 과 동일 키(미팅날짜=계약일 | 업체명).
-  const contract = useMemo(() => {
-    const rows = cpQuery.data?.rows ?? [];
-    const terminatedKeys = new Set(
-      rows
-        .filter(isTerminatedContract)
-        .map((cp) => contractRef(cp.계약일, cp.업체명)),
-    );
-    return meetings.filter(
-      (m) =>
-        m.상태 === "계약" &&
-        !terminatedKeys.has(contractRef(m.미팅날짜, m.업체명)),
-    ).length;
-  }, [cpQuery.data, meetings]);
   const commissionSum = useMemo(() => {
     const rows = cpQuery.data?.rows ?? [];
     const weekContractKeys = new Set(
@@ -80,11 +62,9 @@ export default function SummaryBar({ meetings, goalSummary }: Props) {
           화면 마감 v2(2026-11-10): 요약 한 칸 = .surface-hero, 숫자 칸은 상자 대신 세로 선(.stat-split). */}
       <div className="surface-hero px-3 py-2.5">
         <div className="stat-split grid grid-cols-5">
-          <Counter label="총건" value={total} cls="text-slate-900" />
-          <Counter label="예정" value={reserved} cls="text-amber-600" />
-          <Counter label="완료" value={done} cls="text-orange-600" />
-          <Counter label="취소" value={canceled} cls="text-red-500" />
-          <Counter label="계약" value={contract} cls="text-green-700" highlight />
+          {RESULT_STATES.map((s) => (
+            <Counter key={s} label={s} value={counts[s]} cls={counts[s] ? ST_TEXT[s] : "text-slate-300"} highlight={s === "계약"} />
+          ))}
         </div>
         {revenueSum > 0 && (
           <div className="mt-2 flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 border-t border-slate-200/70 pt-2 text-xs">

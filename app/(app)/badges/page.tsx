@@ -150,10 +150,7 @@ export default function BadgesPage() {
                 </section>
               );
             })}
-            <p className="text-center text-px-11 text-slate-400">
-              배지는 한 번 얻으면 사라지지 않아요. 다른 사람에게는 보이지 않아요.
-              {q.data.partial && " 일부 기록을 아직 읽지 못해 배지가 덜 보일 수 있어요."}
-            </p>
+            {q.data.partial && <p className="text-center text-px-11 text-slate-400">일부 기록을 아직 못 읽었어요.</p>}
           </>}
         </PageContainer>
       </section>

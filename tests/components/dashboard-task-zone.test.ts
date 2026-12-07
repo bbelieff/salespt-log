@@ -65,7 +65,7 @@ describe("할 일 구역 — 줄 목록", () => {
     render();
     const first = rows()[0]!;
     expect(first.querySelector(".tz-title")!.textContent).toBe("샘플 업체2 · 서류 확인");
-    expect(first.querySelector(".tz-what small")!.textContent).toBe("STEP 4 실무/수납 · 기준일 09.04 · 합성 기관");
+    expect(first.querySelector(".tz-what small")!.textContent).toBe("STEP 3 실무/수납 · 기준일 09.04 · 합성 기관");
     const go = first.querySelector("a.tz-go")!;
     expect(go.getAttribute("href")).toBe("/payment?row=5&slot=1");
     expect(go.getAttribute("aria-label")).toBe("샘플 업체2 서류 확인 열기");
@@ -89,17 +89,19 @@ describe("할 일 구역 — 줄 목록", () => {
   it("단계로 좁히면 「해당 N건」이 되고, 해당하는 일이 없으면 전체로 돌아가는 길을 알려 준다", () => {
     render(many);
     const step = (i: number) => host.querySelectorAll<HTMLButtonElement>(".tz-step")[i]!;
-    expect(step(0).getAttribute("aria-label")).toBe("STEP 2 DB관리 12건");
+    expect(step(0).getAttribute("aria-label")).toBe("STEP 1 DB관리 12건");
     click(step(0));
     expect(more()!.textContent).toContain("해당 12건 모두 보기");
-    // 사용자가 직접 0건짜리 조건을 고르면(합성 기록은 전부 STEP 4) 그대로 두고 길을 알려 준다.
+    // 사용자가 직접 0건짜리 조건을 고르면(합성 기록은 전부 STEP 3) 그대로 두고 길을 알려 준다.
     act(() => root.unmount()); root = createRoot(host);
     render(records);
     click(step(0));
     expect(step(0).getAttribute("aria-pressed")).toBe("true");
     expect(rows()).toHaveLength(0);
-    expect(host.querySelector(".tz-row-empty")!.textContent).toContain("위의 「전체」를 누르면 남은 일을 모두 볼 수 있습니다.");
+    expect(host.querySelector(".tz-row-empty")!.textContent).toBe("이 조건에 해당하는 일이 없어요");
+    // 돌아가는 길 = 위의 「전체」 칩(안내 문장은 뺐다 — 화면 문구 다이어트, 2026-12-06 목업).
     expect(more()).toBeNull();
+    expect(host.querySelector<HTMLButtonElement>('.tz-chip[data-tone="all"]')!.textContent).toContain("전체");
   });
 
   it("좁혀 둔 조건의 일이 조회가 바뀌어 하나도 안 남으면 조건을 풀어 남은 일을 보여 준다(2026-11-25 검수)", () => {
@@ -111,7 +113,7 @@ describe("할 일 구역 — 줄 목록", () => {
     expect(step(0).getAttribute("aria-pressed")).toBe("true");
     expect(chip("today").getAttribute("aria-pressed")).toBe("true");
     expect(rows().length).toBeGreaterThan(0);
-    // STEP 2 의 일이 전부 처리돼 사라졌다(다른 단계의 일은 남아 있다).
+    // STEP 1 의 일이 전부 처리돼 사라졌다(다른 단계의 일은 남아 있다).
     render(many.filter(item => item.step !== "2"));
     expect(step(0).getAttribute("aria-pressed")).toBe("false");
     expect(chip("all").getAttribute("aria-pressed")).toBe("true");
@@ -235,7 +237,7 @@ describe("할 일 구역 — 상태와 최악 데이터", () => {
     const row = rows()[0]!;
     expect(row.querySelector(".ft-badge")!.textContent).toBe("D+120");
     expect(row.querySelector(".tz-title strong")!.textContent).toBe(long);
-    expect(row.querySelector(".tz-what small")!.textContent).toBe("STEP 4 실무/수납 · 날짜 확인");
+    expect(row.querySelector(".tz-what small")!.textContent).toBe("STEP 3 실무/수납 · 날짜 확인");
     const css = readFileSync("components/dashboard/dashboard-task-zone.css", "utf8");
     expect(css).toMatch(/\.tz-title \{[^}]*overflow-wrap:anywhere/);
     expect(css).not.toMatch(/\.tz-title[^{]*\{[^}]*(text-overflow|line-clamp)/);

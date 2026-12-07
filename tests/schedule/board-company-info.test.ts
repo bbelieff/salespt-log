@@ -41,18 +41,32 @@ it("입력칸이 열려 있으면 요약 목록은 그리지 않는다 — 같�
   done();
 });
 
+const type = (input: HTMLInputElement, value: string) => React.act(() => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const submitForm = (host: HTMLElement) =>
+  React.act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+
 it("결과가 난 미팅의 업체명·장소 고치기 — 바뀐 값만 저장한다", async () => {
   const onSave = vi.fn(), onCancel = vi.fn();
-  const { host, done } = mount(h(MeetingNameFix, { name: "법인", place: "가상시 1", contract: true, pending: false, onSave, onCancel }));
-  expect(host.textContent).toContain("실무/수납의 계약 업체명도 함께 바뀌어요");
-  const input = host.querySelector("input")!;
-  React.act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "주식회사가상");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await React.act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  const { host, done } = mount(h(MeetingNameFix, { name: "법인", place: "가상시 1", contract: false, pending: false, onSave, onCancel }));
+  type(host.querySelector("input")!, "주식회사가상");
+  await submitForm(host);
   expect(onSave).toHaveBeenCalledWith({ 업체명: "주식회사가상" });
   expect(onCancel).toHaveBeenCalled();
+  done();
+});
+
+it("계약 미팅은 장소만 — 업체명은 실무/수납이 고친다(2026-12-06 3STEP)", async () => {
+  const onSave = vi.fn(), onCancel = vi.fn();
+  const { host, done } = mount(h(MeetingNameFix, { name: "법인", place: "가상시 1", contract: true, pending: false, onSave, onCancel }));
+  const inputs = host.querySelectorAll("input");
+  expect(inputs).toHaveLength(1);
+  expect(host.textContent).not.toContain("업체명");
+  type(inputs[0]!, "가상시 2");
+  await submitForm(host);
+  expect(onSave).toHaveBeenCalledWith({ 장소: "가상시 2" });
   done();
 });
 
@@ -61,6 +75,8 @@ it("미팅 창 배선 — 넓은 1열 입력칸, 결과 난 미팅에 고치기 
   expect(pop).toContain("useBoardPopWide(ciEdit)");
   expect(pop).toContain("hideSave stacked");
   expect(pop).toContain("업체명·장소 고치기");
+  expect(pop).toContain("실무/수납에서 고치기"); // 계약 칸은 읽기만 + 실무/수납으로
+  expect(pop).not.toContain("window.confirm"); // 확인은 앱 확인 창으로
   const patch = readFileSync("app/(app)/schedule/_lib/useMeetingPatch.ts", "utf8");
   expect(patch).toMatch(/editLinked\.mutateAsync\(\{\s*meetingId: id, old: \{ 계약일: prevMeeting\.미팅날짜, 업체명: prevMeeting\.업체명 \}, next: \{ 업체명: newName \}/);
 });

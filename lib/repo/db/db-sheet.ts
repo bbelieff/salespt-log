@@ -12,7 +12,7 @@ export {DbSheetOperationBlocked} from './db-sheet-recording';
 import { assertNotDuplicate } from "./db-sheet-safety";
 export {DbSheetDuplicate} from "./db-sheet-safety";
 import { lockedMeetingCounts } from "./sales-meeting-counts";
-export class DbSheetLinkedMeetingReadOnly extends Error { constructor(){super("예약된 업체정보와 일정은 STEP 3 일정·계약에서 수정해 주세요.");} }
+export class DbSheetLinkedMeetingReadOnly extends Error { constructor(){super("예약된 업체정보와 일정은 STEP 2 일정·계약에서 수정해 주세요.");} }
 /** 미팅예약(저장값 컨택진행)은 미팅 등록과 함께만 기록한다(2026-11-08 belie 「미팅예약인데 STEP 3 누락 0건」) — 결과만 따로 저장하면 일정에 안 들어간다. */
 export class DbSheetMeetingRequired extends DbSheetOperationBlocked { constructor(){super("미팅예약은 미팅 날짜·시간을 넣어 예약해야 기록돼요. 오른쪽 「미팅예약」에서 날짜·시간을 정해 주세요.");} }
 export class DbSheetConflict extends Error { constructor(){super("DB_SHEET_CONFLICT");} }
@@ -35,6 +35,7 @@ async function persist(c:PoolClient,ctx:DbSheetContext,lead:DbSheetLead){
  await c.query("insert into db_sheet_history(spreadsheet_id,lead_id,revision,data) values($1,$2,$3,$4::jsonb)",[ctx.spreadsheetId,lead.id,lead.revision,JSON.stringify(stored)]);
 }
 type Delta={date:string;channel:DbSheetLead["channel"];inflow:number;contacts:number};
+/** 생산 = 유입인 채널은 DB 목록 유입이 생산도 함께 옮긴다 — 직접생산(ADR-0024), 콜·지·기·소(ADR-0029 → ADR-0040: 영업기회는 DB 목록에서만 등록). */
 async function applyDeltas(c:PoolClient,ctx:DbSheetContext,deltas:Delta[]){
  const merged=new Map<string,Delta>();for(const d of deltas){const key=d.date+":"+d.channel;const old=merged.get(key);merged.set(key,old?{...d,inflow:old.inflow+d.inflow,contacts:old.contacts+d.contacts}:d);}
  const changed:DbSheetChange["changedSales"]=[];
@@ -47,7 +48,7 @@ async function applyDeltas(c:PoolClient,ctx:DbSheetContext,deltas:Delta[]){
    '_dbSheetInflow',coalesce((payload->>'_dbSheetInflow')::int,0)+$3::int,
    '_dbSheetContacts',coalesce((payload->>'_dbSheetContacts')::int,0)+$4::int)
    || case when $5::boolean then jsonb_build_object('production',coalesce((payload->>'inflow')::numeric,0)+$3::int) else '{}'::jsonb end,
-   mirror_pending=true,updated_at=now() where spreadsheet_id=$1 and tab='sales' and row_key=$2`,[ctx.spreadsheetId,key,d.inflow,d.contacts,d.channel==='직접생산']);
+   mirror_pending=true,updated_at=now() where spreadsheet_id=$1 and tab='sales' and row_key=$2`,[ctx.spreadsheetId,key,d.inflow,d.contacts,d.channel==='직접생산'||d.channel==='콜·지·기·소']);
   changed.push({date:d.date,channel:d.channel});
  }return changed;
 }
@@ -166,7 +167,7 @@ export async function setDbSheetManualStage(ctx:DbSheetContext,leadId:string,man
  z.string().uuid().parse(leadId);DbSheetManualStage.parse(manualStage);
  return transaction(ctx,async c=>{
   const old=await expected(c,ctx,leadId,expectedRevision);
-  if(old.meetingId)throw new DbSheetOperationBlocked("미팅이 연결된 업체는 STEP 3 일정·계약에서 상태를 바꿔 주세요.");
+  if(old.meetingId)throw new DbSheetOperationBlocked("미팅이 연결된 업체는 STEP 2 일정·계약에서 상태를 바꿔 주세요.");
   const lead:DbSheetLead={...old,manualStage,stage:manualStage,revision:old.revision+1};
   await persist(c,ctx,lead);return {lead,changedSales:[]};
  });
@@ -331,7 +332,7 @@ export async function unlinkDbSheetMeeting(ctx:DbSheetContext,leadId:string,expe
  z.string().uuid().parse(leadId);
  return transaction(ctx,async c=>{
   const old=await expected(c,ctx,leadId,expectedRevision);
-  if(!old.meetingId||!old.linkedExisting)throw new DbSheetOperationBlocked("이 DB 에서 직접 등록한 미팅은 연결을 풀 수 없어요. STEP 3 일정·계약에서 관리해 주세요.");
+  if(!old.meetingId||!old.linkedExisting)throw new DbSheetOperationBlocked("이 DB 에서 직접 등록한 미팅은 연결을 풀 수 없어요. STEP 2 일정·계약에서 관리해 주세요.");
   const lead:DbSheetLead={...old,meetingId:null,contact:{...old.contact,registered:false},revision:old.revision+1};
   delete lead.linkedExisting;
   lead.stage=dbSheetContactStage({...lead,stage:"",hasQualifiedContact:lead.hasQualifiedContact??!!lead.first});

@@ -16,6 +16,9 @@
  *
  * 이 테스트는 **그 두 겹을 각각** 잡는다. 특히 ①은 문구만 고치고 모달이 안 뜨면
  * 초록이 되던 과거 실수를 막기 위해 **차단 가드가 없다는 것 자체**를 단언한다.
+ *
+ * 2026-12-06(3STEP 목업): 탭을 오가게 하던 모달을 목록 추가 자리 아래 **안내 줄**로 바꿨다.
+ * 손으로 적을 것이 없는 매입DB·콜·지·기·소는 줄을 띄우지 않는다(자동이라 할 일이 없다).
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -58,10 +61,18 @@ describe("② 안내가 그 채널에서 가능한 일만 말한다", () => {
     expect(code).toMatch(/hintKey === ["']direct["'] \? ["']유입["']/);
   });
 
-  it("★매입DB·콜지기소는 입력을 요구하지 않는다 (null = 자동)", () => {
-    // 위 삼항의 최종 else 가 null 이어야 한다 — 그래야 자동형 문구가 나온다.
+  it("★매입DB·콜지기소는 입력을 요구하지 않는다 (null = 자동 → 안내 줄 없음)", () => {
+    // 위 삼항의 최종 else 가 null 이어야 한다 — 그래야 자동 채널에는 할 일을 말하지 않는다.
     expect(code).toMatch(/hintKey === ["']direct["'] \? ["']유입["'] : null/);
-    expect(workspace).toContain("따로 입력하지 않으셔도 돼요");
+    expect(code).toMatch(/\{hintMetricLabel && \(/);
+  });
+
+  it("★안내는 모달이 아니라 화면을 막지 않는 줄이다", () => {
+    expect(code).not.toContain("CrossTabHintModal");
+    expect(code).toContain('role="status"');
+    // 일별 기록 탭을 뺐다(2026-12-06 목업) — 직접생산은 DB 목록에 올리기, 현수막은 「오늘 활동」.
+    expect(code).toContain('"DB 목록에 올리기" : "오늘 활동 열기"');
+    expect(code).not.toContain("/contact?");
   });
 
   it("★「생산을 기록하라」는 말이 사라졌다 — 어느 채널에도 맞지 않았다", () => {
@@ -75,9 +86,11 @@ describe("② 안내가 그 채널에서 가능한 일만 말한다", () => {
     expect(code).toContain("recordsLabel");
   });
 
-  it("강조할 스테퍼를 채널의 실제 지표로 넘긴다", () => {
-    // 직접생산은 「유입」 스테퍼를 쓰므로 focus=production 이면 엉뚱한 곳을 가리킨다.
-    expect(code).toMatch(/hintKey === ["']direct["'] \? ["']inflow["'] : ["']production["']/);
+  it("가는 곳을 채널의 실제 입력 자리로 — 직접생산은 그 날짜의 DB 목록 입력 창, 현수막은 그날 「오늘 활동」", () => {
+    // 직접생산 유입 = DB 목록 등록(ADR-0024 생산=유입). 현수막 게시는 사람 없는 활동이라 「오늘 활동」 게시 칸.
+    expect(code).toMatch(/hintKey === "direct" \? \{ add: KEY_TO_BACKEND\[hint\.channel\] \} : \{\}/);
+    expect(code).toContain('qs.set("day", hint.date)');
+    expect(code).toContain("router.push(`/db-sheet");
     expect(code).not.toMatch(/focus:\s*["']production["']/); // 고정값 금지
   });
 

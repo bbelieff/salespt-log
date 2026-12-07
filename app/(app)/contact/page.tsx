@@ -23,17 +23,20 @@ import WeekHeader from "./_components/WeekHeader";
 import ChannelTabsAndPanel from "./_components/ChannelTabsAndPanel";
 import TopHeader from "@/components/TopHeader";
 import FirstStepTourOffer from "@/components/onboarding/FirstStepTourOffer";
-import DbManagementTabs from "@/components/DbManagementTabs";
 import type { NewSlot } from "./_components/MeetingSlotItem";
 import MeetingSlotList from "./_components/MeetingSlotList";
 import ContactDbLeads from "../db-sheet/_components/ContactDbLeads";
 import { useGuardedNav, useDirtyEntry, useDirtyRegister } from "@/components/DirtyGuard";
+import DbManagementTabs, { DAILY_RECORD_TAB_OPEN } from "@/components/DbManagementTabs";
+import { useRouter } from "next/navigation";
 import ContactSaveRow, { useFlushOnHide } from "./_components/ContactSaveRow";
 import ContactResultModals from "./_components/ContactResultModals";
-import CrossTabHintModal from "@/components/ui/CrossTabHintModal";
-import { useRouter } from "next/navigation";
+import { isDbSheetUnsupported, useDbSheetLeads } from "@/query/db-sheet-hooks";
+import { eulReul } from "@/util/josa";
+import { DAILY_METRIC_LABEL } from "./_lib/channel-meta";
 import { uuid } from "./_lib/contactDefaults";
 import { useContactMetrics } from "./_lib/use-contact-metrics";
+import { useDailyRecordGate } from "./_lib/use-daily-record-gate";
 import { addDays, friOf, fmtISO, parseISO, weekIndexOf } from "./_lib/week";
 import { useCrossTabParams } from "./_lib/useCrossTabParams";
 import RecordMoveModal from "./_components/RecordMoveModal";
@@ -49,12 +52,16 @@ import RecordMoveReceipt from "./_components/RecordMoveReceipt";
 import { useRecordMove } from "./_lib/use-record-move";
 import { discardUnsaved } from "@/components/weekly-goals/weeklyGoalAutosave";
 const TODAY_ISO = fmtISO(new Date());
+/** 일별 기록 주소 — 보여 줄지·DB 목록으로 넘길지는 useDailyRecordGate(혼용 기간 DAILY_RECORD_TAB_OPEN). */
 export default function ContactPage() {
+  return useDailyRecordGate() ? <DailyRecordPage /> : null;
+}
+
+function DailyRecordPage() {
+  const nextRouter = useRouter();
   const deleteConfirm=useMeetingDeleteConfirm();
   const draftConfirm = useDraftRemoveConfirm();
-  const router = useRouter();
   const [date, setDate] = useState<string>(TODAY_ISO);
-  const [showProductionHold, setShowProductionHold] = useState(false); // ADR-0024 보류 모달
   const [activeChannel, setActiveChannel] = useState<Channel>("매입DB");
   const [toast, setToast] = useState<string>("");
   const [newSlots, setNewSlots] = useState<NewSlot[]>([]);
@@ -66,7 +73,7 @@ export default function ContactPage() {
   const weekQuery = useWeekMeetings(weekStartISO);
   // 수치·미팅 자동저장은 백그라운드(silent) — 전역 차단 오버레이 제외.
   // 생성/등록/삭제/옮기기는 그대로 차단. 인라인 AutosaveStatus 가 상태 표시.
-  const saveMetrics = useSaveMetrics({ silent: true });
+  const saveMetrics = useSaveMetrics({ silent: true, source: "daily-record" });
   const [highlightProduction, setHighlightProduction] = useState(false);
   const appendMeeting = useAppendMeeting();
   const patchMeeting = usePatchMeeting(); // 명시적 기록 이동은 기존 로딩 유지
@@ -83,8 +90,12 @@ export default function ContactPage() {
     date,
     serverChannels: dayQuery.data?.date === date ? dayQuery.data.channels : undefined,
     saveMetrics,
-    onProductionHold: () => setShowProductionHold(true),
   });
+  // 미팅은 DB 목록 DB정보에서만 잡는다(2026-12-06 3STEP). DB 목록이 없는 기수(503)만 예전처럼 여기서 ＋로 잡는다.
+  // ContactDbLeads 와 같은 캐시 키라 요청이 늘지 않는다.
+  const dbSheet = useDbSheetLeads();
+  const meetingsFromDbSheet = !isDbSheetUnsupported(dbSheet.error);
+  const contactLabel = DAILY_METRIC_LABEL.contactProgress;
   // 날짜 교체 = 신규 슬롯 비움 + 일관성 안내. 숫자 기준 이동은 훅이 담당.
   useEffect(() => {
     const server = dayQuery.data;
@@ -162,7 +173,7 @@ export default function ContactPage() {
     if (key === "meetingReservation") {
       if (delta > 0) {
         if (cur2 >= cur.contactProgress) {
-          showToast("⚠ 미팅예약은 컨택진행보다 클 수 없어요");
+          showToast(`⚠ 미팅예약은 ${contactLabel}보다 클 수 없어요`);
           return;
         }
         const empty: NewSlot = {
@@ -202,17 +213,14 @@ export default function ContactPage() {
       const cards = meetingCardCount(ch);
       if (cur2 + delta < cards) {
         showToast(
-          `⚠ 미팅예약 ${cards}건이 잡혀 있어요. 먼저 미팅예약을 −로 줄여 미팅을 삭제한 뒤 컨택진행을 낮춰주세요`,
+          `⚠ 미팅예약 ${cards}건이 잡혀 있어요. 먼저 미팅을 삭제한 뒤 ${contactLabel}${eulReul(contactLabel)} 낮춰 주세요`,
         );
         return;
       }
     }
-    // 현수막 게시(production): 재고 0 이면 + 불가(ADR-0025).
+    // 현수막 게시(production): 재고 0 이면 + 불가(ADR-0025). 이유와 「제작목록 추가」는 게시 줄에 늘 보인다 — 토스트로 다른 탭을 시키지 않는다.
     if (ch === "현수막" && key === "production" && delta > 0) {
-      if ((dayQuery.data?.bannerStockBase ?? 0) - cur2 <= 0) {
-        showToast("⚠ 현수막 재고가 없어요. 먼저 DB생산에서 주문을 추가하세요");
-        return;
-      }
+      if ((dayQuery.data?.bannerStockBase ?? 0) - cur2 <= 0) return;
     }
 
     adjustMetric(ch, key, delta);
@@ -226,7 +234,7 @@ export default function ContactPage() {
       const cards = meetingCardCount(activeChannel);
       if (v < cards) {
         showToast(
-          `⚠ 미팅예약 ${cards}건이 잡혀 있어요. 먼저 미팅예약을 −로 줄여 미팅을 삭제한 뒤 컨택진행을 낮춰주세요`,
+          `⚠ 미팅예약 ${cards}건이 잡혀 있어요. 먼저 미팅을 삭제한 뒤 ${contactLabel}${eulReul(contactLabel)} 낮춰 주세요`,
         );
         return;
       }
@@ -380,7 +388,7 @@ export default function ContactPage() {
       {deleteConfirm.element}
       {draftConfirm.element}
       <div className="mx-auto flex w-full justify-end px-4 py-2"><DeletedMeetings /></div>
-      <TopHeader pageEmoji="📞" pageTitle="일별 기록" pageNavigation={<DbManagementTabs current="/contact" />} />
+      <TopHeader pageEmoji="📞" pageTitle="일별 기록" pageNavigation={DAILY_RECORD_TAB_OPEN ? <DbManagementTabs current="/contact" /> : undefined} />
       {/* 백그라운드 refetch 로 본문을 dim 하지 않는다 — 자동저장 invalidate 마다
           화면이 깜빡여 느리게 느껴진 원인. 초기 로딩은 전역 오버레이+조기 반환이 담당. */}
       <section className="px-4 pt-4 pb-6 pc:px-0"
@@ -389,11 +397,14 @@ export default function ContactPage() {
             DOM 순서는 입력→목록 그대로라 모바일 stacked 순서·날짜→채널→입력
             워크플로·클릭 수 무변경. 목록은 unbounded 자연 스크롤. */}
         {weekQuery.data && <FirstStepTourOffer tour="contact" alreadyDone={weekFunnel.컨택진행 > 0} />}
-        {weekQuery.data && <FirstStepTourOffer tour="meeting" alreadyDone={weekFunnel.미팅예약 > 0} available={weekFunnel.컨택진행 > 0} />}
+        {weekQuery.data && !meetingsFromDbSheet && <FirstStepTourOffer tour="meeting" alreadyDone={weekFunnel.미팅예약 > 0} available={weekFunnel.컨택진행 > 0} />}
         <div className="pc:grid pc:grid-cols-2 pc:items-start pc:gap-4">
         <div className="min-w-0">
         <ChannelTabsAndPanel
-          contextHeader={<div {...weekSwipe}><div className="px-3 pt-3 text-xs font-semibold text-slate-700">기록 날짜</div><WeekHeader
+          contextHeader={<div {...weekSwipe}><div className="flex items-center justify-between gap-2 px-3 pt-3"><span className="text-xs font-semibold text-slate-700">기록 날짜</span>
+            {/* 혼용 기간 — 같은 날을 DB 목록 「오늘 활동」에서 연다(숫자·저장 칸이 같다). DB 목록이 없는 기수엔 없다. */}
+            {meetingsFromDbSheet && <button type="button" onClick={() => saveThenNav(() => nextRouter.push(`/db-sheet?day=${date}`))} className="hit-44-y shrink-0 text-xs font-semibold text-blue-700 underline underline-offset-2 focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">오늘 활동에서 열기</button>}
+          </div><WeekHeader
             weekIndex={weekIndex}
             courseStart={courseStart}
             selectedDate={date}
@@ -418,10 +429,11 @@ export default function ContactPage() {
           onStep={step}
           onSetVal={setVal}
           highlightKey={highlightProduction ? "production" : undefined}
+          meetingsFromDbSheet={meetingsFromDbSheet}
         />
 
         <div className="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
-          <div className="mb-1 flex flex-wrap gap-x-3 text-xs text-slate-500">주차합계 · 생산 {weekFunnel.생산} · 유입 {weekFunnel.유입} · 컨택진행 {weekFunnel.컨택진행} · 미팅예약 {weekFunnel.미팅예약}</div>
+          <div className="mb-1 flex flex-wrap gap-x-3 text-xs text-slate-500">주차합계 · 생산 {weekFunnel.생산} · 유입 {weekFunnel.유입} · {contactLabel} {weekFunnel.컨택진행} · 미팅예약 {weekFunnel.미팅예약}</div>
           <WeeklyGoalSummary compact date={date} metrics={["inflow", "contacts"]} />
         </div>
         <ContactSaveRow status={metrics.status} error={metrics.error} savedAt={metrics.savedAt}
@@ -440,6 +452,7 @@ export default function ContactPage() {
           registeringIds={registering}
           registerErrors={registerErrors}
           onMove={newSlots.length > 0 ? () => setMoveOpen(true) : null}
+          fromDbSheet={meetingsFromDbSheet}
         />
         </div>
         </div>
@@ -471,25 +484,6 @@ export default function ContactPage() {
         pickerMeetings={pickerMeetings}
         onPick={(m) => { setPickerMeetings(null); handleRemoveSavedMeeting(m); }}
         onPickerClose={() => setPickerMeetings(null)}
-      />
-
-      {/* 직접생산 유입 저장했으나 활성 생산 기간 없음 — DB생산 기간 먼저 추가 안내 (ADR-0024) */}
-      <CrossTabHintModal
-        open={showProductionHold}
-        title="📊 진행 중인 생산이 없어요"
-        body={
-          <>
-            유입은 저장됐어요. 그런데 <b>진행 중인 생산 기간</b>이 없어 생산개수에 자동
-            집계되지 않았어요. DB생산에서 <b>생산목록(기간)</b>을 먼저 추가하면 이 기간의
-            유입이 생산개수로 자동 카운트돼요.
-          </>
-        }
-        navLabel="📊 DB생산으로 가기"
-        onNavigate={() => {
-          setShowProductionHold(false);
-          router.push("/db?channel=직접생산");
-        }}
-        onClose={() => setShowProductionHold(false)}
       />
     </>
   );

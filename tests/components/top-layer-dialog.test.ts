@@ -65,7 +65,7 @@ describe("DB정보 패널(DbDetail)", () => {
   const row = { ...blank(), company: "합성 회사", date: "2026-10-17" };
   const render = (onClose = vi.fn()) => {
     const noop = vi.fn();
-    act(() => root.render(h(DbDetail, { row, draft: contactDraft(row), onChange: noop, onEdit: noop, onResult: noop, onRegister: noop, onOpen: noop, onClose, onDelete: noop, onAsInfo: noop })));
+    act(() => root.render(h(DbDetail, { row, draft: contactDraft(row), onChange: noop, onEdit: noop, onResult: noop, onRegister: noop, onClose, onDelete: noop, onAsInfo: noop })));
     return { dialog: document.querySelector("dialog")!, onClose };
   };
 

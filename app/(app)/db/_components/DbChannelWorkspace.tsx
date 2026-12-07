@@ -8,14 +8,11 @@
  * SSOT: docs/domains/sheet-structure.md §5
  */
 "use client";
-
-
-
-
 import AppToast from "@/components/ui/AppToast";
 import DisclosureChevron from '@/components/ui/DisclosureChevron';
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useDirtyEntry, useGuardedNav } from "@/components/DirtyGuard";
+import { useDirtyEntry, useGuardedNav, useGuardedRouter } from "@/components/DirtyGuard";
+import { isDbSheetUnsupported, useDbSheetLeads } from "@/query/db-sheet-hooks";
 import {
   useAppendDB,
   useDBOverview,
@@ -29,17 +26,13 @@ import {
   type ChannelKey,
 } from "../_lib/channels";
 import { useAddRowAutosave } from "../_lib/use-add-autosave";
-
-
 import { CostSummary, LeadSummary } from "./SummaryCard";
 import RowList from "./RowList";
 import RowForm from "./RowForm";
-
-
 import ConfirmModal from "./ConfirmModal";
-import { useRouter } from "next/navigation";
-import CrossTabHintModal from "@/components/ui/CrossTabHintModal";
-import { eulReul, iGa } from "@/util/josa";
+import SupplierCostPanel from "./SupplierCostPanel";
+import { SupplierOptions } from "../../db-sheet/_components/SupplierInput";
+import { eunNeun, iGa } from "@/util/josa";
 
 type BackendRow = { row: number } & Record<string, unknown>;
 
@@ -71,7 +64,7 @@ interface ConfirmTarget {
 }
 
 export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey }) {
-  const router = useRouter();
+  const router = useGuardedRouter();
   const [expandedRow, setExpandedRow] = useState<number | null>(null);
   const [listOpen, setListOpen] = useState(true);
   const [pendingRow, setPendingRow] = useState<number | "add" | null>(null);
@@ -120,7 +113,19 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
   const ch = CHANNELS[activeCh];
   const rows = rowsByChannel[activeCh];
 
-  // 안내 모달이 쓸 말 — **그 채널 컨택탭 화면에 실제로 있는 것**만 말한다.
+  // DB 목록 — 매입DB 공급처 이름·성과, 콜·지·기·소 등록 자리(2026-12-06 3STEP). 두 채널에서만 읽는다.
+  const dbSheet = useDbSheetLeads({ background: true, enabled: activeCh === "purchase" || activeCh === "referral" });
+  /** 콜·지·기·소 영업기회는 DB 목록에서만 등록 — 여기선 옛 기록 보기만. DB 목록이 없는 기수(503)는 예전 입력 그대로. */
+  const leadsInDbSheet = activeCh === "referral" && !isDbSheetUnsupported(dbSheet.error);
+  /** 구매목록 공급처 고르기 후보 — DB 목록 매입DB 공급처 + 지금까지 쓴 이름(같은 이름이라야 공급처별 비용이 이어진다). */
+  const supplierNames = useMemo(() => {
+    if (activeCh !== "purchase") return [];
+    const fromSheet = (dbSheet.data?.leads ?? []).filter((lead) => lead.channel === "매입DB").map((lead) => lead.supplier);
+    const fromRows = rows.map((row) => String(row["업체명"] ?? ""));
+    return [...new Set([...fromSheet, ...fromRows].map((name) => name.trim()).filter(Boolean))];
+  }, [activeCh, dbSheet.data, rows]);
+
+  // 추가 뒤 안내 줄이 쓸 말 — **그 채널 일별 기록 화면에 실제로 있는 것**만 말한다(2026-12-06 모달 → 줄).
   //
   // 채널마다 「목록을 넣은 뒤 학생이 더 할 일」이 다르다. 그런데 예전 안내는 전 채널에
   // "컨택관리에서 **생산**을 기록하라"고 똑같이 말했다. 실측하면 그게 가능한 채널이 없다시피 하다:
@@ -133,12 +138,18 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
   //
   // ※ 활성 채널이 아니라 **안내가 가리키는 채널**로 조회한다(저장 후 채널을 옮길 수 있다).
   const hintKey = productionHint?.channel ?? null;
-  const hintRecordsLabel = hintKey ? CHANNELS[hintKey].recordsLabel : "목록";
   /** 그 채널에서 학생이 실제로 손으로 넣어야 하는 지표명. null = 넣을 것 없음(자동). */
   const hintMetricLabel: string | null =
     hintKey === "banner" ? "게시" : hintKey === "direct" ? "유입" : null;
-  /** 컨택탭에서 강조할 스테퍼 — 채널이 실제로 쓰는 지표여야 한다. */
-  const hintFocus = hintKey === "direct" ? "inflow" : "production";
+  /** 안내 줄 버튼 — 일별 기록 탭을 뺐다(2026-12-06 목업). 직접생산은 DB 목록에 올리기(그 날짜로 입력 창), 현수막은 「오늘 활동」을 그날로 연다(미저장 가드 거침). */
+  const openDailyRecord = () => {
+    const hint = productionHint;
+    setProductionHint(null);
+    if (!hint) return;
+    const qs = new URLSearchParams(hintKey === "direct" ? { add: KEY_TO_BACKEND[hint.channel] } : {});
+    if (hint.date) qs.set("day", hint.date);
+    router.push(`/db-sheet${qs.size ? `?${qs.toString()}` : ""}`);
+  };
 
   // DB생산 [1]: 채널 진입 시 최신 행을 기본 펼침(접어두지 않음). 채널당 1회 —
   // 이후 사용자가 접/펼 자유롭게(데이터 refetch 로 되돌리지 않음).
@@ -262,11 +273,11 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
   );
 
   return (
-    <>
+    <SupplierOptions.Provider value={supplierNames}>
       <div className="min-[1440px]:grid min-[1440px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] min-[1440px]:items-start min-[1440px]:gap-4">
         <div className="min-w-0">
           {/* 추가 폼 — 채널 고르면 바로 밑(2026-11-10 belie 「채널선택>구매목록추가>구매목록>합계」). */}
-        {addOpen && (
+        {addOpen && !leadsInDbSheet && (
           <div
             data-first-steps="db-add-form"
             className="mb-3 rounded-xl border border-blue-200 bg-white p-4"
@@ -278,7 +289,8 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
             }}
             onKeyDown={(e) => {
               if (ch.manualSave) return;
-              if (e.key === "Enter" && (e.target as HTMLElement)?.tagName === "INPUT") {
+              // 공급처 고르기에서 Enter 로 이름을 골랐으면(defaultPrevented) 추가하지 않는다.
+              if (e.key === "Enter" && !e.defaultPrevented && (e.target as HTMLElement)?.tagName === "INPUT") {
                 e.preventDefault();
                 void flushAdd().catch(() => {});
               }
@@ -331,8 +343,23 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
             </div>
           </div>
         )}
+        {/* 콜·지·기·소 — 영업기회는 DB 목록 「＋ DB 추가」에서 등록(ADR-0037 다음 단계). */}
+        {leadsInDbSheet && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-dashed border-slate-300 px-3 py-2">
+            <p className="min-w-0 break-keep text-sm text-slate-600">
+              {ch.recordsLabel}{eunNeun(ch.recordsLabel)} DB 목록에 등록해요
+            </p>
+            <button
+              type="button"
+              onClick={() => router.push(`/db-sheet?add=${encodeURIComponent(KEY_TO_BACKEND.referral)}`)}
+              className="btn-depth-blue min-h-11 shrink-0 rounded-lg px-4 text-sm font-bold"
+            >
+              DB 목록에 등록
+            </button>
+          </div>
+        )}
         {/* + 추가 버튼 */}
-        {!addOpen && !overview.isLoading && (
+        {!addOpen && !overview.isLoading && !leadsInDbSheet && (
           <button
             type="button"
             onClick={() =>
@@ -348,9 +375,34 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
             + {ch.recordsLabel} 추가
           </button>
         )}
+        {/* 추가 뒤 다음 할 일 — 모달 대신 이 자리 한 줄(2026-12-06). 손으로 적는 채널(직접생산=유입·현수막=게시)만.
+            매입DB·콜·지·기·소는 DB 목록 등록이 곧 유입이라 할 일이 없다. */}
+        {hintMetricLabel && (
+          <div role="status" className="mb-3 flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-sm text-slate-700">
+            <p className="min-w-0 flex-1 break-keep">
+              {hintKey === "direct" ? "모은 DB를 DB 목록에 올리면 대시보드에 바로 보여요" : "게시 수를 DB 목록 「오늘 활동」에 적으면 대시보드에 바로 보여요"}
+            </p>
+            <button
+              type="button"
+              onClick={openDailyRecord}
+              className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-blue-700 underline underline-offset-2 hover:bg-blue-50"
+            >
+              {hintKey === "direct" ? "DB 목록에 올리기" : "오늘 활동 열기"}
+            </button>
+            <button
+              type="button"
+              aria-label="안내 닫기"
+              onClick={() => setProductionHint(null)}
+              className="hit-44 shrink-0 rounded-lg px-2 text-slate-400 hover:text-slate-600"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         </div>
         <div className="min-w-0">
           {/* 화면 마감 v2 구역 판(2026-11-11 belie 「섹션 구분은 있어야」): 목록 = 흰 판 하나. 목록을 접어도 채널별 건수를 확인할 수 있다. */}
+          {!(leadsInDbSheet && rows.length === 0) && <>
           <div className="surface-panel">
           <h3 className="section-head">
             <button
@@ -360,7 +412,10 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
               onClick={() => guardedNav(() => setListOpen((open) => !open))}
               className="flex w-full items-center justify-between rounded-lg px-1 py-2 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             >
-              <span>{ch.recordsLabel}</span>
+              <span className="flex items-center gap-1.5">
+                {ch.recordsLabel}
+                {leadsInDbSheet && <span className="rounded bg-slate-100 px-1.5 py-px text-px-11 font-bold text-slate-500">보기 전용</span>}
+              </span>
               <span className="text-xs font-medium text-slate-500">{rows.length}건 <span aria-hidden="true"><DisclosureChevron open={listOpen} /></span></span>
             </button>
           </h3>
@@ -384,11 +439,12 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
               onCollapse={() => guardedNav(() => setExpandedRow(null))}
               onSave={handleSave}
               onDeleteRequest={requestDelete}
+              readOnly={leadsInDbSheet}
             />
           </div>
           </div>
           {/* 합계 카드 (선택 채널) — 구매목록 아래. 1440px 이상은 오른쪽 칸(목록 밑). */}
-          <div className="surface-panel mb-3 mt-4">{/* 화면 마감 v2: 합계 = 흰 판 하나(색 띠 없이, 채널 색은 배지로만). */}
+          {!leadsInDbSheet && <div className="surface-panel mb-3 mt-4">{/* 화면 마감 v2: 합계 = 흰 판 하나(색 띠 없이, 채널 색은 배지로만). */}
             {ch.isCost && summary ? (
               <CostSummary
                 channel={ch}
@@ -401,9 +457,12 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
             ) : (
               <LeadSummary count={rows.length} />
             )}
-          </div>
+          </div>}
+          </>}
         </div>
       </div>
+      {/* 공급처별 비용 — 구매목록과 DB 목록을 공급처 이름으로 잇는다. DB 목록이 없는 기수는 숨김. */}
+      {activeCh === "purchase" && dbSheet.data && <SupplierCostPanel purchases={rows} leads={dbSheet.data.leads} />}
       {/* 토스트 */}
       {toast && (
         <AppToast>{toast}</AppToast>
@@ -418,55 +477,6 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
           onCancel={() => setConfirmTarget(null)}
         />
       )}
-
-      {/* 2026-05-17 [DB-1]: 추가 후 컨택탭 안내. 직접생산은 유입→생산개수 자동(ADR-0024).
-          2026-09-19: 이 안내가 **화면에 없는 단어**를 찾게 만들고 있었다 —
-          ① 목록 이름을 「구매목록」으로 통으로 박았는데 현수막은 「제작목록」이고,
-          ② 컨택탭에서 「생산」을 찾으라 했는데 현수막 스테퍼는 「게시」다(ADR-0025).
-          학생이 없는 걸 찾다 기록을 못 하면 대시보드에도 안 잡힌다 —
-          대시보드는 주문·재고를 보지 않고 컨택탭에 적힌 수치만 본다.
-          그래서 채널이 실제로 쓰는 말(recordsLabel·지표명)로 바꾼다. */}
-      <CrossTabHintModal
-        open={productionHint !== null}
-        title={
-          hintMetricLabel
-            ? `📞 일별 기록에서 ${hintMetricLabel}${eulReul(hintMetricLabel)} 입력하세요`
-            : "✅ 추가됐어요 — 더 하실 일은 없어요"
-        }
-        body={
-          hintMetricLabel ? (
-            // 입력형 — 학생이 컨택탭에서 손으로 넣어야 지표가 생긴다.
-            <>
-              <b>{hintKey ? KEY_TO_BACKEND[hintKey] : ""}</b> {hintRecordsLabel}
-              {iGa(hintRecordsLabel)} 추가됐어요. 이제 <b>일별 기록</b>에서{" "}
-              <b>{hintMetricLabel}</b>
-              {eulReul(hintMetricLabel)} 입력하면 <b>대시보드에 바로 보여요.</b>
-            </>
-          ) : (
-            // 자동형 — 컨택탭 해당 행이 「🔒 DB자동」 읽기전용이라 손댈 것이 없다.
-            <>
-              <b>{hintKey ? KEY_TO_BACKEND[hintKey] : ""}</b> {hintRecordsLabel}
-              {iGa(hintRecordsLabel)} 추가됐어요. <b>따로 입력하지 않으셔도 돼요</b> —
-              일별 기록에 자동으로 반영돼요.
-            </>
-          )
-        }
-        navLabel={hintMetricLabel ? "📞 일별 기록으로 이동" : "📞 확인하러 가기"}
-        onNavigate={() => {
-          const hint = productionHint;
-          const focus = hintFocus;
-          setProductionHint(null);
-          if (hint) {
-            const ch = KEY_TO_BACKEND[hint.channel];
-            const qs = new URLSearchParams({ channel: ch, focus });
-            if (hint.date) qs.set("date", hint.date);
-            router.push(`/contact?${qs.toString()}`);
-          } else {
-            router.push("/contact");
-          }
-        }}
-        onClose={() => setProductionHint(null)}
-      />
-    </>
+    </SupplierOptions.Provider>
   );
 }

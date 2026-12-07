@@ -10,12 +10,15 @@ import { useAddContractPayment, useEditContractLinkedFields, useSyncContractFee 
 import { decideContractFanout } from "./contract-fanout";
 import type { useManualLinkPrompt } from "./use-manual-link-prompt";
 
+/** 계약은 저장됐는데 장부 행이 없을 때 미팅 창에 뜨는 버튼 이름 — 안내 문구와 버튼이 같은 낱말을 쓰게 한곳에 둔다. */
+export const CONTRACT_RETRY_LABEL = "실무/수납에 넣기";
+
 export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToast, manualLink }: {
   weekStart: string;
   findMeeting: (id: string) => Meeting | undefined;
   setPendingId: (id: string | null) => void;
   showToast: (msg: string) => void;
-  manualLink: Pick<ReturnType<typeof useManualLinkPrompt>, "ask">;
+  manualLink: Pick<ReturnType<typeof useManualLinkPrompt>, "ask" | "handoff">;
 }) {
   const patchMeeting = usePatchMeeting();
   const addContractPayment = useAddContractPayment();
@@ -59,26 +62,25 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
       // (2026-09-01 · 10기 문병규 ₩1,100,000). 규칙·근거 = ./_lib/contract-fanout.ts
       const fanout = decideContractFanout(partial, prevMeeting);
       if (fanout.kind === "blocked") {
-        say(
-          "⚠ 계약 상태는 저장됐지만 계약 정보를 읽지 못해 장부에 넣지 못했어요. 새로고침 후 이 카드를 다시 계약으로 저장해 주세요.",
-        );
+        say(`⚠ 계약은 저장했지만 실무/수납에 넣지 못했어요. 미팅 창의 「${CONTRACT_RETRY_LABEL}」를 눌러 주세요.`);
         return;
       }
       if (fanout.kind === "run") {
         const payload = fanout.payload;
-        if (!wasAlreadyContract && (await manualLink.ask(id, payload.업체명)) === "linked") return say("✓ 계약 확정 + 기존 업체와 연결됨");
+        // 계약 저장 뒤 알림 카드(「실무/수납에서 열기」)는 페이지가 띄운다 — 미팅 창이 닫혀도 남게(use-manual-link-prompt).
+        const done = (row: number | null, linked = false) => { if (!opts?.quiet) manualLink.handoff({ row, linked }); };
+        if (!wasAlreadyContract) {
+          const link = await manualLink.ask(id, payload.업체명);
+          if (link.kind === "linked") return done(link.row, true);
+        }
         try {
-          await addContractPayment.mutateAsync(payload);
-          say("✓ 계약 확정 + 계약수납 row 생성됨");
+          done((await addContractPayment.mutateAsync(payload)).row ?? null);
         } catch {
           // 일시적 실패(네트워크·쿼터)로 매출이 사라지지 않게 한 번 더. 멱등이라 안전.
           try {
-            await addContractPayment.mutateAsync(payload);
-            say("✓ 계약 확정 + 계약수납 row 생성됨 (재시도 성공)");
-          } catch (e) {
-            say(
-              `⚠ 계약 상태는 저장됐지만 장부에 넣지 못했어요: ${(e as Error).message} — 이 카드를 다시 계약으로 저장하면 채워져요.`,
-            );
+            done((await addContractPayment.mutateAsync(payload)).row ?? null);
+          } catch {
+            say(`⚠ 계약은 저장했지만 실무/수납에 넣지 못했어요. 미팅 창의 「${CONTRACT_RETRY_LABEL}」를 다시 눌러 주세요.`);
             return;
           }
         }
@@ -96,23 +98,17 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
             업체명: prevMeeting.업체명,
             수임비: partial.수임비,
           });
-          say(
-            result.synced
-              ? "✓ 저장 완료 + 계약수납 수임비 sync"
-              : "✓ 저장 완료 (계약수납 매칭 row 없음 — 시트에서 수동 확인)",
-          );
-        } catch (e) {
-          say(
-            `⚠ 미팅은 저장됐으나 계약수납 sync 실패: ${(e as Error).message}`,
-          );
+          say(result.synced ? "✓ 저장 완료 · 실무/수납 수임비도 바꿨어요" : "✓ 저장 완료 · 실무/수납에서 수임비를 확인해 주세요");
+        } catch {
+          say("⚠ 미팅은 저장했지만 실무/수납 수임비는 못 바꿨어요. 실무/수납에서 고쳐 주세요.");
         }
       } else if (renameFailed.length) {
-        say(`⚠ 미팅 이름은 바꿨지만 일부는 못 바꿨어요: ${renameFailed.join(", ")} — 실무/수납에서 업체명을 확인해 주세요.`);
+        say("⚠ 미팅 이름은 바꿨지만 실무/수납 업체명은 못 바꿨어요. 실무/수납에서 고쳐 주세요.");
       } else {
         say("✓ 저장 완료");
       }
     } catch (e) {
-      say(`저장 실패: ${(e as Error).message}`);
+      say("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");
       if (opts?.quiet) throw e; // 자동 저장 큐가 실패로 인식해 초안 유지+재시도
     } finally {
       setPendingId(null);

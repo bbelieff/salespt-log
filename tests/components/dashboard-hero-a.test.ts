@@ -196,15 +196,17 @@ describe("A안 대시보드 배치(소스)", () => {
   const css = readFileSync("components/dashboard/dashboard-action-overview.css", "utf8");
   const banner = readFileSync("components/dashboard/DashboardProgressBanner.tsx", "utf8");
 
-  it("진행 줄과 기간 칩이 같은 윗줄 — 진행 왼쪽, 칩 오른쪽(PC). 폰은 칩이 매출·비용 띠의 머리(2026-11-24)", () => {
+  it("진행 줄이 맨 위 한 줄, 기간 칩은 매출·비용 띠의 머리(PC 는 오른쪽 끝) — PC·폰 같음(2026-12-06 목업 개선 #11)", () => {
     const top = page.slice(page.indexOf('data-testid="dashboard-hero"'), page.indexOf("<DashboardFinance"));
     expect(top.indexOf("<DashboardProgressBanner")).toBeGreaterThan(0);
     expect(top.indexOf("<PeriodPicker")).toBeGreaterThan(top.indexOf("<DashboardProgressBanner"));
-    // PC 윗줄 배치는 CSS(.dash-hero flex-wrap · 진행 flex 1 1 24rem)가 맡고, 칩은 오른쪽 끝으로 민다.
-    expect(css).toContain(".dash-hero { display: flex; flex-wrap: wrap; align-items: center; }");
-    expect(css).toContain(".dash-hero > .dash-hero-progress { flex: 1 1 24rem;");
+    // 바깥 띠는 어느 폭에서도 풀리고(진행도 띠 · 매출·비용 띠 둘), 옛 PC 한 띠 배치(flex-wrap · 진행 flex 1 1 24rem)는 없다.
+    expect(css).toContain(".dash-hero.surface-hero { display: contents; }");
+    expect(css).toContain(".dash-hero-money { order: 1; }");
+    expect(css).not.toContain(".dash-hero { display: flex; flex-wrap: wrap; align-items: center; }");
+    expect(css).not.toContain(".dash-hero > .dash-hero-progress { flex: 1 1 24rem;");
     expect(top).toMatch(/data-testid="dashboard-period-chips"[\s\S]*pc:ml-auto[\s\S]*pc:justify-end/);
-    // 칩과 재무는 폰에서 한 띠(dash-hero-money) 안에 있다.
+    // 칩과 재무는 한 띠(dash-hero-money) 안에 있다.
     expect(top.indexOf("dash-hero-money")).toBeLessThan(top.indexOf('data-testid="dashboard-period-chips"'));
     // 칩 상태는 페이지가 갖고 재무는 그 기간으로만 계산(칩 한 벌).
     expect(page).toContain("periodState={financePeriod}");

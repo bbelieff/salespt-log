@@ -23,10 +23,9 @@ vi.mock("@/app/(app)/payment/_components/PaymentPerformanceSummary",()=>({defaul
 vi.mock("@/app/(app)/payment/_components/TerminationModal",()=>({default:()=>null}));
 vi.mock("@/app/(app)/payment/_components/DeleteConfirmModal",()=>({default:()=>null}));
 vi.mock("@/app/(app)/payment/_components/TerminationArchive",()=>({default:()=>null}));
-vi.mock("@/app/(app)/payment/_components/PriorContractSection",()=>({default:()=>null}));
 vi.mock("@/app/(app)/payment/_components/StandaloneCompanyAdd",()=>({default:()=>null}));
 vi.mock("@/app/(app)/payment/_components/CompanySearchBar",()=>({default:()=>null}));
-vi.mock("@/app/(app)/payment/_components/PaymentSortControl",()=>({default:()=>null}));
+vi.mock("@/app/(app)/payment/_components/PaymentSortControl",()=>({default:()=>null,usePaymentSort:()=>["date-desc",()=>{}]}));
 vi.mock("@/app/(app)/payment/_components/PaymentListModeTabs",()=>({default:()=>null}));
 vi.mock("@/app/(app)/payment/_components/useMasterPaneWidth",()=>({default:()=>({masterWidth:320,setMasterWidth:()=>{},beginResize:()=>{}}),MASTER_PANE_MIN_WIDTH:320}));
 vi.mock("@/app/(app)/payment/_components/DriveLinkBar",()=>({default:()=>null}));

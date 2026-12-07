@@ -145,9 +145,9 @@ describe("옮길 자리에 기록이 있나", () => {
 describe("미리보기 문구", () => {
   it("옮기는 것만 사람 말로 나열한다", () => {
     expect(describeDeltas({ inflow: 1, contactProgress: 1, meetingReservation: 1 })).toBe(
-      "유입 1 · 컨택진행 1 · 미팅예약 1",
+      "유입 1 · 컨택완료 1 · 미팅예약 1",
     );
-    expect(describeDeltas({ contactProgress: 2 })).toBe("컨택진행 2");
+    expect(describeDeltas({ contactProgress: 2 })).toBe("컨택완료 2");
     expect(describeDeltas({})).toBe("");
   });
 });

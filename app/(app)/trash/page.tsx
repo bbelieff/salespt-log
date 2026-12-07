@@ -64,7 +64,6 @@ export default function TrashPage() {
       <TopHeader pageEmoji="🗑️" pageTitle="휴지통" pageSubtitle="지운 기록 되살리기" />
       <PageContainer width="narrow">
         <div className="space-y-3 px-4 py-4 pc:px-0">
-          <p className="text-sm text-slate-600">지운 할 일·미팅·DB 목록 기록이에요. 줄을 골라 <b className="text-slate-800">되살리기</b>를 누르면 원래 자리로 돌아가요.</p>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="종류">
             {KIND_FILTERS.map((f) => {
               const n = f.id === "all" ? items.length : items.filter((i) => i.kind === f.id).length;
@@ -74,7 +73,7 @@ export default function TrashPage() {
           {notice && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${notice.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{notice.text}</p>}
           {list.isPending ? <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="fx-skeleton h-11 rounded-lg" />)}</div>
             : list.isError ? <p className="rounded-lg bg-red-50 px-3 py-3 text-sm text-red-700">휴지통을 불러오지 못했어요. <button type="button" onClick={() => void list.refetch()} className="font-semibold underline">다시 시도</button></p>
-            : shown.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center"><p className="text-sm font-semibold text-slate-700">휴지통이 비어 있어요</p><p className="mt-1 text-xs text-slate-500">지운 기록이 생기면 여기에 모여요.</p></div>
+            : shown.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center"><p className="text-sm font-semibold text-slate-700">휴지통이 비어 있어요</p></div>
             : <TrashTable items={shown} picked={picked} canRestore={!!list.data?.canRestore} onToggle={toggle} onToggleAll={toggleAll} keyOf={keyOf} />}
           {list.data?.canRestore && items.length > 0 && (
             <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur">

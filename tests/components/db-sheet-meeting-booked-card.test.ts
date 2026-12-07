@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 미팅 등록 확인 카드(2026-11-08 belie) — STEP 3 에 들어갔다는 사실 · 기록 내용 · 고치는 길. 합성 데이터만.
+ * 미팅 등록 확인 카드(2026-11-08 belie) — STEP 2 에 들어갔다는 사실 · 기록 내용 · 고치는 길. 합성 데이터만.
  */
 import * as React from "react";
 import { act, createElement as h } from "react";
@@ -34,18 +34,18 @@ it("미팅 날짜는 「11/12(목) 15:00」으로", () => {
   expect(meetingWhen("", "")).toBe("날짜 미정");
 });
 
-it("등록된 미팅은 STEP 3 에 들어갔다는 것과 기록 내용·고치는 길을 보여 준다", () => {
+it("등록된 미팅은 STEP 2 에 들어갔다는 것과 기록 내용·고치는 길을 보여 준다", () => {
   render(booked, draftOf(true));
   const c = card()!;
-  expect(c.textContent).toContain("STEP 3 일정에 등록돼 있어요");
+  expect(c.textContent).toContain("STEP 2 일정에 등록돼 있어요");
   expect(c.textContent).toContain("11/12(목) 15:00");
   expect(c.textContent).toContain("가상시 1");
   expect(c.textContent).toContain("지참서류 확인");
-  expect(c.textContent).toContain("11/8(일) 매입DB · 컨택진행 +1 · 미팅예약 +1");
+  expect(c.textContent).toContain("11/8(일) 매입DB · 컨택완료 +1 · 미팅예약 +1");
   const links = [...c.querySelectorAll("a")].map(a => [a.textContent, a.getAttribute("href")]);
   expect(links).toEqual([
     ["날짜·시간 고치기", "/schedule?date=2026-11-12&focus=m-1&edit=schedule"],
-    ["STEP 3 일정에서 보기 →", "/schedule?date=2026-11-12&focus=m-1"],
+    ["STEP 2 일정에서 보기 →", "/schedule?date=2026-11-12&focus=m-1"],
   ]);
   expect(c.className).not.toContain("is-just");
 });
@@ -54,7 +54,7 @@ it("이 화면에서 방금 등록되면 「방금 등록됐어요」로 강조"
   render(unbooked, draftOf(false));
   expect(card()).toBeNull();
   render(booked, draftOf(true));
-  expect(card()!.textContent).toContain("방금 STEP 3 일정에 등록됐어요");
+  expect(card()!.textContent).toContain("방금 STEP 2 일정에 등록됐어요");
   expect(card()!.className).toContain("is-just");
 });
 

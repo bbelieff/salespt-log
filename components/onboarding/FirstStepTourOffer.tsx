@@ -10,6 +10,7 @@ import { track, EVENTS } from "@/analytics";
 import Spotlight, { type SpotFinal, type SpotStep } from "./Spotlight";
 import { useFirstSteps } from "./useFirstSteps";
 import { shouldOfferTour, type FirstStepTour } from "@/util/first-steps";
+import { DAILY_CONTACT_LABEL } from "@/types/db-sheet";
 
 const visibleEl = (selector: string) =>
   [...document.querySelectorAll<HTMLElement>(selector)].find((e) => e.getClientRects().length > 0) ?? null;
@@ -35,7 +36,7 @@ const TOURS: Record<FirstStepTour, { offer: string; label: string; steps: SpotSt
   contact: {
     offer: "처음이시죠? 컨택 기록 30초 안내",
     label: "첫 컨택 기록 안내",
-    steps: [{ target: "button[aria-label='컨택진행 증가']", title: "통화가 연결되면 컨택진행 ＋", body: "숫자는 저절로 저장돼요.", advance: "click" }],
+    steps: [{ target: `button[aria-label='${DAILY_CONTACT_LABEL} 증가']`, title: `통화가 연결되면 ${DAILY_CONTACT_LABEL} ＋`, body: "숫자는 저절로 저장돼요.", advance: "click" }],
     final: { title: "첫 컨택 기록 끝", body: "" },
   },
   meeting: {
@@ -43,9 +44,9 @@ const TOURS: Record<FirstStepTour, { offer: string; label: string; steps: SpotSt
     label: "첫 미팅 예약 안내",
     steps: [
       {
-        target: "button[aria-label='컨택진행 증가']",
-        title: "먼저 컨택진행 ＋",
-        body: "미팅예약은 컨택진행보다 많을 수 없어요.",
+        target: `button[aria-label='${DAILY_CONTACT_LABEL} 증가']`,
+        title: `먼저 ${DAILY_CONTACT_LABEL} ＋`,
+        body: `미팅예약은 ${DAILY_CONTACT_LABEL}보다 많을 수 없어요.`,
         advance: "click",
         // 미팅예약 ＋를 이미 누를 수 있으면 이 단계는 건너뛴다.
         skipIf: () => visibleEl("button[aria-label='미팅예약 증가']")?.getAttribute("aria-disabled") !== "true",

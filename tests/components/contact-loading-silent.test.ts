@@ -5,7 +5,7 @@
  *  - silent pending mutation → no overlay, button still clickable.
  *  - simultaneous foreground mutation → overlay still blocks.
  *  - default (no meta) + silent:false → overlay still blocks (strict opt-out).
- *  - query initial loading → overlay still blocks.
+ *  - query initial loading → no overlay (3STEP: screens show their own skeleton; overlay is for saves only).
  *  - actual hooks: useSaveMetrics/usePatchMeeting default = blocking,
  *    { silent: true } = meta.silent (contact numeric + meeting autosave opt-in).
  */
@@ -153,7 +153,8 @@ describe("LoadingProvider silent background autosave", () => {
     });
   });
 
-  it("query initial loading still blocks", async () => {
+  // 3STEP 개편(목업 「불러오는 중은 뼈대 하나로」): 조회는 화면마다 스켈레톤, 전역 가림막은 저장(뮤테이션)할 때만.
+  it("query initial loading shows no overlay (screens show their own skeleton)", async () => {
     const g = gate();
     function Probe() {
       useQuery({ queryKey: ["contact-ux-initial"], queryFn: () => g.promise });
@@ -161,9 +162,11 @@ describe("LoadingProvider silent background autosave", () => {
     }
     render(h(Probe));
     await act(async () => {
-      await sleep(260);
+      await sleep(260); // past the 150ms show delay
     });
-    expect(overlay(host!)).not.toBeNull();
+    // 정말 첫 조회 중(데이터 없음 + 요청 중)인데도 가림막은 없다.
+    expect(client.getQueryState(["contact-ux-initial"])).toMatchObject({ status: "pending", fetchStatus: "fetching" });
+    expect(overlay(host!)).toBeNull();
     await act(async () => {
       g.resolve({ ok: true });
       await sleep(60);

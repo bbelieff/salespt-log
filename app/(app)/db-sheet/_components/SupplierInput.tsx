@@ -1,5 +1,6 @@
 import React,{useContext,useEffect,useId,useRef,useState,type InputHTMLAttributes} from 'react';
 import {createPortal} from 'react-dom';
+import './supplier-input.css';
 export const SupplierOptions=React.createContext<string[]>([]);
 type Props=Omit<InputHTMLAttributes<HTMLInputElement>,'value'|'onChange'> & {value:string;onValueChange:(value:string)=>void;options?:string[]};
 export default function SupplierInput({value,onValueChange,options=[],onFocus,onBlur,onKeyDown,...props}:Props){

@@ -55,7 +55,6 @@ function renderMetrics() {
       date: "2026-09-24",
       serverChannels: EMPTY_BY_CHANNEL(),
       saveMetrics,
-      onProductionHold: () => {},
     });
     api = metrics;
     return h("div", null, metrics.status);

@@ -28,7 +28,14 @@ vi.mock("@/query/contact-hooks", () => ({
 }));
 let root: Root, el: HTMLDivElement, queryClient: QueryClient;
 beforeEach(() => { queryClient = new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}}); queryClient.setQueryData(["db-sheet"],{leads:[]}); vi.clearAllMocks(); sessionStorage.clear(); history.replaceState({}, "", "/"); el=document.createElement("div"); document.body.append(el); root=createRoot(el); });
-afterEach(() => { act(() => root.unmount()); queryClient.clear(); el.remove(); });
+afterEach(() => { act(() => root.unmount()); queryClient.clear(); el.remove(); vi.unstubAllGlobals(); });
+/** 옛 일별 기록 화면은 DB 목록이 없는 기수만 본다(2026-12-06 목업) — GET /api/db-sheet 503 이 오고 화면이 그려질 때까지. */
+async function renderContact() {
+ queryClient.removeQueries({ queryKey: ["db-sheet"] });
+ vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "이 계정은 DB 목록을 쓰지 않아요" }), { status: 503 })));
+ render(h(ContactPage));
+ await act(async () => { await vi.waitFor(() => { if (!el.querySelector('[aria-label="유입 증가"]')) throw new Error("일별 기록 대기"); }); });
+}
 function render(page: React.ReactNode) { act(() => root.render(h(QueryClientProvider, {client:queryClient}, h(DirtyProvider, null, page)))); }
 function button(text: string) { const b=[...el.querySelectorAll("button")].find(x => x.textContent?.trim() === text && !x.closest("[hidden]")); if(!b) throw Error(`Missing ${text}`); return b; }
 function click(b: HTMLElement) { act(() => b.click()); }
@@ -52,7 +59,7 @@ describe("low-click input flow", () => {
   expect(el.querySelector('[aria-pressed="true"]')?.textContent).toBe("현수막"); expect(el.querySelector("input")).not.toBeNull();
  });
  it("keeps channel metrics and saves before a dirty date change (belie 2026-10-09)", async () => {
-  render(h(ContactPage));
+  await renderContact();
   click(el.querySelector<HTMLElement>('[aria-label="유입 증가"]')!);
   click(button("직접생산·")); click(button("매입DB1"));
   expect(el.querySelector<HTMLInputElement>('[aria-label="유입 수치"]')?.value).toBe("1");
@@ -64,9 +71,9 @@ describe("low-click input flow", () => {
   expect((mocks.save.mock.calls[0]![0] as { channels: Record<string, Record<string, unknown>> }).channels["매입DB"]).toMatchObject({ inflow: 1 });
   expect(el.textContent).not.toContain("저장하지 않고 나갈까요?");
  });
- it("restores recent channel but gives an explicit link precedence", () => {
+ it("restores recent channel but gives an explicit link precedence", async () => {
   sessionStorage.setItem("salespt-contact-channel","직접생산"); history.replaceState({},"","/?channel=현수막&date=2026-09-11");
-  render(h(ContactPage)); expect(el.querySelector('button[aria-grabbed][aria-pressed="true"]')?.textContent).toContain("현수막");
+  await renderContact(); expect(el.querySelector('button[aria-grabbed][aria-pressed="true"]')?.textContent).toContain("현수막");
   // No page save footer — record date stays in the channel header, numbers autosave.
   expect(el.textContent).toContain("숫자는 자동으로 저장돼요");
   expect(el.textContent).toContain("9/11");
@@ -77,9 +84,9 @@ vi.mock("@/app/(app)/contact/_components/RecordMoveModal", () => ({ default: () 
 
 
 it("autosaves the displayed date and preserves values from both channels", async () => {
- history.replaceState({},"","/?date=2026-09-11&channel=매입DB"); render(h(ContactPage));
+ history.replaceState({},"","/?date=2026-09-11&channel=매입DB"); await renderContact();
  click(el.querySelector<HTMLElement>('[aria-label="유입 증가"]')!);
- click(button("직접생산·")); click(el.querySelector<HTMLElement>('[aria-label="컨택진행 증가"]')!);
+ click(button("직접생산·")); click(el.querySelector<HTMLElement>('[aria-label="컨택완료 증가"]')!);
  // No save button — the debounced autosave sends one merged numeric write.
  await act(async () => { await new Promise(r => setTimeout(r, 950)); });
  expect(mocks.save).toHaveBeenCalledTimes(1);
@@ -93,7 +100,7 @@ it("autosaves the displayed date and preserves values from both channels", async
   for (const v of Object.values(row)) expect(typeof v).toBe("number");
  }
 });
-it("restores recent channel when no link channel was specified", () => {
- sessionStorage.setItem("salespt-contact-channel","직접생산"); render(h(ContactPage));
+it("restores recent channel when no link channel was specified", async () => {
+ sessionStorage.setItem("salespt-contact-channel","직접생산"); await renderContact();
  expect(el.querySelector('button[aria-grabbed][aria-pressed="true"]')?.textContent).toContain("직접생산");
 });

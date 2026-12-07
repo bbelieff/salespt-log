@@ -72,7 +72,7 @@ export default function PolicyNewsEmbed({ src }: { src: string }) {
   return (
     <section
       className="flex min-h-[28rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm pc:h-full pc:min-h-0 pc:overflow-hidden"
-      aria-label="정책자금 데일리 원문"
+      aria-label="정책자금뉴스 원문"
       data-policy-news-frame-state={state}
     >
       {state === "loading" && <span className="sr-only" role="status">정책자금 원문 프레임을 불러오는 중…</span>}
@@ -92,7 +92,7 @@ export default function PolicyNewsEmbed({ src }: { src: string }) {
         <iframe
           key={attempt}
           src={src}
-          title="정책자금 데일리 원문"
+          title="정책자금뉴스 원문"
           className="h-[65dvh] min-h-[28rem] w-full flex-1 rounded-lg border border-slate-100 bg-white pc:h-full pc:min-h-0 pc:max-h-none"
           loading="eager"
           sandbox={POLICY_NEWS_SANDBOX}

@@ -23,7 +23,7 @@ export default function DeleteConfirmModal({
   return (
     <AppDialog
       role="alertdialog"
-      title="이 계약수납을 지울까요?"
+      title="이 계약을 지울까요?"
       onClose={onCancel}
       dismissOnBackdrop
       className="rounded-xl bg-white p-5 shadow-xl"
@@ -32,7 +32,7 @@ export default function DeleteConfirmModal({
         이 계약수납을 지울까요?
       </h3>
       <p className="mb-3 text-sm leading-relaxed text-slate-600">
-        <b>{label}</b> 계약수납 기록을 지워요.
+        <b>{label}</b> 실무/수납 기록을 지워요.
         <br />
         입력한 내용이 모두 사라져요.
       </p>
@@ -49,7 +49,7 @@ export default function DeleteConfirmModal({
           <span className="text-slate-500">
             일정·계약 탭의 해당 미팅이 계약 전(예약)으로 돌아가고,
             <br />
-            수임비·계약조건이 비워져요.
+            수임비·계약 메모가 비워져요.
           </span>
         </span>
       </label>

@@ -124,7 +124,22 @@ export interface MonthsMeetingsResult {
   refetchFailed: () => void;
 }
 
-type MonthQueryResult = { data?: Partial<CalendarMonthView>; isPending: boolean; isError: boolean; refetch: () => Promise<unknown> };
+/** 여러 날의 일별 숫자 — useDay 와 같은 캐시 키라 그날 화면과 요청을 나눠 쓴다(DB 목록 「오늘 활동」 이번 주 칸). 미래 날은 묻지 않는다. */
+export function useDays(dates: readonly string[]): (ContactDayView | undefined)[] {
+  return useQueries({
+    queries: dates.map((date) => ({
+      queryKey: dayKey(date),
+      queryFn: () => fetchJSON<ContactDayView>(`/api/daily/${date}`),
+      enabled: !!date,
+      staleTime: 60_000,
+      gcTime: 10 * 60_000,
+      meta: { background: true },
+    })),
+    combine: (results) => results.map((r) => r.data),
+  });
+}
+
+type MonthQueryResult ={ data?: Partial<CalendarMonthView>; isPending: boolean; isError: boolean; refetch: () => Promise<unknown> };
 
 /** 모듈 상수(참조 고정) — useQueries 가 결과가 바뀔 때만 다시 계산한다. */
 function combineMonths(results: MonthQueryResult[]): MonthsMeetingsResult {
@@ -190,7 +205,13 @@ function invalidateMeetingDerived(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: cpKey() });
 }
 
-export function useSaveMetrics(opts?: SilentAutosaveOpt) {
+/**
+ * 숫자를 어느 화면에서 저장했나 — 일별 기록 탭을 빼기 전 혼용 기간(belie 2026-12-07)에
+ * 「일별 기록에서 아직 저장하는 사람이 있나」를 이벤트로 센다. 저장 내용·주소는 같다.
+ */
+export type MetricsSaveSource = "daily-record" | "today-activity";
+
+export function useSaveMetrics(opts?: SilentAutosaveOpt & { source?: MetricsSaveSource }) {
   const qc = useQueryClient();
   return useMutation({
     meta: silentMeta(opts),
@@ -202,6 +223,7 @@ export function useSaveMetrics(opts?: SilentAutosaveOpt) {
     onSuccess: (_, { date, channels }) => {
       track(EVENTS.METRICS_SAVED, {
         channel_count: Object.keys(channels ?? {}).length,
+        source: opts?.source,
       });
       qc.invalidateQueries({ queryKey: dayKey(date) });
     },

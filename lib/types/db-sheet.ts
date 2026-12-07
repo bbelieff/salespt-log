@@ -21,6 +21,11 @@ export function nextDbSheetFirstContact(first: string, result: string, date: str
 /** 화면에 보이는 컨택결과 이름 — 저장값(enum)은 그대로 두고 이름만 바꾼다(2026-10-23 belie). */
 const DB_SHEET_RESULT_LABELS: Readonly<Record<string, string>> = { 컨택진행: "미팅예약", "상담 후 거절": "컨택완료", AS예정: "AS신청" };
 export function dbSheetResultLabel(result: string): string { return DB_SHEET_RESULT_LABELS[result] ?? result; }
+/**
+ * 일별 기록 contactProgress 칸의 화면 이름(2026-12-06 3STEP 목업). DB 목록에서 미팅예약·컨택완료를 고르면 이 칸이 +1 이라
+ * DB 목록 「도달 STEP · 컨택 완료」·주간목표 「컨택완료」와 같은 이름을 쓴다. 저장 키(contactProgress·컨택진행 열)는 그대로.
+ */
+export const DAILY_CONTACT_LABEL = "컨택완료";
 /** 현재상태 중 컨택결과로 자동 계산하는 값. 미팅·계약 단계는 미팅/계약 기록이 정한다. */
 export const DB_SHEET_CONTACT_STAGES = ["미컨택", "DB컨택중", "상담 중", "장기관리", "진행종료"] as const;
 /**

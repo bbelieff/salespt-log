@@ -9,6 +9,7 @@
 import { addDays, dayLabelKO, fmtMD, friOf, parseISO } from "../_lib/week";
 import type { ReactNode } from "react";
 import { DAY_KO as JS_DAY_KO } from "@/util/week";
+import { DAILY_METRIC_LABEL } from "../_lib/channel-meta";
 
 
 interface Props {
@@ -195,7 +196,7 @@ export default function WeekHeader({
                 유입 <span className="font-bold">{weekFunnel.유입}</span>
               </span>
               <span className="text-indigo-700">
-                컨택진행 <span className="font-bold">{weekFunnel.컨택진행}</span>
+                {DAILY_METRIC_LABEL.contactProgress} <span className="font-bold">{weekFunnel.컨택진행}</span>
               </span>
               <span className="text-green-700">
                 미팅예약 <span className="font-bold">{weekFunnel.미팅예약}</span>

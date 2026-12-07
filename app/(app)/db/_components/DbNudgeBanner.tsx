@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { useDBOverview } from "@/query/db-hooks";
+import { useGuardedRouter } from "@/components/DirtyGuard";
 import { todayKST } from "@/util/week";
 
 const DISMISS_KEY = "db-nudge-dismissed-on";
@@ -20,6 +21,7 @@ interface Props {
 
 export default function DbNudgeBanner({ onGoDirect }: Props) {
   const overview = useDBOverview();
+  const router = useGuardedRouter();
   const [dismissed, setDismissed] = useState(true); // SSR 기본 숨김 → mount 후 판정
 
   const today = todayKST();
@@ -32,10 +34,13 @@ export default function DbNudgeBanner({ onGoDirect }: Props) {
   }, [today]);
 
   const prods = overview.data?.productions ?? [];
-  // 생산중(생산개수 0)인데 종료일이 오늘보다 이전 = 완료 입력 누락
-  const overdue = prods.filter(
+  // 생산중(생산개수 0)인데 종료일이 오늘보다 이전 = 그 기간 일별 기록 유입이 없다(생산개수는 유입합 자동, ADR-0024).
+  const overdueRows = prods.filter(
     (p) => num(p as never, "생산개수") === 0 && str(p as never, "종료일") && str(p as never, "종료일") < today,
-  ).length;
+  );
+  const overdue = overdueRows.length;
+  /** DB 목록 직접 입력을 그 생산기간 첫날로 연다 — 유입이 그 기간으로 세지게. */
+  const overdueStart = overdue > 0 ? str(overdueRows[0] as never, "시작일") : "";
   // 완료인데 비용(기간예산) 0 = 비용 미입력
   const noCost = prods.filter(
     (p) => num(p as never, "생산개수") > 0 && num(p as never, "기간예산") === 0,
@@ -54,8 +59,14 @@ export default function DbNudgeBanner({ onGoDirect }: Props) {
 
   const msg =
     overdue > 0
-      ? `생산기간이 끝난 직접생산 ${overdue}건이 미완료예요. 생산 수량을 입력해 완료하세요.`
+      ? `생산기간이 끝난 직접생산 ${overdue}건의 생산개수가 0이에요. 그 기간에 모은 DB를 DB 목록에 올리면 채워져요.`
       : `직접생산 ${noCost}건에 비용(기간예산)이 비어 있어요. 비용을 입력해 주세요.`;
+  const openDaily = () => {
+    // 일별 기록 탭을 뺐다(2026-12-06 목업) — DB 목록 직접 입력을 그 생산기간 첫날로 연다.
+    const qs = new URLSearchParams({ add: "직접생산" });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(overdueStart)) qs.set("day", overdueStart);
+    router.push(`/db-sheet?${qs.toString()}`);
+  };
 
   return (
     <div className="mb-3 flex items-start gap-2 rounded-r-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2.5">
@@ -64,17 +75,17 @@ export default function DbNudgeBanner({ onGoDirect }: Props) {
         <p className="text-xs leading-relaxed text-amber-800">{msg}</p>
         <button
           type="button"
-          onClick={onGoDirect}
-          className="mt-1 rounded-md bg-amber-500 px-2.5 py-1 text-px-11 font-semibold text-white hover:bg-amber-600"
+          onClick={overdue > 0 ? openDaily : onGoDirect}
+          className="hit-44 mt-1 rounded-md bg-amber-500 px-2.5 py-1 text-px-11 font-semibold text-white hover:bg-amber-600"
         >
-          직접생산 보기
+          {overdue > 0 ? "DB 목록에 올리기" : "직접생산 보기"}
         </button>
       </div>
       <button
         type="button"
         onClick={close}
         aria-label="오늘 그만 보기"
-        className="shrink-0 text-amber-400 hover:text-amber-700"
+        className="hit-44 shrink-0 text-amber-400 hover:text-amber-700"
       >
         ✕
       </button>

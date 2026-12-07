@@ -31,6 +31,14 @@ it("persists original source and verified info separately; tenant/revision guard
  await expect(saveDbSheetContact(other,raw.id,{date:raw.date,result:"컨택진행",note:""},2)).rejects.toThrow("CONFLICT");
  const reload=(await listDbSheet(ctx)).find(x=>x.id===raw.id)!;expect(reload.contact.ci.대표자이름).toBe("확인 대표");
 });
+it("콜·지·기·소 DB 목록 유입은 생산도 같이 옮긴다 — 유입 = 생산(ADR-0029), 영업기회는 DB 목록에서만 등록(ADR-0040)",async()=>{
+ const raw=DbSheetLeadInput.parse({...input(),date:"2026-10-20",channel:"콜·지·기·소"});
+ const row=async()=>((await query("select payload from sheet_rows where spreadsheet_id=$1 and tab='sales' and row_key=$2",[ctx.spreadsheetId,"2026-10-20:콜·지·기·소"])).rows[0] as {payload:Record<string,unknown>}|undefined)?.payload;
+ const created=await saveDbSheetLead(ctx,raw,null);
+ expect(await row()).toMatchObject({inflow:1,production:1,_dbSheetInflow:1});
+ await deleteDbSheetLead(ctx,raw.id,created.lead.revision,false);
+ expect(await row()).toMatchObject({inflow:0,production:0,_dbSheetInflow:0});
+});
 it("counts one qualified consultation per lead/date; refusals and repeats preserve history",async()=>{
  let lead=(await saveDbSheetLead(ctx,input(),null)).lead;
  for(const [date,result,expected] of [["2026-10-09","부재",0],["2026-10-09","단순거절",0],["2026-10-09","컨택진행",1],["2026-10-09","컨택진행",1],["2026-10-09","재통화",1],["2026-10-10","상담 후 거절",1]] as const){
@@ -88,8 +96,8 @@ it("meeting descendant projection and readonly guard preserve editable raw field
  const child={...meeting,id:randomUUID(),previousMeetingId:r.meetingId,상태:"계약",업체명:"변경 업체",업체정보:{대표자이름:"변경대표"}};
  await query("insert into sheet_rows(cohort,email,spreadsheet_id,tab,row_key,payload) values($1,$2,$3,'meetings',$4,$5::jsonb)",[ctx.cohort,ctx.email,ctx.spreadsheetId,child.id,JSON.stringify(child)]);
  const projected=(await listDbSheet(ctx)).find(x=>x.id===lead.id)!;expect(projected.stage).toBe("계약");expect(projected.contact.companyName).toBe("변경 업체");expect(projected.meetingId).toBe(r.meetingId);expect(projected.effectiveMeetingId).toBe(child.id);expect(projected.meetingLineageIds).toEqual([r.meetingId,child.id]);
- await expect(saveDbSheetLead(ctx,{...projected,contact:{...projected.contact,companyName:"불가"}},projected.revision)).rejects.toThrow("STEP 3");
- await expect(saveDbSheetLead(ctx,{...projected,contact:{...projected.contact,ci:{...projected.contact.ci,대표자이름:"불가"}}},projected.revision)).rejects.toThrow("STEP 3");
+ await expect(saveDbSheetLead(ctx,{...projected,contact:{...projected.contact,companyName:"불가"}},projected.revision)).rejects.toThrow("STEP 2");
+ await expect(saveDbSheetLead(ctx,{...projected,contact:{...projected.contact,ci:{...projected.contact.ci,대표자이름:"불가"}}},projected.revision)).rejects.toThrow("STEP 2");
  const saved=await saveDbSheetLead(ctx,{...projected,company:"원본수정",contact:{...projected.contact,note:"추가상담"}},projected.revision);expect(saved.lead.company).toBe("원본수정");expect(saved.lead.contact.note).toBe("추가상담");expect(saved.lead.contact.companyName).toBe("변경 업체");
  const grandchild={...child,id:randomUUID(),previousMeetingId:child.id,상태:"변경"};
  await query("insert into sheet_rows(cohort,email,spreadsheet_id,tab,row_key,payload) values($1,$2,$3,'meetings',$4,$5::jsonb)",[ctx.cohort,ctx.email,ctx.spreadsheetId,grandchild.id,JSON.stringify(grandchild)]);

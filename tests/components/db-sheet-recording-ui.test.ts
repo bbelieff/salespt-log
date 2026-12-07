@@ -62,7 +62,7 @@ it('explains contact counting without changing saved outcome values, including r
  expect([...select().options].map(o=>o.value)).toEqual(outcomes);
  expect([...select().options].find(o=>o.value==='AS예정')?.textContent).toContain('집계 제외');
  expect([...select().options].slice(0,4).every(o=>o.textContent?.endsWith('집계 제외'))).toBe(true);
- expect([...select().options].filter(o=>['컨택진행','상담 후 거절'].includes(o.value)).every(o=>o.textContent?.endsWith('일별 기록 컨택진행 +1'))).toBe(true);
+ expect([...select().options].filter(o=>['컨택진행','상담 후 거절'].includes(o.value)).every(o=>o.textContent?.endsWith('일별 기록 컨택완료 +1'))).toBe(true);
  act(()=>{select().value='컨택진행';select().dispatchEvent(new Event('change',{bubbles:true}));});
  expect(onResult).toHaveBeenCalledWith('컨택진행',contactDraft(row).date);
  expect(host.textContent).toContain('업체별 하루 1건');

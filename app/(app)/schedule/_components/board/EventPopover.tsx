@@ -32,8 +32,8 @@ export default function EventPopover({ date, time, anchor, onClose, onSaved }: {
       });
       onSaved(`✓ ${allDay ? "종일 " : ""}일정 「${title.trim()}」 만들었어요`);
       onClose();
-    } catch (e) {
-      setError(`만들지 못했어요: ${(e as Error).message}`);
+    } catch {
+      setError("만들지 못했어요. 잠시 뒤 다시 해 주세요.");
     }
   };
 

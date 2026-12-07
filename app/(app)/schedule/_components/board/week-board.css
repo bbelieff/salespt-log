@@ -89,15 +89,15 @@
 .wb-qds dt { color: rgb(100 116 139); font-weight: 600; white-space: nowrap; }
 .wb-qds dd { margin: 0; min-width: 0; color: rgb(15 23 42); line-height: 1.45; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .wb-qgrp + .wb-qgrp { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(15 23 42 / 0.07); }
-.wb-qgrp h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 800; color: rgb(51 65 85); }
+.wb-qgrp h4 { margin: 0 0 6px; font-size: 12px; font-weight: 800; color: rgb(51 65 85); }
 .wb-qnone { color: rgb(100 116 139); }
 .wb-qempty { margin: 2px 0 6px; text-align: center; font-size: 12.5px; color: rgb(100 116 139); }
-.wb-qfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 11px; color: rgb(100 116 139); }
-.wb-qfoot button { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 11.5px; font-weight: 700; color: rgb(100 116 139); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.wb-qfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: rgb(100 116 139); }
+.wb-qfoot button { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 12px; font-weight: 700; color: rgb(100 116 139); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
 .wb-qfoot button:hover { color: rgb(109 40 217); }
 .wb-qaddr { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; font-weight: 700; line-height: 1.4; color: rgb(15 23 42); overflow-wrap: anywhere; }
 .wb-qaddr svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: rgb(146 64 14); }
-.wb-qaddr small { display: block; font-size: 11px; font-weight: 600; color: rgb(100 116 139); }
+.wb-qaddr small { display: block; font-size: 12px; font-weight: 600; color: rgb(100 116 139); }
 /* 길찾기 주소 고르기·직접 적기 — 시안 v45 의 .srcs·.vague·.addrin·.addrlink */
 .wb-qsrcs { display: grid; gap: 4px; margin-top: 8px; }
 .wb-qsrcs button { display: grid; grid-template-columns: 14px auto 1fr; align-items: center; gap: 7px; min-height: 32px; padding: 5px 8px; border-radius: 9px; border: 1px solid transparent; background: transparent; font: inherit; font-size: 12px; color: rgb(51 65 85); text-align: left; cursor: pointer; }
@@ -107,21 +107,21 @@
 .wb-qsrcs button[aria-checked="true"]::before { border: 4px solid rgb(124 58 237); }
 .wb-qsrcs b { font-weight: 800; white-space: nowrap; }
 .wb-qsrcs span { min-width: 0; overflow-wrap: anywhere; color: rgb(100 116 139); }
-.wb-qbest { margin-left: 5px; padding: 0 5px; border-radius: 5px; font-style: normal; font-size: 10px; font-weight: 800; color: rgb(22 101 52); background: rgb(22 163 74 / 0.14); }
-.wb-qvague { margin: 6px 0 0; font-size: 11px; font-weight: 700; color: rgb(146 64 14); }
+.wb-qbest { margin-left: 5px; padding: 0 5px; border-radius: 5px; font-style: normal; font-size: 12px; font-weight: 800; color: rgb(22 101 52); background: rgb(22 163 74 / 0.14); }
+.wb-qvague { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: rgb(146 64 14); }
 .wb-qaddrin { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
 .wb-qaddrin input { min-width: 0; height: 36px; box-sizing: border-box; border-radius: 10px; border: 1px solid rgb(15 23 42 / 0.12); background: rgb(255 255 255 / 0.7); padding: 0 10px; font: inherit; font-size: 13px; color: rgb(15 23 42); outline: none; }
 .wb-qaddrin input:focus { border-color: rgb(124 58 237); }
 .wb-qaddrin button { height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: rgb(124 58 237); color: rgb(255 255 255); font: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 .wb-qaddrlinks { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 6px; }
-.wb-qaddrlinks button { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 11.5px; font-weight: 700; color: rgb(100 116 139); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wb-qaddrlinks button { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 12px; font-weight: 700; color: rgb(100 116 139); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wb-qaddrlinks button:hover { color: rgb(109 40 217); }
 .wb-qmaps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 9px; }
 .wb-qmaps button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 36px; min-width: 0; border-radius: 10px; border: 1px solid rgb(15 23 42 / 0.12); background: rgb(255 255 255 / 0.7); font: inherit; font-size: 12px; font-weight: 800; color: rgb(15 23 42); cursor: pointer; white-space: nowrap; }
 .wb-qmaps button i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .wb-qmaps button:hover { border-color: rgb(124 58 237); }
 .wb-qmaps button[aria-pressed="true"] { border-color: rgb(124 58 237); background: rgb(124 58 237 / 0.1); }
-.wb-qkeep { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11.5px; font-weight: 600; color: rgb(51 65 85); cursor: pointer; }
+.wb-qkeep { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; font-weight: 600; color: rgb(51 65 85); cursor: pointer; }
 .wb-qkeep input { width: 15px; height: 15px; margin: 0; accent-color: rgb(124 58 237); }
 @media (max-width: 1023px) {
   .wb-qa button { height: 44px; font-size: 14px; }
@@ -149,14 +149,14 @@
 .wb-act[aria-pressed="true"] { background: rgb(255 255 255 / 0.95); color: rgb(15 23 42); font-weight: 800; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), 0 3px 10px -4px rgb(30 27 75 / 0.16); }
 .wb-act:disabled { opacity: 0.4; cursor: default; background: transparent; }
 .wb-form { margin-top: 12px; display: grid; gap: 8px; }
-.wb-form label, .wb-fld { display: grid; gap: 4px; min-width: 0; font-size: 11.5px; font-weight: 700; color: rgb(51 65 85); }
+.wb-form label, .wb-fld { display: grid; gap: 4px; min-width: 0; font-size: 12px; font-weight: 700; color: rgb(51 65 85); }
 .wb-form .wb-in { width: 100%; min-width: 0; height: 36px; box-sizing: border-box; border-radius: 10px; border: 1px solid rgb(15 23 42 / 0.12); background: rgb(255 255 255 / 0.7); padding: 0 10px; font: inherit; font-size: 13px; font-weight: 400; color: rgb(15 23 42); outline: none; font-variant-numeric: tabular-nums; }
 .wb-form textarea.wb-in { height: 56px; padding: 8px 10px; resize: none; line-height: 1.4; }
 .wb-form .wb-in:focus { border-color: rgb(124 58 237); }
 .wb-form .wb-in[readonly] { color: rgb(100 116 139); }
 .wb-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.wb-fixnote { margin: 0; font-size: 11.5px; color: rgb(100 116 139); }
-.wb-warn { margin: 0; font-size: 11.5px; font-weight: 700; color: rgb(185 28 28); }
+.wb-fixnote { margin: 0; font-size: 12px; color: rgb(100 116 139); }
+.wb-warn { margin: 0; font-size: 12px; font-weight: 700; color: rgb(185 28 28); }
 /* 사유 빠른 선택 — 아래에서 올라오는 창(.wb-sheet, 폰·태블릿)에서만. PC 칸 옆 창은 시안 구성 그대로 둔다. */
 .wb-presets { display: none; }
 .wb-sheet .wb-presets { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -173,18 +173,35 @@
 .wb-dsum-ds { margin-top: 10px; font-size: 13px; gap: 7px 12px; }
 .wb-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin-top: 10px; }
 .wb-links:empty { display: none; }
-.wb-links button { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 11.5px; font-weight: 700; color: rgb(100 116 139); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wb-links button { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 12px; font-weight: 700; color: rgb(100 116 139); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wb-links button:hover { color: rgb(109 40 217); }
 .wb-links button:disabled { opacity: 0.5; cursor: default; }
+/* 계약 요약 아래 — 계약 칸은 실무/수납이 고친다(2026-12-06). 장부 행이 없으면 「실무/수납에 넣기」 */
+.wb-dsum-foot { display: flex; justify-content: flex-end; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgb(15 23 42 / 0.07); }
+.wb-dsum-foot button { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 12px; font-weight: 700; color: rgb(109 40 217); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wb-dsum-miss { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(15 23 42 / 0.07); }
+.wb-dsum-miss p { margin: 0; font-size: 12.5px; font-weight: 700; color: rgb(146 64 14); }
+/* 창 맨 아래 줄 — 글자 링크들 + 「더 보기(⋯)」(삭제는 여기 한 곳) */
+.wb-foot { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
+.wb-foot > .wb-links { flex: 1; min-width: 0; margin-top: 0; }
+.wb-more { position: relative; flex: none; margin-left: auto; }
+.wb-more > button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: rgb(100 116 139); cursor: pointer; }
+.wb-more > button:hover, .wb-more > button[aria-expanded="true"] { background: rgb(15 23 42 / 0.06); color: rgb(51 65 85); }
+.wb-more > button:disabled { opacity: 0.5; cursor: default; }
+.wb-more > button svg { width: 18px; height: 18px; }
+.wb-menu { position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 2; min-width: 132px; padding: 4px; border-radius: 12px; background: rgb(255 255 255); border: 1px solid rgb(15 23 42 / 0.1); box-shadow: 0 12px 28px -10px rgb(15 23 42 / 0.3); }
+.wb-menu button { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: rgb(185 28 28); white-space: nowrap; cursor: pointer; }
+.wb-menu button:hover, .wb-menu button:focus-visible { background: rgb(254 242 242); outline: none; }
+.wb-menu button svg { flex: none; width: 15px; height: 15px; }
 
 /* 주간 트레이닝 목표 판 — 시안 v44 의 .sub-h·.qn·.bar2·.ptask */
-.wb-subh { display: flex; align-items: baseline; gap: 6px; margin: 9px 0 6px; font-size: 11.5px; font-weight: 800; color: rgb(51 65 85); }
+.wb-subh { display: flex; align-items: baseline; gap: 6px; margin: 9px 0 6px; font-size: 12px; font-weight: 800; color: rgb(51 65 85); }
 .wb-subh:first-of-type { margin-top: 4px; }
-.wb-subh small { font-size: 10.5px; font-weight: 600; color: rgb(100 116 139); }
+.wb-subh small { font-size: 12px; font-weight: 600; color: rgb(100 116 139); }
 .wb-qn { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .wb-qn li { display: grid; gap: 4px; }
 .wb-qn-top { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; color: rgb(15 23 42); }
-.wb-qn-top em { margin-left: auto; font-style: normal; font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: rgb(51 65 85); }
+.wb-qn-top em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: rgb(51 65 85); }
 .wb-qn-top em small { font-weight: 600; color: rgb(100 116 139); }
 .wb-bar2 { height: 6px; border-radius: 3px; background: rgb(15 23 42 / 0.12); overflow: hidden; }
 .wb-bar2 b { display: block; height: 100%; border-radius: 3px; background: rgb(124 58 237); transition: width 0.4s cubic-bezier(0.2, 0.9, 0.25, 1); }
@@ -192,7 +209,7 @@
 .wb-qn li.wb-hit .wb-qn-top em { color: rgb(22 101 52); }
 .wb-ptask { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .wb-ptask li { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.4; color: rgb(15 23 42); overflow-wrap: anywhere; }
-.wb-ptask-no { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 6px; background: rgb(124 58 237 / 0.1); color: rgb(109 40 217); font-size: 10.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wb-ptask-no { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 6px; background: rgb(124 58 237 / 0.1); color: rgb(109 40 217); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .wb-pop { background: rgb(255 255 255); } }
 @media (prefers-reduced-transparency: reduce) { .wb-pop { background: rgb(255 255 255); -webkit-backdrop-filter: none; backdrop-filter: none; } }
@@ -204,4 +221,7 @@
   .wb-form textarea.wb-in { height: 72px; }
   .wb-save { height: 46px; font-size: 15px; }
   .wb-links button { padding: 12px 6px; font-size: 13px; }
+  .wb-dsum-foot button { padding: 12px 6px; font-size: 13px; }
+  .wb-more > button { width: 44px; height: 44px; }
+  .wb-menu button { height: 44px; font-size: 15px; }
 }

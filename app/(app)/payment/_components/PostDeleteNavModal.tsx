@@ -10,6 +10,12 @@ import AppDialog, { AppDialogClose } from "@/components/ui/AppDialog";
 export interface PostDeleteNavTarget {
   미팅날짜: string;
   업체명: string;
+  meetingId: string;
+}
+
+/** 되돌린 미팅 카드 바로 열기 — 일정 화면의 날짜·미팅 주소(대시보드·알림과 같은 형식). */
+export function meetingCardHref(target: Pick<PostDeleteNavTarget, "미팅날짜" | "meetingId">): string {
+  return `/schedule?date=${encodeURIComponent(target.미팅날짜)}&focus=${encodeURIComponent(target.meetingId)}`;
 }
 
 export default function PostDeleteNavModal({ target, onClose, onGo }: {

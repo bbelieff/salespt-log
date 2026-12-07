@@ -18,7 +18,7 @@ export const OPTION_TEXT: Record<MoveOption, { title: string; when: React.ReactN
     title: "이 미팅예약만",
     when: (
       <>
-        <b>미팅 날짜만 다른 날에 걸렸을 때.</b> 유입·컨택진행 숫자는 지금 자리에
+        <b>미팅 날짜만 다른 날에 걸렸을 때.</b> 유입·컨택완료 숫자는 지금 자리에
         그대로 두고, 미팅 카드와 미팅예약 1건만 옮겨가요.
       </>
     ),
@@ -27,7 +27,7 @@ export const OPTION_TEXT: Record<MoveOption, { title: string; when: React.ReactN
     title: "이 미팅예약과 관련된 유입·컨택·예약 1씩",
     when: (
       <>
-        <b>이 미팅 하나를 통째로 다른 날에 적었을 때.</b> 미팅 카드와 함께 유입·컨택진행을{" "}
+        <b>이 미팅 하나를 통째로 다른 날에 적었을 때.</b> 미팅 카드와 함께 유입·컨택완료를{" "}
         <b>1씩</b> 데려가요. 가장 많이 쓰는 선택지예요.
       </>
     ),

@@ -19,6 +19,7 @@ import { fmtWon } from "../_lib/channels";
 import { rowFormDirty } from "../_lib/dirty";
 import MoneyInput from "@/components/ui/MoneyInput";
 import PhoneInput from "@/components/ui/PhoneInput";
+import SupplierInput from "../../db-sheet/_components/SupplierInput";
 import { todayKST } from "@/util/week";
 
 interface Props {
@@ -301,6 +302,16 @@ function FieldCell({
           placeholder={field.placeholder}
           className={inputCls}
           aria-label={field.label}
+        />
+      ) : field.suggest === "supplier" ? (
+        <SupplierInput
+          type="text"
+          value={String(value ?? "")}
+          onValueChange={onChange}
+          placeholder={field.placeholder}
+          aria-label={field.label}
+          data-field={field.key}
+          className={inputCls}
         />
       ) : (
         <input

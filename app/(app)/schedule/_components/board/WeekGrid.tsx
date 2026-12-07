@@ -187,7 +187,7 @@ function MemoCell({ date, value, ready, onSave, onFocus }: { date: string; value
   const flush = (t: string) => { clearTimeout(timer.current); if (t !== saved.current) { saved.current = t; onSave(date, t); } };
   return (
     <textarea data-memo={date} value={text} disabled={!ready} maxLength={2000} aria-label={`${parseISO(date).getMonth() + 1}월 ${parseISO(date).getDate()}일 메모`}
-      title={ready ? undefined : "메모 저장소 준비 중 — 잠시 뒤 다시 열어 주세요"}
+      title={ready ? undefined : "지금은 메모를 적을 수 없어요 — 잠시 뒤 다시 열어 주세요"}
       onFocus={onFocus} onBlur={() => flush(text)}
       onChange={(e) => { const t = e.target.value; setText(t); clearTimeout(timer.current); timer.current = setTimeout(() => flush(t), 800); }}
       className="min-w-0 flex-1 resize-none rounded-[10px] border border-transparent bg-white/45 px-2 py-1 text-xs leading-snug text-slate-700 outline-none hover:border-slate-200 focus:border-violet-400 focus:bg-white disabled:opacity-60" />

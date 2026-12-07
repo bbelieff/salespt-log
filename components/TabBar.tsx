@@ -17,9 +17,8 @@ import { useGuardedRouter } from "@/components/DirtyGuard";
 import { useAnnouncements } from "@/query/announcements-hook";
 
 /** 탭별 고유색(ADR-0027) — 표준 Tailwind 팔레트. fill=칩/배지 채움, text=라벨. */
-type TabColor = "blue" | "emerald" | "violet" | "rose";
+type TabColor = "emerald" | "violet" | "rose";
 const COLOR: Record<TabColor, { fill: string; text: string }> = {
-  blue: { fill: "bg-blue-700", text: "text-blue-700" }, // DB생산 #1d4ed8
   emerald: { fill: "bg-emerald-600", text: "text-emerald-600" }, // DB관리 #059669
   violet: { fill: "bg-violet-600", text: "text-violet-600" }, // 일정·계약 #7c3aed
   rose: { fill: "bg-rose-600", text: "text-rose-600" }, // 실무/수납 #e11d48
@@ -35,23 +34,24 @@ type Tab = {
 };
 
 // 좌 2단계 · [중앙 캘린더 FAB] · 우 2단계 (4+1, ADR-0019). 순서가 활성화 퍼널 의미를 전달.
+// 영업 3단계(2026-12-06 목업 — DB생산은 DB관리의 첫 탭 「DB생산」으로 들어갔다. 주소 /db 는 그대로, STEP 1 에 불이 켜진다).
+// 좌 1단계 · [중앙 캘린더 FAB] · 우 2단계.
 const LEFT: Tab[] = [
-  { href: "/db" as Route, label: "DB생산", step: 1, color: "blue", match: (p) => p === "/db" || p.startsWith("/db/"), Icon: DbIcon },
-  // STEP 2 DB관리 = DB 목록(/db-sheet) + 일별 기록(/contact)(2026-11-07 belie 「1.5·2 통합」). 주소는 그대로.
-  { href: "/db-sheet" as Route, label: "DB관리", step: 2, color: "emerald", match: (p) => p.startsWith("/db-sheet") || p.startsWith("/contact"), Icon: ContactIcon },
+  // STEP 1 DB관리 = DB 목록(/db-sheet) + 일별 기록(/contact) + DB생산(/db). 주소는 그대로.
+  { href: "/db-sheet" as Route, label: "DB관리", step: 1, color: "emerald", match: (p) => p.startsWith("/db-sheet") || p.startsWith("/contact") || p === "/db" || p.startsWith("/db/"), Icon: ContactIcon },
 ];
 const RIGHT: Tab[] = [
-  { href: "/schedule" as Route, label: "일정·계약", step: 3, color: "violet", match: (p) => p.startsWith("/schedule"), Icon: ScheduleIcon },
-  { href: "/payment" as Route, label: "실무/수납", step: 4, color: "rose", match: (p) => p.startsWith("/payment"), Icon: PaymentIcon },
+  { href: "/schedule" as Route, label: "일정·계약", step: 2, color: "violet", match: (p) => p.startsWith("/schedule"), Icon: ScheduleIcon },
+  { href: "/payment" as Route, label: "실무/수납", step: 3, color: "rose", match: (p) => p.startsWith("/payment"), Icon: PaymentIcon },
 ];
 
 /**
- * 데스크탑 사이드바(DesktopNav)와 공유하는 4단계 SSOT. 순서 = 퍼널 1→4.
+ * 데스크탑 사이드바(DesktopNav)와 공유하는 3단계 SSOT. 순서 = 퍼널 1→3.
  * 사이드바가 라벨·색·match 를 따로 정의하면 두 벌이 되어 어긋난다 — 반드시 여기서만 온다.
  */
 export const NAV_STEPS: Tab[] = [...LEFT, ...RIGHT];
 
-/** 단계 사이 흐름 화살표(STEP1›2, STEP3›4). 캘린더 양옆엔 없음. 장식 → aria-hidden. */
+/** 단계 사이 흐름 화살표(STEP2›3). 캘린더 양옆엔 없음. 장식 → aria-hidden. */
 function FlowArrow() {
   return (
     <span
@@ -183,8 +183,6 @@ export default function TabBar() {
       {/* px-5(20px): 아이폰 라운드 모서리에서 양끝 칩이 안쪽에 오도록. 넓은 화면=480px 캡 중앙정렬. */}
       <div className="app-tabbar-items mx-auto flex w-full max-w-bottom-nav items-end px-5">
         <TabItem tab={LEFT[0]!} active={LEFT[0]!.match(pathname)} dot={dotTab === LEFT[0]!.href} />
-        <FlowArrow />
-        <TabItem tab={LEFT[1]!} active={LEFT[1]!.match(pathname)} dot={dotTab === LEFT[1]!.href} />
         <CenterFab active={pathname.startsWith("/calendar")} dot={dotTab === "/calendar"} />
         <TabItem tab={RIGHT[0]!} active={RIGHT[0]!.match(pathname)} dot={dotTab === RIGHT[0]!.href} />
         <FlowArrow />
@@ -286,24 +284,3 @@ function PaymentIcon(_props: { active: boolean }) {
   );
 }
 
-function DbIcon(_props: { active: boolean }) {
-  // 카트 + 위에 DB박스 (DB 매입 + 생산)
-  return (
-    <svg
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      viewBox="0 0 24 24"
-    >
-      <circle cx="9" cy="20" r="1.3" />
-      <circle cx="17" cy="20" r="1.3" />
-      <path d="M3 4 L5 4 L7 13 L18 13 L20 6 L7 6" />
-      <rect x="9" y="7.5" width="7" height="4.5" rx="0.5" fill="white" />
-      <line x1="9" y1="10" x2="16" y2="10" />
-      <line x1="11" y1="7.5" x2="11" y2="12" />
-    </svg>
-  );
-}

@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import type { Row } from "./model";
 import type { ContactDraft } from "./ContactPanel";
+import { DAILY_CONTACT_LABEL } from "@/types/db-sheet";
 
 const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
 export function meetingWhen(date: string, time: string): string {
@@ -30,16 +31,16 @@ export function MeetingBookedCard({ row, draft, just = false }: { row: Pick<Row,
   const reserved = draft.date ? meetingWhen(draft.date, "") : "";
   return (
     <section ref={ref} role="status" aria-label="미팅 등록 확인" className={`db-meeting-booked${just ? " is-just" : ""}`}>
-      <p className="db-meeting-booked-title">{just ? "방금 STEP 3 일정에 등록됐어요" : "STEP 3 일정에 등록돼 있어요"}{row.stage && <span className="sheet-badge is-active">{row.stage}</span>}</p>
+      <p className="db-meeting-booked-title">{just ? "방금 STEP 2 일정에 등록됐어요" : "STEP 2 일정에 등록돼 있어요"}{row.stage && <span className="sheet-badge is-active">{row.stage}</span>}</p>
       <dl className="db-meeting-booked-facts">
         <div><dt>미팅</dt><dd>{meetingWhen(draft.meetingDate, draft.time)}</dd></div>
         <div><dt>장소</dt><dd>{draft.place || draft.ci.소재지 || "—"}</dd></div>
         {draft.reservationNote && <div><dt>예약비고</dt><dd>{draft.reservationNote}</dd></div>}
-        <div><dt>일별 기록</dt><dd>{counted ? `${reserved ? `${reserved} ` : ""}${row.channel} · 컨택진행 +1 · 미팅예약 +1` : "일별 기록 꺼짐 — 숫자는 올라가지 않아요"}</dd></div>
+        <div><dt>일별 기록</dt><dd>{counted ? `${reserved ? `${reserved} ` : ""}${row.channel} · ${DAILY_CONTACT_LABEL} +1 · 미팅예약 +1` : "일별 기록 꺼짐 — 숫자는 올라가지 않아요"}</dd></div>
       </dl>
       <div className="db-meeting-booked-actions">
         <a className="sheet-btn primary" href={`${base}&edit=schedule`}>날짜·시간 고치기</a>
-        <a className="sheet-btn" href={base}>STEP 3 일정에서 보기 →</a>
+        <a className="sheet-btn" href={base}>STEP 2 일정에서 보기 →</a>
       </div>
     </section>
   );

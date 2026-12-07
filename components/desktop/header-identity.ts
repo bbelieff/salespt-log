@@ -11,7 +11,7 @@ export interface HeaderIdentity {
   display: string;
   /** 본인 시트 주소(시트 있는 수강생만) — 이름을 누르면 연다. */
   sheetHref: string | null;
-  /** 새소식·새 배지·새 하루요약 점의 읽기 이름. null = 점 없음. */
+  /** 새소식 점의 읽기 이름. null = 점 없음. 점은 새소식 한 가지 뜻만(2026-12-06 목업 — 배지는 계정 메뉴 안, 사서함은 숫자). */
   dotLabel: string | null;
 }
 

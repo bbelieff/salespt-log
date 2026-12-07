@@ -46,8 +46,8 @@ export default function TodoPopover({ todo, anchor, onClose, onSaved, onBack }: 
       }
       onSaved(nextTitle.trim() ? `✓ 저장 + 다음 할 일 「${nextTitle.trim()}」 추가` : "✓ 저장했어요");
       onClose();
-    } catch (e) {
-      setError(`저장하지 못했어요: ${(e as Error).message} — 입력은 그대로 있어요.`);
+    } catch {
+      setError("저장하지 못했어요. 입력은 그대로 있어요.");
     } finally {
       setBusy(false);
     }
@@ -80,7 +80,7 @@ export default function TodoPopover({ todo, anchor, onClose, onSaved, onBack }: 
           {busy ? "저장중.." : todo.완료여부 ? "결과 저장" : "완료하고 저장"}
         </button>
         {todo.contractRef && (
-          <Link href={`/payment?focus=${encodeURIComponent(todo.id)}` as Route} className="justify-self-center text-xs font-bold text-slate-500 underline underline-offset-4 hover:text-violet-700">실무수납 탭에서 이 업체 열기 →</Link>
+          <Link href={`/payment?focus=${encodeURIComponent(todo.id)}` as Route} className="justify-self-center text-xs font-bold text-slate-500 underline underline-offset-4 hover:text-violet-700">실무/수납에서 이 업체 열기 →</Link>
         )}
       </div>
     </BoardPopover>

@@ -218,22 +218,22 @@ describe("③ admin item + payment sub-tab routing preserved", () => {
 });
 
 describe("PC 사이드탭 계층과 축소 모드", () => {
-  it("대시보드 다음 캘린더·주간목표, 4단계 다음 업무도구 순서로 이동할 수 있다", () => {
+  it("대시보드 다음 캘린더·주간목표, 3단계 다음 업무도구 순서로 이동할 수 있다", () => {
     render(createElement(DesktopNav));
     const nav = host.querySelector('nav[aria-label="주 메뉴"]')!;
     const links = Array.from(nav.querySelectorAll("a"));
     const labels = links.map((link) => link.getAttribute("aria-label"));
     // 주간목표는 캘린더 바로 아래(belie 2026-10-09).
-    expect(labels.slice(0, 7)).toEqual([
-      "대시보드", "캘린더", "주간목표", "STEP 1 DB생산", "STEP 2 DB관리",
-      "STEP 3 일정·계약", "STEP 4 실무/수납",
+    expect(labels.slice(0, 6)).toEqual([
+      "대시보드", "캘린더", "주간목표", "STEP 1 DB관리",
+      "STEP 2 일정·계약", "STEP 3 실무/수납",
     ]);
     expect(links[2]!.getAttribute("href")).toBe("/weekly-goals");
     const tools = nav.querySelector('section[aria-label="업무도구"]')!;
-    // 메인은 영업 4단계(belie 2026-12-04) — 단계는 판 하나에 큰 행, 업무도구는 바탕 없는 조용한 목록.
+    // 메인은 영업 3단계(belie 2026-12-04 → 2026-12-06 3STEP) — 단계는 판 하나에 큰 행, 업무도구는 바탕 없는 조용한 목록.
     const stepPanel = nav.querySelector("[data-step-panel]")!;
     expect(stepPanel.className).toContain("rounded-xl");
-    expect(stepPanel.querySelectorAll('a[aria-label^="STEP "]')).toHaveLength(4);
+    expect(stepPanel.querySelectorAll('a[aria-label^="STEP "]')).toHaveLength(3);
     expect(stepPanel.querySelector("a")!.className).toContain("min-h-12");
     expect(tools.className).not.toContain("bg-slate-200/65");
     // 맨 앞 = 「업무도구」 제목 줄(안내 페이지, belie 2026-12-03).
@@ -303,9 +303,9 @@ describe("PC 사이드탭 계층과 축소 모드", () => {
     expect(localStorage.getItem("salespt:desktop-nav:collapsed")).toBe("1");
     const steps = Array.from(nav.querySelectorAll('a[aria-label^="STEP "]'));
     expect(steps.map((link) => link.getAttribute("aria-label"))).toEqual([
-      "STEP 1 DB생산", "STEP 2 DB관리", "STEP 3 일정·계약", "STEP 4 실무/수납",
+      "STEP 1 DB관리", "STEP 2 일정·계약", "STEP 3 실무/수납",
     ]);
-    expect(steps.map((link) => link.textContent?.trim())).toEqual(["1", "2", "3", "4"]);
+    expect(steps.map((link) => link.textContent?.trim())).toEqual(["1", "2", "3"]);
     expect(nav.querySelector('section[aria-label="업무도구"] a[title="업무매뉴얼 (새 탭)"]')).not.toBeNull();
 
     act(() => root.unmount());

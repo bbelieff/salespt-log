@@ -113,7 +113,7 @@ describe("PolicyNewsEmbed 최소 권한", () => {
 describe("원본 frame route 계약", () => {
   it("desktop remaining-height와 mobile frame 높이를 동시에 보존한다", () => {
     render();
-    const viewer = host.querySelector('section[aria-label="정책자금 데일리 원문"]')!;
+    const viewer = host.querySelector('section[aria-label="정책자금뉴스 원문"]')!;
     const frame = host.querySelector("iframe")!;
     expect(viewer.className).toContain("pc:h-full");
     expect(viewer.className).toContain("pc:min-h-0");
@@ -126,7 +126,7 @@ describe("원본 frame route 계약", () => {
 
   it("SalesPT header·route-local containment를 유지하고 source/new-window banner를 렌더하지 않는다", () => {
     const page = readFileSync("app/(app)/payment/news/page.tsx", "utf8");
-    expect(page).toContain('pageTitle="정책자금 데일리"');
+    expect(page).toContain('pageTitle="정책자금뉴스"');
     expect(page).toContain("POLICY_NEWS_URL");
     expect(page).toContain("data-policy-news-desktop-shell");
     expect(page).toContain("pc:flex pc:h-dvh pc:min-h-0 pc:flex-col pc:overflow-hidden");

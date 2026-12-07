@@ -90,7 +90,7 @@ describe("payment Todo/History 상세 모달 (2026-11-10 AppDialog)", () => {
     expect(overlay?.tagName).toBe("DIALOG");
     expect(overlay?.open).toBe(true);
     expect(overlay?.getAttribute("aria-modal")).toBe("true");
-    expect(overlay?.getAttribute("aria-label")).toBe("Todo 상세");
+    expect(overlay?.getAttribute("aria-label")).toBe("할 일 상세");
     expect(dialog?.className).not.toContain("backdrop-blur");
     expect((document.activeElement as HTMLInputElement | null)?.value).toBe("후속 연락");
   });

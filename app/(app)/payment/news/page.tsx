@@ -11,7 +11,7 @@ export default function PolicyNewsPage() {
       data-policy-news-desktop-shell
       className="pc:flex pc:h-dvh pc:min-h-0 pc:flex-col pc:overflow-hidden"
     >
-      <TopHeader pageEmoji="📰" pageTitle="정책자금 데일리" pageSubtitle="매일 자동 수집" />
+      <TopHeader pageEmoji="📰" pageTitle="정책자금뉴스" pageSubtitle="매일 자동 수집" />
       <div className="px-4 pb-10 pt-3 pc:flex pc:min-h-0 pc:flex-1 pc:flex-col pc:overflow-hidden pc:pb-3">
         <PageContainer width="xwide" className="pc:flex pc:h-full pc:min-h-0 pc:flex-col">
           <PolicyNewsMatches />

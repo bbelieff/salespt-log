@@ -17,7 +17,6 @@ interface Deps {
   /** Server snapshot for the visible date (undefined while loading). */
   serverChannels: Record<Channel, ChannelDailyRowMetrics> | undefined;
   saveMetrics: ReturnType<typeof useSaveMetrics>;
-  onProductionHold: () => void;
 }
 
 export function useContactMetrics(deps: Deps) {
@@ -28,14 +27,14 @@ export function useContactMetrics(deps: Deps) {
     initial: EMPTY_BY_CHANNEL(),
     delayMs: 800,
     save: async ({ target, payload }) => {
-      const { saveMetrics, onProductionHold } = latest.current;
+      const { saveMetrics } = latest.current;
       const channels = metricsSavePayload(payload);
       if (!isMetricsOnlyPayload(channels)) throw new Error("입력을 확인해 주세요.");
-      const res = await saveMetrics.mutateAsync({
+      // 직접생산 생산기간이 없을 때의 안내는 모달 대신 직접생산 패널 줄에 늘 보인다(2026-12-06).
+      await saveMetrics.mutateAsync({
         date: target.date as string,
         channels,
       });
-      if (res?.directProductionHold) onProductionHold();
     },
   });
 

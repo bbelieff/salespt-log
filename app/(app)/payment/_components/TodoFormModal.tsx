@@ -63,7 +63,7 @@ export default function TodoFormModal({ contractRef, institutionRef, slot, compa
   const changed = kind !== initial.기록종류 || type !== (editing?.type ?? "기타") || title !== initial.제목 || date !== initial.예정일자
     || hour !== initial.hour || minute !== (initial.hour === "20" ? "00" : initial.minute) || detail !== (editing?.상세 ?? "")
     || showOnCalendar !== (editing?.showOnCalendar ?? true);
-  useDirtyEntry(`todo-${contractRef}-${institutionRef}${editing ? `-${editing.id}` : ""}`, changed, doCreate, onClose, `${kind === "todo" ? "Todo" : "History"} · ${companyName}`);
+  useDirtyEntry(`todo-${contractRef}-${institutionRef}${editing ? `-${editing.id}` : ""}`, changed, doCreate, onClose, `${kind === "todo" ? "할 일" : "한 일"} · ${companyName}`);
   const guardedNav = useGuardedNav();
   // Esc·×는 미저장 가드(「저장하지 않고 나갈까요?」 — 저장하고 이동/무시)를 탄다. 2026-11-10 AppDialog 로 통일:
   // 입력 창이라 바깥 누르기로는 안 닫히고, 열면 제목 칸에 초점·닫으면 연 버튼으로 복귀·뒤 화면 스크롤 잠금은 AppDialog 가 한다.
@@ -79,7 +79,7 @@ export default function TodoFormModal({ contractRef, institutionRef, slot, compa
   // (z-[400] 이던 때 확인창이 뒤에 깔려 저장 말고는 빠져나갈 수 없었다 — 2026-10-28 오류신고).
   return (
     <AppDialog
-      title={`${kind === "todo" ? "Todo" : "History"} ${editing ? "고치기" : "상세"}`}
+      title={`${kind === "todo" ? "할 일" : "한 일"} ${editing ? "고치기" : "상세"}`}
       onClose={close}
       size="md"
       className="rounded-2xl border border-white/70 bg-white/95 p-4 shadow-2xl"

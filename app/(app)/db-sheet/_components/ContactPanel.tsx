@@ -40,7 +40,7 @@ export const contactDraft=(r:Row):ContactDraft=>({ci:CompanyInfo.parse({대표�
  * 날짜·시간·소재지가 다 차면 1.2초 뒤 스스로 [예약 등록] — 결과(미팅예약)는 등록이 함께 저장한다(서버가 미팅 없는 미팅예약을 막음).
  * 이번에 날짜·시간·소재지를 직접 고쳐도 같다. 예전에 채워 두기만 한 칸은 자동 등록하지 않고 안내만 — 일별 기록에 따로 잡은 미팅과 겹칠 수 있다.
  */
-export function ContactPanel({row,draft,onChange,onResult,onRegister,onOpen,onCompany,onRestored,onMeetingSaved,showContact=true,book=false}:{row:Row;draft:ContactDraft;onChange:(v:ContactDraft)=>void;onResult:(v:string,date:string)=>void;onRegister:()=>void;onOpen?:()=>void;onCompany:(v:string)=>void;onRestored?:()=>void|Promise<void>;onMeetingSaved?:()=>void;showContact?:boolean;book?:boolean}){
+export function ContactPanel({row,draft,onChange,onResult,onRegister,onCompany,onRestored,onMeetingSaved,showContact=true,book=false}:{row:Row;draft:ContactDraft;onChange:(v:ContactDraft)=>void;onResult:(v:string,date:string)=>void;onRegister:()=>void;onCompany:(v:string)=>void;onRestored?:()=>void|Promise<void>;onMeetingSaved?:()=>void;showContact?:boolean;book?:boolean}){
  const pending=!draft.registered&&!row.meetingId&&(book||meetingUnregistered(row));
  const [booking,setBooking]=useState(!!(draft.registered||draft.meetingDate||draft.reservationNote||pending));
  useEffect(()=>{if(pending)setBooking(true);},[pending]);
@@ -66,13 +66,12 @@ export function ContactPanel({row,draft,onChange,onResult,onRegister,onOpen,onCo
    <div className="db-meeting-inputs"><DateTimeRow 미팅날짜={draft.meetingDate} 미팅시간={draft.time} onDate={meetingDate=>patch({meetingDate})} onTime={time=>patch({time})}/>
    <FieldNote value={draft.reservationNote} onChange={reservationNote=>patch({reservationNote})}/></div>
    <p className="db-meeting-auto" title={draft.ci.소재지||""}>장소 자동 · {draft.ci.소재지||"업체정보의 소재지를 입력해 주세요"}</p>
-   {!draft.registered&&(pending||draft.meetingDate||draft.time)&&<p role="status" className="db-meeting-pending">{auto?'곧 예약돼요 · STEP 3 일정으로 넘어가요':missing.length?`아직 일정에 안 들어갔어요 · ${missing.join('·')} 칸을 채우면 바로 예약돼요`:'아직 일정에 안 들어갔어요 · [예약 등록]을 눌러 주세요'}</p>}
+   {!draft.registered&&(pending||draft.meetingDate||draft.time)&&<p role="status" className="db-meeting-pending">{auto?'곧 예약돼요 · STEP 2 일정으로 넘어가요':missing.length?`아직 일정에 안 들어갔어요 · ${missing.join('·')} 칸을 채우면 바로 예약돼요`:'아직 일정에 안 들어갔어요 · [예약 등록]을 눌러 주세요'}</p>}
    {!draft.registered?<button className="sheet-btn primary db-register" disabled={!complete} onClick={onRegister}>예약 등록</button>:null}
 
    </div>}
   </section></fieldset>
   {row.meetingId&&draft.registered&&row.stage!=='미팅 삭제됨'&&<MeetingBookedCard row={row} draft={draft} just={just}/>}
-  {onOpen&&draft.registered&&<button className="sheet-btn" onClick={onOpen}>업체정보 수정 →</button>}
   {row.meetingId&&row.stage==='미팅 삭제됨'&&<DeletedMeetings meetingId={row.meetingId} onRestored={onRestored}/>}
  </div>;
 }

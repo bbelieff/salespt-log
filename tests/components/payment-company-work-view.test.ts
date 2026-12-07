@@ -71,7 +71,7 @@ describe("업체 보기 진행건 목록", () => {
     ]);
   });
 
-  it("등록 빠른순·늦은순은 계약일로 정렬(업체당 한 항목)", () => {
+  it("최근·오래된 계약순은 계약일로 정렬(업체당 한 항목)", () => {
     const rows = [
       contract(3, "늦게등록", "2026-09-10", [slot({ 진행기관: "신보" }), slot({ 진행기관: "소진공" })]),
       contract(4, "먼저등록", "2026-09-04", [slot({ 진행기관: "신보" })]),
@@ -79,6 +79,17 @@ describe("업체 보기 진행건 목록", () => {
     const items = buildCompanyWorkItems(rows, buildInstitutionWorkItems(rows));
     expect(sortCompanyWorkItems(items, "date-asc").map((item) => item.cp.업체명)).toEqual(["먼저등록", "늦게등록"]);
     expect(sortCompanyWorkItems(items, "date-desc").map((item) => item.cp.업체명)).toEqual(["늦게등록", "먼저등록"]);
+  });
+
+  it("계약일이 같으면 최근 계약순은 나중에 저장한 계약이 위, 오래된 계약순은 저장 순서", () => {
+    const rows = [
+      contract(3, "먼저저장", "2026-09-10", [slot({ 진행기관: "신보" })]),
+      contract(4, "나중저장", "2026-09-10", [slot({ 진행기관: "소진공" })]),
+      contract(5, "이전계약", "2026-09-01", [slot({ 진행기관: "신보" })]),
+    ];
+    const items = buildCompanyWorkItems(rows, buildInstitutionWorkItems(rows));
+    expect(sortCompanyWorkItems(items, "date-desc").map((item) => item.cp.업체명)).toEqual(["나중저장", "먼저저장", "이전계약"]);
+    expect(sortCompanyWorkItems(items, "date-asc").map((item) => item.cp.업체명)).toEqual(["이전계약", "먼저저장", "나중저장"]);
   });
 });
 

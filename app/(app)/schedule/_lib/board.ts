@@ -25,6 +25,16 @@ export const toHours = (hhmm: string) => {
 /** 격자 위 세로 위치(%) — 07시 0%, 22시 100%, 범위 밖은 끝에 붙인다. */
 export const hourPct = (h: number) => Math.max(0, Math.min(100, ((h - BOARD_START_H) / SPAN) * 100));
 
+/**
+ * 미팅 결과 숫자 — 보이는 기간 미팅을 지금 상태로 센다(PC 결과 판·폰 요약 공용, 2026-12-06).
+ * 카드에 보이는 상태 그대로다: 나중에 실무/수납에서 해지한 계약도 그 미팅의 결과는 「계약」(해지는 실무/수납에서 센다).
+ */
+export function resultCounts(meetings: readonly Meeting[]): Record<Meeting["상태"], number> {
+  const out: Record<Meeting["상태"], number> = { 예약: 0, 계약: 0, 완료: 0, 변경: 0, 취소: 0 };
+  for (const m of meetings) out[m.상태] += 1;
+  return out;
+}
+
 /** 시간이 지났는데 아직 「예약」인 미팅 — 결과 입력 대기. 미팅 길이는 1시간으로 본다. */
 export function needsResult(m: Meeting, now: Date): boolean {
   if (m.상태 !== "예약") return false;
