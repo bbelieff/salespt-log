@@ -5,7 +5,7 @@
  * "새로워졌어요 ✨" UpdateAccordion → 하단 [확인].
  * 기존 모달 패턴(z-[300], GeneralEventModal) 재사용 — 외곽 overflow-y-auto 스크롤.
  * 「본 것」 기록(onConfirm)은 ✕·[확인]·링크처럼 직접 누른 것만. 배경 탭·Esc 는 닫기만(onDismiss) —
- * 스크롤하다 배경을 스친 것으로 한 번만 보이는 공지가 영영 사라지지 않게(2026-11-10 UI 점검).
+ * 무엇을 기록할지는 AnnouncementsGate 가 정한다(공지는 어느 쪽이든 닫은 것, 업데이트는 onConfirm 만 — 2026-12-08).
  */
 "use client";
 
@@ -21,7 +21,7 @@ interface Props {
   notices: Notice[];
   updates: UpdateItem[];
   onConfirm: () => void;
-  /** 기록 없이 닫기(배경 탭·Esc). 다음에 다시 뜬다. */
+  /** [확인] 없이 닫기(배경 탭·Esc). 안 본 업데이트는 다음에 다시 뜬다. */
   onDismiss: () => void;
 }
 

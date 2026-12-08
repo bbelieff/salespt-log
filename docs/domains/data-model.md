@@ -653,7 +653,7 @@ DB 정본 실패 후 시트 강등에서는 stale 미러로 최근 기록을 대
 |---|---|---|
 | `UpdateItem` | z.object | 배포 시 자동 수집된 업데이트 1행 (updates A~H). 키 `pr`(번호, 멱등 가드). `titleUser`=수강생용 한 줄(커밋 `Changelog:` 줄), `visible` 기본 feat·fix=TRUE, `anchor`=앱 내 NEW 앵커 키(H, new-feature-highlight §1) |
 | `NoticeAudience` | z.enum | 공지 대상 3: `all` / `arena`(cohort 라벨 `A` 접두) / `regular` |
-| `NoticeDisplayMode` | z.enum | 노출 빈도 3: `once` / `daily` / `always` (제어=클라 localStorage) |
+| `NoticeDisplayMode` | z.enum | 노출 빈도 3: `once` / `daily` / `always` — 2026-12-08부터 자동 팝업은 이 값과 무관하게 공지를 한 번 닫으면 다시 안 띄움(값은 보존) |
 | `Notice` | z.object | 운영자 공지 1행 (notices A~K). MD 본문(sanitize 후 렌더), 기간 start~end(빈값 무제한), pinned/active |
 
 ### DB관리 (03 DB관리)
@@ -811,6 +811,7 @@ DB_SHEET_MEETING_STAGE와 DB_SHEET_MEETING_DELETED를 서비스·저장소에서
 - `DbSheetManualStage`(장기관리·진행종료·DB컨택중, 2026-10-23) + `isDbSheetParkedStage`: 사용자가 DB정보에서 직접 정하는 현재상태. 리드 data 의 선택 필드 `manualStage`(옛 행엔 없음 = 자동 계산). `stage` 명령으로만 바뀌고 일반 저장은 보존, 새 컨택결과 기록·미팅 등록은 지운다. 미팅 연결 행은 거부. 장기관리·진행종료는 오늘 챙길 일(첫 연락·다시 연락)에서 빠진다. 상태 필터 칩 「장기관리」는 결과가 아니라 현재상태로 거른다.
 - `DbSheetAbsence`({date, hour 8~21}, 2026-10-23) + `DB_SHEET_CALL_HOURS` · `dbSheetAbsenceHint`: 리드 data 선택 필드 `absences`(부재 기록, 날짜·시각 중복 없이 정렬, 최근 60줄). `absence` 명령(remove 로 빼기)으로만 바뀌고 컨택결과·STEP 2 실적은 그대로.
 - 미팅 연결(2026-10-23): `link-meeting`(meetingId uuid) / `unlink-meeting` 명령 + 리드 data 선택 필드 `linkedExisting`(=「연결」로 붙인 STEP 2 미팅). 연결은 `meetingId` 만 채우고 미팅 날짜·결과·STEP 2·3 실적은 안 바꾼다(실적은 미팅 기록에서 센다). 이미 다른 DB 에 연결된 미팅·취소/삭제된 미팅·uuid 아닌 옛 id 는 거부/후보 제외. `linkedExisting` 이 아닌 미팅(DB관리시트에서 직접 등록)은 풀 수 없다. `normalizeDbSheetCompany`·`isSimilarDbSheetCompany` 로 후보를 고른다.
+- 유형 바꾸기(2026-12-07, ADR-0040 후속): `channel` 명령(id·revision·channel=`Channel`) — 미팅이 잡힌 DB 도. 한 거래(테넌트 잠금)로 DB 한 줄 유형, 이어진 미팅(`previousMeetingId` 계보, 지운 행 제외) `payload.channel`, 이 DB 의 유입·컨택 기여분(생산=유입 채널은 생산 포함)을 옛 유형에서 새 유형으로 옮기고, 옮긴 미팅의 예약일마다 두 유형의 `meetingReservation` 을 카드 수로 다시 센다(ADR-0010). 같은 유형이면 변화 없음. 시트·캘린더는 옮긴 일별 칸·미팅마다 비동기 미러. 일반 `save` 는 여전히 미팅이 연결된 DB 의 유형 변경을 거절한다. migration 없음.
 - `dbSheetContactStage` + `DB_SHEET_CONTACT_STAGES`(미컨택·DB컨택중·상담 중·장기관리·진행종료; manualStage 가 있으면 그것): 미팅 없는 행의 현재상태. AS신청→진행종료, 실적 상담 이력→상담 중, 단순거절·재통화→DB컨택중, 그 외 미컨택. 미팅·계약 단계는 그대로. 저장 때 계산하고, 목록 읽기 때도 다시 계산해 예전 행을 고친다(저장값 일괄 수정 없음).
 - `autoDbSheetNextContact`: 부재 기록 시 다음 연락일이 비어 있으면 내일(KST)로 잡고 새 예약 세대(generation+1)로 남긴다. 이미 있는 날짜는 바꾸지 않는다.
 

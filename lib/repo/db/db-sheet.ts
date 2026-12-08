@@ -5,9 +5,10 @@ import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Meeting } from "@/types/meeting";
+import { Channel } from "@/types/channel";
 import { DbSheetLeadInput, DbSheetDate, DbSheetResult, DbSheetManualStage, DbSheetAbsence, isSimilarDbSheetCompany, isQualifiedDbSheetContact, DB_SHEET_QUALIFIED_RESULTS, nextDbSheetFirstContact, dbSheetContactStage, autoDbSheetNextContact, backfillDbSheetDates, DB_SHEET_MEETING_STAGE, DB_SHEET_MEETING_DELETED, type DbSheetLead, type DbSheetContext, type DbSheetTrashItem, type DbSheetChange } from "@/types/db-sheet";
 import { getDbPool, dbEnabled } from "./client";
-import {hydrateRecording,settleRecording,withInflowStatus,recordedInflow,inflowBlockReason,contributionImpact,meetingImpact,DbSheetOperationBlocked} from "./db-sheet-recording";
+import {hydrateRecording,settleRecording,withInflowStatus,recordedInflow,inflowBlockReason,contributionImpact,meetingImpact,lineage,DbSheetOperationBlocked} from "./db-sheet-recording";
 export {DbSheetOperationBlocked} from './db-sheet-recording';
 import { assertNotDuplicate } from "./db-sheet-safety";
 export {DbSheetDuplicate} from "./db-sheet-safety";
@@ -337,6 +338,42 @@ export async function unlinkDbSheetMeeting(ctx:DbSheetContext,leadId:string,expe
   delete lead.linkedExisting;
   lead.stage=dbSheetContactStage({...lead,stage:"",hasQualifiedContact:lead.hasQualifiedContact??!!lead.first});
   await persist(c,ctx,lead);return {lead,changedSales:[]};
+ });
+}
+
+export type DbSheetChannelChange=DbSheetChange&{movedMeetingIds:string[]};
+/**
+ * 유형(채널) 바꾸기 — 미팅이 잡힌 DB 도(ADR-0040 후속, 2026-12-07 belie 목업 「바꾸기」). 한 거래로 함께 옮긴다:
+ * DB 한 줄 · 이어진 미팅(변경 계보 전체, 지운 행 제외) · 일별 숫자. 유입·컨택은 이 DB 의 기여분만 옛 유형에서 빼 새 유형에 더하고
+ * (생산=유입 채널은 생산도), 미팅예약은 옮긴 미팅의 예약일마다 두 유형을 카드 수로 다시 센다(ADR-0010). 시트·캘린더는 호출부가 미러 잡으로.
+ */
+export async function changeDbSheetChannel(ctx:DbSheetContext,leadId:string,channel:string,expectedRevision:number):Promise<DbSheetChannelChange>{
+ z.string().uuid().parse(leadId);const to=Channel.parse(channel);
+ return transaction(ctx,async c=>{
+  const old=await expected(c,ctx,leadId,expectedRevision);
+  if(old.channel===to)return {lead:withInflowStatus(await linkedProjection(c,ctx,old)),changedSales:[],movedMeetingIds:[]};
+  const lead:DbSheetLead={...old,channel:to,revision:old.revision+1};
+  const before=await contributions(c,ctx,old,-1);await persist(c,ctx,lead);
+  const changedSales=await applyDeltas(c,ctx,[...before,...await contributions(c,ctx,lead,1)]);
+  const impact=contributionImpact(old,lead);
+  const meetings=(await lineage(c,ctx,old.meetingId)).filter(r=>!r.payload._cleared);
+  if(meetings.length){
+   const keys=[...new Set(meetings.flatMap(r=>[old.channel,to].map(ch=>String(r.payload.예약일)+':'+ch)))];
+   const was=await lockedMeetingCounts(c,ctx.spreadsheetId);
+   await c.query("update sheet_rows set payload=jsonb_set(payload,'{channel}',to_jsonb($3::text)),mirror_pending=true,updated_at=now() where spreadsheet_id=$1 and tab='meetings' and row_key=any($2::text[])",[ctx.spreadsheetId,meetings.map(r=>r.row_key),to]);
+   const now=await lockedMeetingCounts(c,ctx.spreadsheetId,true);
+   for(const key of keys){
+    const at=key.indexOf(':'),date=key.slice(0,at),ch=key.slice(at+1) as DbSheetLead['channel'],count=now.get(key)??0;
+    await c.query(`insert into sheet_rows(cohort,email,spreadsheet_id,tab,row_key,payload,mirror_pending) values($1,$2,$3,'sales',$4,$5::jsonb,true) on conflict(spreadsheet_id,tab,row_key) do update set payload=sheet_rows.payload||excluded.payload,mirror_pending=true,updated_at=now()`,[ctx.cohort,ctx.email,ctx.spreadsheetId,key,JSON.stringify({date,channel:ch,meetingReservation:count})]);
+    if(!changedSales.some(x=>x.date===date&&x.channel===ch))changedSales.push({date,channel:ch});
+    const moved=count-(was.get(key)??0);if(!moved)continue;
+    const row=impact.rows.find(x=>x.date===date&&x.channel===ch);if(row)row.meetings+=moved;else impact.rows.push({date,channel:ch,inflow:0,contacts:0,meetings:moved});
+    impact.meetings+=moved;
+   }
+  }
+  // 미팅 수 증거 기록(lockedMeetingCounts)이 리비전을 올렸을 수 있어 저장된 줄을 다시 읽는다.
+  const saved=await read(c,ctx,leadId);if(!saved)throw new DbSheetConflict();
+  return {lead:withInflowStatus(await linkedProjection(c,ctx,saved)),changedSales,impact,movedMeetingIds:meetings.map(r=>r.row_key)};
  });
 }
 

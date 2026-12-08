@@ -64,7 +64,8 @@ export function contributionImpact(before:DbSheetLead|null,after:DbSheetLead|nul
  const changed=[...rows.values()].filter(r=>r.inflow||r.contacts||r.meetings);
  return {inflow:changed.reduce((n,r)=>n+r.inflow,0),contacts:changed.reduce((n,r)=>n+r.contacts,0),meetings:0,rows:changed};
 }
-async function lineage(c:Client,ctx:DbSheetContext,id:string|null):Promise<{row_key:string;payload:Record<string,unknown>}[]>{
+/** 이 미팅과 그 뒤 변경 계보(previousMeetingId 로 이어진 자손) — 지운 행도 포함. */
+export async function lineage(c:Client,ctx:DbSheetContext,id:string|null):Promise<{row_key:string;payload:Record<string,unknown>}[]>{
  if(!id)return [];
  const r=await c.query(`with recursive lineage as (select row_key,payload from sheet_rows where spreadsheet_id=$1 and tab='meetings' and row_key=$2 union select s.row_key,s.payload from sheet_rows s join lineage l on s.payload->>'previousMeetingId'=l.row_key where s.spreadsheet_id=$1 and s.tab='meetings') select row_key,payload from lineage`,[ctx.spreadsheetId,id]);return r.rows;
 }
