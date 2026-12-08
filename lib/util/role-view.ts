@@ -1,6 +1,6 @@
 export type ViewRole = "student" | "trainer";
 const paths: Record<ViewRole, readonly string[]> = {
-  student: ["/dashboard", "/contact", "/schedule", "/calendar", "/payment", "/db", "/updates", "/weekly-goals", "/captain"],
+  student: ["/dashboard", "/db-sheet", "/contact", "/schedule", "/calendar", "/payment", "/db", "/updates", "/weekly-goals", "/captain"],
   trainer: ["/trainer", "/trainer/weekly-goals"],
 };
 /** No query/token, arbitrary URL, target email, admin or recruitment destination can persist. */

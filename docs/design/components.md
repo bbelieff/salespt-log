@@ -1145,6 +1145,7 @@ app/(app)/dashboard/page.tsx
   sticky top-app-content z-30 래퍼
     PageContainer > .surface-hero 띠
       [DashboardProgressBanner | PeriodPicker]  # A안(2026-11-13) PC 한 줄: 날짜·주차|진행바|진행률|D-day ‥ 오른쪽 기간 칩
+      DashboardShortcuts                        # 폰(<1024px) 전용 바로가기 4칸: STEP 1·2·3(NAV_STEPS) + 캘린더(2026-12-08 목업 A). PC 는 사이드탭이 있어 숨김
       DashboardFinance > FinanceSummaryBoxes    # 폰 3열 숫자만 · PC 4열(매출·비용·영업이익·진행건 FinanceWorkColumn — 늘 펼침) + 칸 아래 미리보기 두 줄
     DashboardFollowUps > DashboardFollowUpsView # 「오늘 챙길 일」 할 일 구역 — 폭 전체(2026-11-24). 줄 = FollowUpRow, 오른쪽 열 = FollowUpsSidePanel
     「성과」 제목(.section-head) + DashboardActionOverview  # PC 주간 목표 | 생산성 2단 · 폰 주간 목표 → 진행건 → 생산성
@@ -1158,6 +1159,8 @@ app/(app)/dashboard/page.tsx
 **높이 정렬(2026-09-28)**: PC 그리드는 `pc:items-stretch`로 같은 줄 카드의 바닥선을 맞춘다. 늘어난 높이는 카드 안에서 흡수한다 — 퍼널·주차 추이 차트는 `.chart-fill`(셸 스코프, 차트 영역 최소 14rem)로 카드의 남은 높이를 채운다 — svg를 흐름 밖에 두어 차트 비율이 줄 높이를 키우지 않는다(범례는 바닥), 주간목표 PT과제는 날짜 아래 한 줄로 표시하고 상단 두 열은 콘텐츠 높이에 맞춘다. 고정 px 높이는 쓰지 않는다. 줄 높이는 가장 긴 카드의 내용이 정하고, 차트는 viewBox + meet 스케일·무클리핑·중앙 정렬로 그 높이에 맞춘다. 모바일에서는 카드가 콘텐츠 높이에 맞춰 한 열로 이어진다.
 
 `DashboardWorkStatus`는 실무/수납과 같은 계약·Todo 조회와 상태 분류를 사용한다(자료 훅 `useDashboardWorkItems(todayISO)` — 맨 위 띠의 「진행건」 칸과 같이 쓴다, 같은 조회 키라 새 요청 없음). **A안(2026-11-13)부터 PC(1024~)에서는 이 판(`.dashboard-work-status-slot`)을 숨기고 띠의 네 번째 칸이 대신한다** — 폰은 지금 자리·순서 그대로. 해지·숨김 계약을 동일하게 제외하고(이월은 포함, ADR-0034), 마지막 카드의 상태 목록에서 업체를 선택하면 `/payment?row=<행>&slot=<회차>`로 이동해 그 진행을 연다. 대시보드 팝오버는 마지막 카드 위쪽으로 펼친다.
+
+**DashboardShortcuts (2026-12-08 belie 목업 A 승인)**: `components/dashboard/DashboardShortcuts.tsx`. 폰에서 사이드탭이 ☰ 서랍 안에 숨어 핵심 화면이 2번 눌러야 열리던 것을 1번으로. 진행 띠 바로 밑 4칸 = `NAV_STEPS` 순서·주소·이름·아이콘 그대로(두 벌 금지) + 캘린더(/calendar, lucide `CalendarDays`). 칸 = 흰 바탕 `rounded-xl border-slate-200 shadow-sm`, 아이콘 타일은 단계색 50 바탕, 모서리에 사이드탭 접힘 모드와 같은 번호 동그라미(`STEP_BADGE_CLASS`). 화면 읽기용 이름은 「STEP N 이름」. `pc:hidden`. 목적지는 모두 「다시 열면 마지막 화면」 기억 목록(`lib/util/role-view.ts`, /db-sheet 2026-12-08 추가)에 들어 있다.
 
 ### 9-1. DashboardProgressBanner
 
