@@ -711,7 +711,7 @@ H / O / W / AE: spacer (비움). A: 비움. (부가세여부는 매입DB F·현�
 | D | title | 제목 |
 | E | body_md | 본문 MD (이미지 = MD 이미지 문법 + Drive URL, sanitize 후 렌더) |
 | F | audience | all / arena / regular — arena 판정 = cohort 라벨 `A` 접두 (예 `A1-6`) |
-| G | display_mode | once(확인 후 안 봄) / daily(하루 1회) / always(매 접속) |
+| G | display_mode | once / daily / always — 2026-12-08부터 화면은 이 값을 쓰지 않는다(공지는 한 번 닫으면 다시 안 뜸). 열·저장값은 보존, 새 공지는 once |
 | H | start | 노출 시작일 YYYY-MM-DD (빈값 = 무제한) |
 | I | end | 노출 종료일 YYYY-MM-DD (빈값 = 무제한) |
 | J | pinned | TRUE/FALSE 상단 고정 |

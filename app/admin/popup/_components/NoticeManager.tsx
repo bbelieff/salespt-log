@@ -306,7 +306,7 @@ export default function NoticeManager({
                   {n.pinned && "📌 "}{n.title}
                 </span>
                 <span className="shrink-0 text-xs text-slate-400">
-                  {n.audience} · {n.displayMode}
+                  {n.audience}
                 </span>
               </button>
             </li>
@@ -327,8 +327,9 @@ export default function NoticeManager({
         <RichNoticeEditor value={form.bodyMd} onChange={(html) => update({ bodyMd: html })} />
 
         {/* 노출 옵션 */}
-        <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
-          <label className="text-xs font-semibold text-slate-500">
+        {/* 빈도(한 번만·하루 1회·매 접속) 칸은 뺐다 — 공지는 한 번 닫으면 다시 안 뜬다(2026-12-08). 저장값은 그대로 둔다. */}
+        <div className="grid grid-cols-2 gap-2 2xl:grid-cols-3">
+          <label className="col-span-2 text-xs font-semibold text-slate-500 2xl:col-span-1">
             대상
             <select
               className={inputCls}
@@ -338,18 +339,6 @@ export default function NoticeManager({
               <option value="all">전체</option>
               <option value="arena">아레나만</option>
               <option value="regular">일반 기수만</option>
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-500">
-            빈도
-            <select
-              className={inputCls}
-              value={form.displayMode}
-              onChange={(e) => update({ displayMode: e.target.value })}
-            >
-              <option value="once">한 번만 (확인 후 안 봄)</option>
-              <option value="daily">하루 1회</option>
-              <option value="always">매 접속</option>
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-500">
