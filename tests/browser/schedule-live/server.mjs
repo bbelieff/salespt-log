@@ -19,17 +19,17 @@ const fontCss=faces.replaceAll('../media/','/media/').replaceAll('/_next/static/
 const media=new Map(readdirSync('.next/static/media').map(f=>['/media/'+f,join('.next/static/media',f)]));
 const iso=d=>d.toISOString().slice(0,10);
 const plus=(s,n)=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return iso(d);};
-// 하루 칸마다: 10·11시 연달아, 14시 둘 겹침, 16시 계약(수임비), 18시 취소, 긴 업체명.
-const meet=(id,date,time,name,상태='예약',수임비=0,channel='TM')=>({id,예약일:date,예약시각:'09:00',미팅날짜:date,미팅시간:time,channel,업체명:name,장소:'가상시 가상로 1',예약비고:'',상태,계약여부:상태==='계약',수임비,미팅사유:'',계약조건:''});
+// 하루 칸마다: 10·11시 연달아, 14시 둘 겹침, 16시 계약(수임비), 18시 취소, 긴 업체명. 오늘 칸은 10시 실무 할 일 둘·11시 일반 일정이 미팅과 겹친다.
+const meet=(id,date,time,name,상태='예약',수임비=0,channel='매입DB')=>({id,예약일:date,예약시각:'09:00',미팅날짜:date,미팅시간:time,channel,업체명:name,장소:'가상시 가상로 1',예약비고:'',상태,계약여부:상태==='계약',수임비,미팅사유:'',계약조건:''});
 const week=start=>Array.from({length:7},(_,i)=>{const d=plus(start,i);return{date:d,meetings:i===5||i===6?[]:[
- meet(`m${i}a`,d,'10:00','샘플가나식당'),meet(`m${i}b`,d,'11:00','아주긴이름의샘플다라상회주식회사','완료',0,'DM'),
- meet(`m${i}c`,d,'14:00','샘플마바전기',i%2?'예약':'완료'),meet(`m${i}d`,d,'14:00','샘플사아산업','예약',0,'소개'),
+ meet(`m${i}a`,d,'10:00','샘플가나식당'),meet(`m${i}b`,d,'11:00','아주긴이름의샘플다라상회주식회사','완료',0,'직접생산'),
+ meet(`m${i}c`,d,'14:00','샘플마바전기',i%2?'예약':'완료'),meet(`m${i}d`,d,'14:00','샘플사아산업','예약',0,'콜·지·기·소'),
  meet(`m${i}e`,d,'16:00','샘플자차공방','계약',1100000),meet(`m${i}f`,d,'18:30','샘플카타물산','취소')]};});
 const todo=(id,date,type,제목,예정시각='')=>({id,contractRef:'',institutionRef:'',업체명:'샘플파하유통',type,제목,예정일자:date,예정시각,장소:'',상세:'',showOnCalendar:true,완료여부:false,생성시각:'',분류:'',기록종류:'todo',slot:1,result:'',prevId:''});
 const api=(path,q)=>{
  const wk=path.match(/^\/api\/meetings\/week\/(\d{4}-\d{2}-\d{2})$/);
  if(wk){const days=week(wk[1]);return{weekStart:wk[1],weekIndex:3,courseStart:plus(wk[1],-14),daysByMeetingDate:days,daysByReservationDate:days,weekFunnel:{생산:0,유입:0,컨택진행:0,미팅예약:0}};}
- if(path==='/api/todos'){const t=iso(new Date());return{todos:[todo('t1',t,'일반','가상 일반 일정','12:00'),todo('t2',t,'기타','가상 실무 할 일','13:00'),todo('t3',t,'기타','가상 종일 할 일')]};}
+ if(path==='/api/todos'){const t=iso(new Date());return{todos:[todo('t1',t,'일반','가상 일반 일정','11:00'),todo('t2',t,'기타','가상 실무 할 일','10:00'),todo('t4',t,'기타','가상 두번째 할 일','10:30'),todo('t3',t,'기타','가상 종일 할 일')]};}
  if(path==='/api/schedule-notes')return{memos:{},issues:[]};
  if(path==='/api/me')return{name:'연습사용자',cohort:'샘플',email:'mock@example.invalid',sessionRole:'student',courseStartISO:'2026-09-01'};
  return {};
