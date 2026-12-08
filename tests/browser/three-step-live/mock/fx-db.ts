@@ -570,6 +570,16 @@ function command(cmd: any): unknown {
       const next = { ...withoutManual(old), meetingId: cmd.meetingId, linkedExisting: true, contact: { ...old.contact, registered: true }, revision: old.revision + 1 };
       replace(next); return one(next);
     }
+    case "channel": {
+      // 유형 바꾸기(서버 changeDbSheetChannel 과 같은 모양) — DB·이어진 미팅 유형을 함께 옮긴다. 유입·컨택은 commit 이, 미팅 수는 읽을 때 미팅 목록에서 다시 센다.
+      const old = expected(cmd.id, cmd.revision);
+      if (!isChannel(cmd.channel)) fail(400, MSG_INPUT);
+      if (cmd.channel === old.channel) return one(old);
+      const next = { ...old, channel: cmd.channel, revision: old.revision + 1 };
+      const ids = new Set([old.meetingId].filter(Boolean));
+      for (const m of store.meetings) if (m && !m._cleared && (ids.has(m.id) || ids.has(m.previousMeetingId))) { ids.add(m.id); m.channel = cmd.channel; }
+      return one(next, commit(old, next));
+    }
     case "unlink-meeting": {
       const old = expected(cmd.id, cmd.revision);
       if (!old.meetingId || !old.linkedExisting) fail(409, "이 DB 에서 직접 등록한 미팅은 연결을 풀 수 없어요. STEP 2 일정·계약에서 관리해 주세요.");

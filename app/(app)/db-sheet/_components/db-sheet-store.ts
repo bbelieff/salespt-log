@@ -103,7 +103,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
       const saved = rows.find((r) => r.id === row.id);
       if (!saved) return row;
       return versions.get(row.id) === snapshots.get(row.id) ? saved : {
-        ...row, next: scheduleVersions.has(row.id) ? row.next : saved.next, revision: saved.revision, result: saved.result, first: saved.first, firstManual: saved.firstManual, hasQualifiedContact: saved.hasQualifiedContact, manualStage: saved.manualStage, absences: saved.absences, linkedExisting: saved.linkedExisting, stage: saved.stage, meetingId: saved.meetingId, effectiveMeetingId: saved.effectiveMeetingId, funnel: saved.funnel, followUp: saved.followUp, recording: saved.recording, inflowStatus: saved.inflowStatus,
+        ...row, ...(saved.meetingId ? { channel: saved.channel } : {}), next: scheduleVersions.has(row.id) ? row.next : saved.next, revision: saved.revision, result: saved.result, first: saved.first, firstManual: saved.firstManual, hasQualifiedContact: saved.hasQualifiedContact, manualStage: saved.manualStage, absences: saved.absences, linkedExisting: saved.linkedExisting, stage: saved.stage, meetingId: saved.meetingId, effectiveMeetingId: saved.effectiveMeetingId, funnel: saved.funnel, followUp: saved.followUp, recording: saved.recording, inflowStatus: saved.inflowStatus,
       };
     }));
   }
@@ -271,6 +271,15 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
       accept(rows, new Map([[id, version]]));
     }, true);
   }
+  /** 미팅이 잡힌 DB 의 유형 바꾸기(2026-12-07) — DB·이어진 미팅·일별 숫자를 서버가 한 번에 옮긴다. */
+  async function changeChannel(id: string, channel: string) {
+    await flush(id);
+    return enqueue(async () => {
+      const version = versions.get(id) ?? 0;
+      const rows = await request({ action: "channel", id, revision: server.get(id)!.revision, channel });
+      accept(rows, new Map([[id, version]]));
+    }, true);
+  }
   /** 고른 줄의 유입 반영을 한 줄씩 미리보기 → 확정. 이미 그 상태이거나 막힌 줄은 건너뛴다. */
   async function bulkInflow(ids: readonly string[], inflow: boolean): Promise<BulkOutcome> {
     const out: BulkOutcome = { done: 0, unchanged: 0, blocked: [] };
@@ -289,7 +298,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
   }
   /**
    * 체크한 줄의 공급처 유형·공급처 이름 한꺼번에(2026-10-26 belie). 빈 값은 그대로. 줄마다 바로 저장한다.
-   * 미팅이 연결된 DB의 유형은 바꾸지 않는다 — 미팅 숫자를 함께 옮기는 서버 명령이 아직 없다(DB정보 잠금과 같은 규칙). 공급처 이름은 바꾼다.
+   * 미팅이 연결된 DB의 유형은 여기서 바꾸지 않는다 — 미팅·숫자가 함께 옮겨 가므로 DB정보에서 한 번 더 묻고 하나씩 바꾼다. 공급처 이름은 바꾼다.
    */
   async function bulkSupplier(ids: readonly string[], patch: { channel?: string; supplier?: string }): Promise<BulkOutcome> {
     const out: BulkOutcome = { done: 0, unchanged: 0, blocked: [] };
@@ -298,7 +307,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
       const lockedChannel = !!patch.channel && !!row.meetingId && row.channel !== patch.channel;
       const next = { ...(patch.channel && !lockedChannel ? { channel: patch.channel as DbSheetLead["channel"] } : {}), ...(patch.supplier ? { supplier: patch.supplier } : {}) };
       const changes = (next.channel !== undefined && next.channel !== row.channel) || (next.supplier !== undefined && next.supplier !== row.supplier);
-      if (lockedChannel) out.blocked.push({ id, company: row.company, reason: "미팅이 잡혀 있어 유형을 바꿀 수 없어요" });
+      if (lockedChannel) out.blocked.push({ id, company: row.company, reason: "미팅이 잡힌 DB는 DB정보에서 바꿔 주세요" });
       if (!changes) { if (!lockedChannel) out.unchanged++; continue; }
       try { mutate(id, (r) => ({ ...r, ...next })); await flush(id); if (!lockedChannel) out.done++; }
       catch (e) { if (!lockedChannel) out.blocked.push({ id, company: row.company, reason: (e as Error).message }); }
@@ -366,7 +375,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
     load,
     clearAddition: () => set({ addition: null }),
     clearNotice: () => set({ notice: "" }),
-    stage, absence, linkMeeting, bulkInflow, bulkSupplier, scheduleDelete, undoDelete, commitDelete, listTrash, restoreTrash, emptyTrash,
+    stage, absence, linkMeeting, changeChannel, bulkInflow, bulkSupplier, scheduleDelete, undoDelete, commitDelete, listTrash, restoreTrash, emptyTrash,
     edit, asInfo, contact, record, register, add, flush, flushAll, discard, reload,
     recordingPreview, configure, inflowPreview, configureInflow,
   };
