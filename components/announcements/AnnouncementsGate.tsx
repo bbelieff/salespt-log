@@ -3,12 +3,12 @@
  *
  * 자동 팝업 조건(둘 다 아니면 안 띄움):
  *   ① 안 본 새 업데이트 — localStorage `lastSeenPr` < latestPr
- *   ② display_mode 충족 활성 공지 — once: `noticeSeen:{id}` 없음 /
- *      daily: `noticeSeen:{id}:{YYYY-MM-DD}` 없음 / always: 매번
- * 빈도 제어는 전부 클라 localStorage — 서버 기록 금지 (시트 쓰기 과다, SoR §3).
+ *   ② 아직 한 번도 닫지 않은 활성 공지 — `noticeSeen:{id}` 없음
+ * 공지는 어떻게 닫든(✕·[확인]·배경·Esc) 다시 자동으로 띄우지 않는다 — 빈도(display_mode) 무관
+ * (2026-12-08 belie 「업데이트 소식이 있는 경우를 빼고는 한 번 닫으면 다시 안 뜨게」). 업데이트는 ✕·[확인]으로만 본 것으로 친다.
+ * 기록은 전부 클라 localStorage — 서버 기록 금지 (시트 쓰기 과다, SoR §3).
  *
- * 수동 재열람: TopHeader 가 window CustomEvent `salespt:open-announcements` 발신
- * → 조건 무관 열림. [확인] 시 lastSeenPr 갱신 + 표시된 공지 seen 마킹.
+ * 수동 재열람: TopHeader 가 window CustomEvent `salespt:open-announcements` 발신 → 조건 무관 열림.
  */
 "use client";
 
@@ -22,30 +22,22 @@ export const OPEN_ANNOUNCEMENTS_EVENT = "salespt:open-announcements";
 /** [확인] 후 발신 — TopHeader 점 뱃지 즉시 갱신용. */
 export const ANNOUNCEMENTS_SEEN_EVENT = "salespt:announcements-seen";
 
-/** 로컬 디바이스 기준 YYYY-MM-DD (daily 빈도 키). */
-function todayLocal(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 function lastSeenPr(): number {
   const v = Number(localStorage.getItem("lastSeenPr") ?? "0");
   return Number.isFinite(v) ? v : 0;
 }
 
-/** display_mode 기준 "지금 자동으로 보여줘야 할" 공지인가. */
-function noticeDue(id: string, mode: string, today: string): boolean {
-  if (mode === "always") return true;
-  if (mode === "daily") return localStorage.getItem(`noticeSeen:${id}:${today}`) === null;
-  return localStorage.getItem(`noticeSeen:${id}`) === null; // once
+/** 이 공지를 닫은 적이 있나. 예전 「하루 1회」 기록(`noticeSeen:{id}:{날짜}`)도 닫은 것으로 본다. */
+function noticeClosed(id: string): boolean {
+  if (localStorage.getItem(`noticeSeen:${id}`) !== null) return true;
+  for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith(`noticeSeen:${id}:`)) return true;
+  return false;
 }
 
-/** 자동 팝업 여부 — ① 새 업데이트 or ② due 공지. */
+/** 자동 팝업 여부 — ① 새 업데이트 or ② 안 닫은 공지. */
 function shouldAutoShow(view: AnnouncementsView): boolean {
-  const today = todayLocal();
   if (view.latestPr > lastSeenPr()) return true;
-  return view.notices.some((n) => noticeDue(n.id, n.displayMode, today));
+  return view.notices.some((n) => !noticeClosed(n.id));
 }
 
 export default function AnnouncementsGate() {
@@ -81,21 +73,20 @@ export default function AnnouncementsGate() {
 
   if (!open || !q.data) return null;
 
+  // 공지는 어떻게 닫든 닫은 것으로 기록. 업데이트는 ✕·[확인]만(배경·Esc 로 닫으면 다음 접속에 다시 뜬다).
+  const close = () => {
+    for (const n of q.data!.notices) localStorage.setItem(`noticeSeen:${n.id}`, "1");
+    setOpen(false);
+  };
   const confirm = () => {
-    const today = todayLocal();
-    for (const n of q.data!.notices) {
-      if (n.displayMode === "once") localStorage.setItem(`noticeSeen:${n.id}`, "1");
-      if (n.displayMode === "daily")
-        localStorage.setItem(`noticeSeen:${n.id}:${today}`, "1");
-    }
     if (q.data!.latestPr > 0)
       localStorage.setItem("lastSeenPr", String(q.data!.latestPr));
     window.dispatchEvent(new CustomEvent(ANNOUNCEMENTS_SEEN_EVENT));
-    setOpen(false);
+    close();
   };
 
   return (
-    <NoticePopup notices={q.data.notices} updates={q.data.updates} onConfirm={confirm} onDismiss={() => setOpen(false)} />
+    <NoticePopup notices={q.data.notices} updates={q.data.updates} onConfirm={confirm} onDismiss={close} />
   );
 }
 
