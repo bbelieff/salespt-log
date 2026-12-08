@@ -20,6 +20,7 @@ import TopHeader from "@/components/TopHeader";
 import { useMe } from "@/query/me-hook";
 import { useDashboard } from "@/query/dashboard-hooks";
 import DashboardProgressBanner from "@/components/dashboard/DashboardProgressBanner";
+import DashboardShortcuts from "@/components/dashboard/DashboardShortcuts";
 import BadgeChip from "@/components/badges/BadgeChip";
 import DashboardFinance, { useFinancePeriodState } from "@/components/dashboard/DashboardFinance";
 import { useDashboardWorkItems } from "@/components/dashboard/DashboardWorkStatus";
@@ -100,6 +101,8 @@ export default function DashboardPage() {
               badge={<BadgeChip variant="pill" />}
             />
           </div>
+          {/* 폰 바로가기 4칸(belie 2026-12-08 목업 A) — 진행 띠 바로 밑. PC 는 사이드탭이 늘 보여 숨긴다. */}
+          <DashboardShortcuts />
           {(dash.data || !dash.isError) && (
             <div className="dash-hero-money surface-hero min-w-0" data-tz-after="1">
               {dash.data && (
