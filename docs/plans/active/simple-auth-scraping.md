@@ -82,6 +82,10 @@ belie(2026-11-08): 업무도구에 간편인증 스크래핑을 만든다. 수�
 - 지방세 주소 = **도로명주소 검색**. juso 승인키 대신 키가 필요 없는 카카오(다음) 우편번호 서비스를 쓴다(같은 도로명+건물번호를 얻음).
 - 공개 범위 = **수강생 전체**(업무도구 사이드 행). 키가 없으면 화면이 「연결 준비 중」으로 보내기를 막는다.
 
+## 잠시 멈춤 (belie 2026-12-11)
+- CODEF 데모 30일이 끝났고, 본사 정식 견적은 지금 사용(월 요청 약 27건·호출 약 200~280회)에 월 140만원이라 보류. 다른 계정으로 데모를 다시 받는 방법은 쓰지 않는다.
+- `SIMPLE_AUTH_PAUSED = true`(lib/config/simple-auth.ts): 키가 있어도 화면은 「연결 준비 중」, 새 요청·다시 보내기는 503. 받은 기록·원문 보기는 그대로. 정식 키(또는 다른 제공사)를 붙이면 false 로 되돌린다. 세부: [simple-auth-paused](../completed/simple-auth-paused.md).
+
 ## 구현 (2026-11-09)
 - `lib/types/simple-auth.ts` → `lib/config/simple-auth.ts`(서류·CODEF 경로·앱 코드·대기 4분30초·하루 20건·90일 보관) → `lib/repo/codef-client.ts`(토큰·URL 인코딩·RSA, 키는 VPS .env) + `lib/repo/db/simple-auth.ts`(migration 0018: `simple_auth_requests` · `simple_auth_originals` 원문 PDF 봉인) → `lib/service/simple-auth-parse.ts`(CODEF 정형 응답 → 요약·업체정보 후보, 순수) + `lib/service/simple-auth.ts`(실행·승인 확인·정리·DB 연결·반영) → `app/api/simple-auth/*` → `components/simple-auth/*` + `/work-tools/simple-auth` + DesktopNav 업무도구 행 + middleware 보호.
 - 간편인증: 서류마다 같은 id 로 한꺼번에 보내고, 기관별 첫 요청의 추가인증을 「승인 확인」이 2차 요청으로 끝낸다(2번까지). 지방세(정부24)는 기관이 달라 승인 1번 더.
