@@ -370,3 +370,27 @@ describe("restoreTodo — 앱 휴지통 되살리기(2026-10-28)", () => {
     expect(writeRowToDb).not.toHaveBeenCalled();
   });
 });
+
+describe("시트 없는 수강생(local:) — 시트 미러 없이 구글 캘린더만 맞춘다(2026-12-13)", () => {
+  const LOCAL = "local:11111111-2222-4333-8444-555555555555";
+  const input = { contractRef: "c1", 제목: "가상 미팅 준비", 예정일자: "2026-12-20" } as never;
+
+  it("만들기 → 시트는 안 건드리고 reconcileTodoEvent 가 최신 DB 상태로 불린다", async () => {
+    findUserByEmail.mockResolvedValue({ spreadsheetId: LOCAL, cohort: "8", email: EMAIL });
+    const todo = await createTodo(EMAIL, input);
+    readTodoRowStateFromDb.mockResolvedValue({ cleared: false, todo });
+    await vi.waitFor(() => expect(reconcileTodoEvent).toHaveBeenCalledWith(EMAIL, LOCAL, todo.id, todo));
+    expect(ensureTodoTab).not.toHaveBeenCalled();
+    expect(appendTodo).not.toHaveBeenCalled();
+    expect(findRowById).not.toHaveBeenCalled();
+  });
+
+  it("지운 상태면 syncTodoRemoved 만 — 시트 행 클리어 없음", async () => {
+    findUserByEmail.mockResolvedValue({ spreadsheetId: LOCAL, cohort: "8", email: EMAIL });
+    readTodoRowStateFromDb.mockResolvedValue({ cleared: true, todo: mkTodo() });
+    await removeTodo(EMAIL, "t1");
+    await vi.waitFor(() => expect(syncTodoRemoved).toHaveBeenCalledTimes(2)); // 요청 경로 1 + 큐 1(멱등)
+    expect(clearTodo).not.toHaveBeenCalled();
+    expect(reconcileTodoEvent).not.toHaveBeenCalled();
+  });
+});

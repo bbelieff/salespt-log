@@ -44,8 +44,7 @@ import {
   syncMeetingRemoved,
 } from "@/service/gcal-sync";
 import { Meeting } from "@/types";
-import { isSheetlessTenantKey } from "@/util/tenant-key";
-import { whenSheetAttached } from "@/repo/sheet-detach";
+import { isSheetDetached } from "@/repo/sheet-detach";
 
 /** 프리미티브 공통 컨텍스트 — 호출 서비스가 resolve 해 전달(추가 레지스트리 read 방지). */
 export interface MeetingCtx {
@@ -66,18 +65,29 @@ const sheetSyncTails = new Map<string, Promise<void>>();
 /** DB 쓰기 성공 후 호출 — 해당 미팅 행을 최신 DB 상태로 시트에 수렴시키는 잡을 적재.
  * 잡 끝에 같은 시트의 다른 pending 행도 재드라이브(§7-3 self-heal). */
 export function queueMeetingSheetSync(ctx: MeetingCtx, id: string): void {
-  if (isSheetlessTenantKey(ctx.spreadsheetId)) return; // ADR-0038: 시트 없는 수강생 — 시트로 보낼 미러가 없다
   const key = ctx.spreadsheetId;
   const tail = (sheetSyncTails.get(key) ?? Promise.resolve())
-    .then(() => whenSheetAttached(key, async () => { // ADR-0038 5단계
+    .then(async () => {
+      // ADR-0038: 시트 없는 수강생·떼어 낸 기수 — 시트 미러 없이 구글 캘린더만 맞춘다(2026-12-13).
+      if (await isSheetDetached(key)) return syncMeetingEventOnly(ctx, id);
       await runSheetSync(ctx, id);
       await drainPendingMeetingSheet(ctx, id);
-    }))
+    })
     .catch(() => {}); // runSheetSync 가 Sentry 계수 — 큐는 항상 전진
   sheetSyncTails.set(key, tail);
   void tail.finally(() => {
     if (sheetSyncTails.get(key) === tail) sheetSyncTails.delete(key);
   });
+}
+
+/** 시트 없는 번호 — 최신 DB 상태로 구글 이벤트만 맞춘다. 이월 행은 원본이 이미 올라가 있어 제외(아래와 같은 규칙). */
+async function syncMeetingEventOnly(ctx: MeetingCtx, id: string): Promise<void> {
+  const state = await readMeetingRowStateFromDb(ctx.spreadsheetId, id);
+  if (!state) return;
+  if (state.cleared) return syncMeetingRemoved(ctx.spreadsheetId, id);
+  if (state.meeting && state.meeting.구분 !== "이월") {
+    await reconcileMeetingEvent(ctx.email, ctx.spreadsheetId, id, state.meeting);
+  }
 }
 
 /** 1행 수렴 동기화 — 최신 DB 상태 기준. 선형 백오프 3회.

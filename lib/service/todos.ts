@@ -19,8 +19,7 @@
  *     다음 어떤 쓰기든 같은 행을 다시 최신 상태로 동기화한다(자기치유).
  */
 import { sameContractRef } from "@/util/contract-ref";
-import { isSheetlessTenantKey } from "@/util/tenant-key";
-import { whenSheetAttached } from "@/repo/sheet-detach";
+import { isSheetDetached } from "@/repo/sheet-detach";
 import { randomUUID } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { findUserByEmail } from "@/repo/users";
@@ -83,18 +82,28 @@ const sheetSyncTails = new Map<string, Promise<void>>();
 /** DB 쓰기 성공 후 호출 — 해당 ToDo 행을 최신 DB 상태로 시트에 수렴시키는 잡을 적재.
  * 잡 끝에 같은 시트의 다른 pending 행도 재드라이브(§7-3 self-heal) — "다음 어떤 쓰기든"이 트리거. */
 function queueSheetSync(ctx: SheetCtx, id: string): void {
-  if (isSheetlessTenantKey(ctx.spreadsheetId)) return; // ADR-0038: 시트 없는 수강생 — 수렴할 시트가 없다
   const key = ctx.spreadsheetId;
   const tail = (sheetSyncTails.get(key) ?? Promise.resolve())
-    .then(() => whenSheetAttached(key, async () => { // ADR-0038 5단계
+    .then(async () => {
+      // ADR-0038: 시트 없는 수강생·떼어 낸 기수 — 시트 미러는 건너뛰고 구글 캘린더만 맞춘다
+      // (예전엔 잡 전체를 건너뛰어 만들기·고치기가 구글로 안 갔다, 2026-12-13).
+      if (await isSheetDetached(key)) return syncTodoEventOnly(ctx, id);
       await runSheetSync(ctx, id);
       await drainPendingTodoSheet(ctx, id);
-    }))
+    })
     .catch(() => {}); // runSheetSync 가 Sentry 계수 — 큐는 항상 전진
   sheetSyncTails.set(key, tail);
   void tail.finally(() => {
     if (sheetSyncTails.get(key) === tail) sheetSyncTails.delete(key);
   });
+}
+
+/** 시트 없는 번호 — 최신 DB 상태로 구글 이벤트만 맞춘다(같은 직렬 큐 안이라 삭제 잡과 경합 없음). */
+async function syncTodoEventOnly(ctx: SheetCtx, id: string): Promise<void> {
+  const state = await readTodoRowStateFromDb(ctx.spreadsheetId, id);
+  if (!state) return;
+  if (state.cleared) return syncTodoRemoved(ctx.spreadsheetId, id);
+  if (state.todo) await reconcileTodoEvent(ctx.email, ctx.spreadsheetId, id, state.todo);
 }
 
 /** 1행 수렴 동기화 — 최신 DB 상태 기준. 선형 백오프 3회.

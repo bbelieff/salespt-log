@@ -1,0 +1,26 @@
+> **📄 이 문서는 무엇인가요?**
+> - **한 줄 요약**: 구글 캘린더 연동 개선(2026-12 belie 「바로 진행해줘」)의 결정과 단계별 진행 기록.
+> - **누가 읽나요**: 개발자, 에이전트, belie
+> - **어떤 기능·작업과 연결?**: `lib/service/gcal-*.ts`, `lib/repo/gcal-*.ts`, 연결 카드(GcalConnectCard)
+> - **관련 문서**: [google-calendar-sync](google-calendar-sync.md) · [gcal-import-general](gcal-import-general.md) · 기획안 아티팩트 「구글 캘린더 연동 한 단계 올리기」
+
+# 구글 캘린더 연동 개선 (2026-12-13)
+
+## 결정 (belie 2026-12-13)
+- 캘린더 연동은 **점수와 분리**한다(「이제 아레나 안해」). 구글에서 바꾼 일정은 확인 없이 앱에 반영.
+- 전용 캘린더 이름은 「세일즈PT」 고정이 아니라 **사용자가 입력**(기본값 = 자기 업체명).
+- 구글 앱 검증 심사는 **하지 않는다**(「확인되지 않은 앱」 경고는 연결 카드 안내로 넘긴다).
+- 이월 미팅은 지금처럼 올리지 않는다 — 원래 미팅이 이미 올라가 있어 중복(meetings-write 주석).
+
+## 단계
+1. 새는 곳 막기
+   - [x] 1a 시트 없는 수강생·떼어 낸 기수도 구글 등록(시트 큐에서 분리) — `fix/gcal-sync-sheetless`
+   - [ ] 1b 캘린더를 바꾸면 이벤트 옮기기(events.move, 실패 시 지우고 새로)
+   - [ ] 1c 연동 상태 기록·표시(마지막 성공/실패, 토큰 풀림 배너, PostHog 계수) + 재시도 간격
+2. 쓸모 늘리기: 끝나는 시각(미팅 길이·가져올 때 end) · 「경영일지에서 열기」 링크 · 30분 전 알림 · 종류별 색·상태 머리말 · 이름을 직접 정하는 전용 캘린더(권한 범위 공식 문서 확인 먼저)
+3. 저절로 맞춰지기: 15분 배경 가져오기 · 구글에서 바꾼 앱 일정 자동 반영(나중 고친 쪽 우선)
+
+## 1a 기록
+- 원인: `queueSheetSync`/`queueMeetingSheetSync` 가 `local:` 번호면 바로 return, 떼어 낸 기수는 `whenSheetAttached` 로 잡 전체를 건너뛰어 gcal reconcile(잡 안)이 같이 빠졌다. 지우기만 요청 경로에서 직접 불려 갔다.
+- 변경: 같은 직렬 큐에서 `isSheetDetached` 면 `syncTodoEventOnly`/`syncMeetingEventOnly`(최신 DB 상태로 이벤트만). `gcal-event-ids` 는 그런 번호면 시트 읽기·미러 없이 DB 만. `gcal-sync` 토글·[다시 올리기]도 그런 번호면 DB 에서 읽는다.
+- 검증: tests/service/todos.test.ts(local: 만들기→reconcile·시트 0 / 지우기), tests/repo/gcal-event-ids-db.test.ts(local: DB 전용 3건), 기존 sheet-detach pglite 하네스 통과.
