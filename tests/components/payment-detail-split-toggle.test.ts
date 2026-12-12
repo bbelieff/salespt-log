@@ -4,7 +4,7 @@ import * as React from "react";
 import { act, createElement as h, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import DetailSplitToggle, { DETAIL_SPLIT_MAX, DETAIL_SPLIT_MIN, detailSplitFocus, nextDetailSplit } from "@/app/(app)/payment/_components/DetailSplitToggle";
+import DetailSplitToggle, { DETAIL_SPLIT_MAX, DETAIL_SPLIT_MIN, detailSplitFocus, isFieldTarget, nextDetailSplit, widenForColumn } from "@/app/(app)/payment/_components/DetailSplitToggle";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -47,5 +47,22 @@ describe("DetailSplitToggle", () => {
     expect(btn().dataset.paymentDetailSplit).toBe("info");
     expect(seen).toEqual([DETAIL_SPLIT_MIN, DETAIL_SPLIT_MAX]);
     expect(btn().textContent).toBe(""); // 글자 대신 그림
+  });
+
+  it("칸 안 입력칸을 누르면 그 칸을 넓힌다 — 이미 넓으면 그대로(2026-12-13)", () => {
+    expect(widenForColumn("work", 60)).toBe(DETAIL_SPLIT_MIN);
+    expect(widenForColumn("info", 60)).toBeNull();
+    expect(widenForColumn("info", DETAIL_SPLIT_MIN)).toBe(DETAIL_SPLIT_MAX);
+    expect(widenForColumn("work", DETAIL_SPLIT_MIN)).toBeNull();
+    expect(widenForColumn("work", 50)).toBe(DETAIL_SPLIT_MIN);
+  });
+
+  it("입력칸·이름표만 넓히기 대상 — 버튼·제목은 아니다", () => {
+    el = document.createElement("div"); document.body.appendChild(el);
+    el.innerHTML = '<label id="l">진행률<select id="s"></select></label><input id="i"><textarea id="t"></textarea><button id="b">저장</button><summary id="h"><span id="hs">제목</span></summary>';
+    const q = (id: string) => el!.querySelector("#" + id);
+    for (const id of ["l", "s", "i", "t"]) expect(isFieldTarget(q(id))).toBe(true);
+    for (const id of ["b", "h", "hs"]) expect(isFieldTarget(q(id))).toBe(false);
+    expect(isFieldTarget(null)).toBe(false);
   });
 });

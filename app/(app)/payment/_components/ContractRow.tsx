@@ -26,7 +26,7 @@ import GrantMatchBox, { grantMatchCount } from "./GrantMatchBox";
 import type { GrantMatchesResponse } from "@/lib/analytics/grant-match";
 import { useContractCompanyInfo } from "./useContractCompanyInfo";
 import LinkedFieldsEditor from "./LinkedFieldsEditor";
-import { detailSplitFocus } from "./DetailSplitToggle";
+import { detailSplitFocus, isFieldTarget } from "./DetailSplitToggle";
 import CompanyInfoContractSection from "@/components/CompanyInfoContractSection";
 import CarryoverBadge from "@/components/CarryoverBadge";
 import { progressPct, initialVisiblePayments, validContractDraft } from "../_lib/payment-progress";
@@ -70,6 +70,8 @@ interface Props {
   inline?: boolean;
   detailLeftPct?: number;
   onDetailLeftPctChange?: (pct: number) => void;
+  /** PC 상세 두 칸 — 칸 안 입력칸을 누르면 그 칸을 넓힌다(확장 버튼과 같은 동작). */
+  onWidenColumn?: (col: "info" | "work") => void;
   focusTodoId?: string | null;
   focusedSlot?: number | null;
   focusRequestId?: number;
@@ -99,6 +101,7 @@ export default function ContractRow({
   inline = false,
   detailLeftPct = 60,
   onDetailLeftPctChange,
+  onWidenColumn,
   focusTodoId,
   focusedSlot,
   focusRequestId,
@@ -450,7 +453,7 @@ export default function ContractRow({
           {bare && statusTarget ? createPortal(pcStatus, statusTarget) : pcStatus}
           {!inline && (ciState.error || (status === "error" && error)) && <p data-payment-pc-error className="text-px-11 font-medium text-red-600" aria-live="polite">⚠ {ciState.error ? `업체정보: ${ciState.error}` : error} — 입력은 유지됩니다</p>}
           <div data-payment-main-content className={bare ? "grid min-h-0 min-w-0 flex-1 gap-1.5" : "grid min-w-0 gap-3 min-[1500px]:grid-cols-[minmax(300px,.9fr)_minmax(420px,1.1fr)]"} data-split-focus={bare ? detailSplitFocus(detailLeftPct) : undefined} style={bare ? { gridTemplateColumns: `minmax(0,${detailLeftPct}fr) 8px minmax(0,${100 - detailLeftPct}fr)` } : undefined}>
-            <div data-split-col={bare ? "info" : undefined} className={bare ? "payment-detail-scroll min-h-0 min-w-0 pr-1" : "min-w-0"}>
+            <div data-split-col={bare ? "info" : undefined} onPointerDownCapture={bare && onWidenColumn ? (e) => { if (isFieldTarget(e.target)) onWidenColumn("info"); } : undefined} className={bare ? "payment-detail-scroll min-h-0 min-w-0 pr-1" : "min-w-0"}>
               <CompanyInfoContractSection 계약일={cp.계약일} 업체명={cp.업체명} pendingValue={ciPending} hideSave defaultOpen={companyInfoDefaultOpen} compactMobile={inline} onChange={onCiChange} identityKey={`contract-row:${cp.row}`} grantMatchCount={grantMatchCount(grants, cp.계약일, cp.업체명, allTodos)} desktopHeading splitInline={bare && detailLeftPct >= 55} />
             </div>
             {bare && <button type="button" role="separator" aria-label="업체정보와 실무정보 열 너비 조절" aria-orientation="vertical" aria-valuemin={38} aria-valuemax={62} aria-valuenow={detailLeftPct} title="드래그하거나 화살표 키로 열 너비 조절" className="group relative h-full w-2 cursor-col-resize touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
@@ -460,7 +463,7 @@ export default function ContractRow({
               onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); onDetailLeftPctChange?.(Math.max(38, Math.min(62, detailLeftPct + (e.key === "ArrowLeft" ? -2 : 2)))); } if (e.key === "Home") { e.preventDefault(); onDetailLeftPctChange?.(60); } }}>
               <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-slate-200 group-hover:bg-blue-400 group-focus-visible:bg-blue-400"/><span className="absolute left-1/2 top-1/2 h-8 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-300 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"/>
             </button>}
-            <div data-split-col={bare ? "work" : undefined} className={bare ? "payment-detail-scroll min-h-0 min-w-0 space-y-2 pr-1" : "min-w-0 space-y-2"}>
+            <div data-split-col={bare ? "work" : undefined} onPointerDownCapture={bare && onWidenColumn ? (e) => { if (isFieldTarget(e.target)) onWidenColumn("work"); } : undefined} className={bare ? "payment-detail-scroll min-h-0 min-w-0 space-y-2 pr-1" : "min-w-0 space-y-2"}>
               <details data-payment-contract-info={inline ? "" : undefined} className="group rounded-lg border border-slate-200 bg-white">
                 <summary className="disclosure-summary payment-sticky-title flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-white group-open:rounded-b-none px-3 py-2 text-sm font-bold text-slate-800">
                   <span className="shrink-0">📑 계약정보 · 업체명</span><span data-payment-contract-summary className="truncate text-xs font-normal text-slate-500">{fmtDate(draft.계약일)} · 수임비 {formatWon(draft.수임비)} · 메모 {draft.계약비고.trim() ? "있음" : "없음"} <DisclosureChevron /></span><span data-payment-contract-caret aria-hidden="true" className="hidden"><DisclosureChevron /></span>
