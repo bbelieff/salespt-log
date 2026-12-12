@@ -24,6 +24,13 @@ const FRESH_MS = 2000;
 const kstISO = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 /** 날짜를 비우면 할 일은 내일, 한 일은 오늘. */
 const defaultDate = (kind: TodoRecordKind) => kstISO(kind === "history" ? 0 : 1);
+/**
+ * 할 일·한 일을 한 줄로 날짜·시각 순(belie 2026-12-12 「시간순으로 쌓이게, 한 일끼리·할 일끼리 쌓이면 안 됨」).
+ * 만든 순서로 두면 한꺼번에 적은 종류끼리 뭉친다. 시각 없는 기록은 그날 맨 앞, 같은 때는 만든 순서.
+ */
+export function byWhen(a: Todo, b: Todo): number {
+  return a.예정일자.localeCompare(b.예정일자) || a.예정시각.localeCompare(b.예정시각) || a.생성시각.localeCompare(b.생성시각) || a.id.localeCompare(b.id);
+}
 
 interface Props {
   contractRef: string;
@@ -66,7 +73,7 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
     (t, { onError }) => remove.mutate({ contractRef, id: t.id }, { onError }),
     () => setError("지우지 못했어요. 다시 눌러 주세요."),
   );
-  const shown = todos.filter((t) => !removal.hidden(t.id));
+  const shown = todos.filter((t) => !removal.hidden(t.id)).sort(byWhen);
 
   useEffect(() => {
     if (!freshId) return;

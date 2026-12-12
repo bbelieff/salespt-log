@@ -56,10 +56,10 @@ describe("완료 Todo 결과 메모", () => {
     render({ result: "메일로 받음" }); act(() => q('[aria-label="결과 고치기"]')!.click()); type(""); key("Enter");
     expect(save).toHaveBeenCalledWith("");
   });
-  it("미완료 Todo·History 에는 태그도 결과 칸도 없다", () => {
+  it("미완료 Todo 에는 태그도 결과 칸도 없고, History 는 완료 Todo 와 같이 「+ 결과」가 있다(2026-12-12 한 모양)", () => {
     render({ 완료여부: false, result: "남은 값" }); expect(el?.textContent).not.toContain("+ 결과"); expect(q('[aria-label="결과 고치기"]')).toBeNull(); expect(q("button.group")).toBeNull();
     act(() => root?.unmount()); el?.remove();
-    render({ 기록종류: "history", 완료여부: true }); expect(el?.textContent).not.toContain("+ 결과");
+    render({ 기록종류: "history", 완료여부: false }); expect(el?.textContent).toContain("+ 결과");
   });
 });
 
