@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import type { Meeting } from "@/types";
 import { useWeekMeetings } from "@/query/contact-hooks";
 import { useGcalImportOnMount } from "@/query/gcal-import-hooks";
+import GcalBrokenNotice from "@/components/gcal/GcalBrokenNotice";
 import { useManualLinkPrompt } from "./_lib/use-manual-link-prompt";
 import { useSwipe } from "@/lib/hooks/useSwipe";
 import { useGuardedNav } from "@/components/DirtyGuard";
@@ -55,7 +56,7 @@ export default function SchedulePage() {
   // 보이는 7일: 금~목은 수강 주(weekStart) 그대로, 월~일은 그 안의 월요일부터. PC(1280px+)는 주간 보드.
   const { order, setOrder, viewStart, isBoard, ready } = useBoardView(weekStart);
   const weekQuery = useWeekMeetings(viewStart);
-  useGcalImportOnMount(); // 구글에서 직접 넣은 일정 → 일반 일정(gcal-import)
+  const gcalBroken = useGcalImportOnMount(); // 구글에서 직접 넣은 일정 → 일반 일정(gcal-import) + 연결 풀림 여부
   const manualLink = useManualLinkPrompt(); // 같은 이름 「영업기록 없이 추가」 업체 → 연결 제안
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
@@ -210,6 +211,7 @@ export default function SchedulePage() {
           renderMeeting={(m) => meetingPop(m)} />
         {toast && <AppToast>{toast}</AppToast>}
         {manualLink.element}
+        <GcalBrokenNotice show={gcalBroken} />
       </>
     );
   }
@@ -217,6 +219,7 @@ export default function SchedulePage() {
   return (
     <>
       {deleteConfirm.element}
+      <GcalBrokenNotice show={gcalBroken} />
       {/* 폰·태블릿 페이지 띠 오른쪽 「주 | 월」 — 「월」은 캘린더(월 보기)로, 보이는 주의 날짜를 지닌 채. */}
       <TopHeader pageEmoji="📋" pageTitle="일정·계약" pageNavigation={
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold text-slate-700 sm:gap-2">

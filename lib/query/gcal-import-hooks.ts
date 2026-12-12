@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface ImportResponse {
@@ -13,17 +13,23 @@ interface ImportResponse {
   created?: number;
   updated?: number;
   removed?: number;
+  /** 구글이 토큰을 거절해 다시 연결해야 하는 상태(gcal 개선 1c). */
+  broken?: boolean;
 }
 
-export function useGcalImportOnMount(enabled: boolean = true): void {
+/** 반환값 = 「구글 캘린더 연결이 풀렸어요」 안내를 띄울지. */
+export function useGcalImportOnMount(enabled: boolean = true): boolean {
   const qc = useQueryClient();
+  const [broken, setBroken] = useState(false);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
     fetch("/api/gcal/import", { method: "POST" })
-      .then((r) => (r.ok ? (r.json() as Promise<ImportResponse>) : null))
+      .then((r) => r.json().catch(() => null) as Promise<ImportResponse | null>)
       .then((d) => {
-        if (!alive || !d?.ran) return;
+        if (!alive) return;
+        setBroken(!!d?.broken);
+        if (!d?.ran) return;
         if ((d.created ?? 0) + (d.updated ?? 0) + (d.removed ?? 0) === 0) return;
         void qc.invalidateQueries({ queryKey: ["month"] });
         void qc.invalidateQueries({ queryKey: ["week"] });
@@ -34,4 +40,5 @@ export function useGcalImportOnMount(enabled: boolean = true): void {
       alive = false;
     };
   }, [enabled, qc]);
+  return broken;
 }

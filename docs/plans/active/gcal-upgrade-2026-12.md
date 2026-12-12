@@ -16,7 +16,7 @@
 1. 새는 곳 막기
    - [x] 1a 시트 없는 수강생·떼어 낸 기수도 구글 등록(시트 큐에서 분리) — `fix/gcal-sync-sheetless`
    - [x] 1b 캘린더를 바꾸면 이벤트 옮기기(events.move, 실패 시 지우고 새로) — `fix/gcal-calendar-move`
-   - [ ] 1c 연동 상태 기록·표시(마지막 성공/실패, 토큰 풀림 배너, PostHog 계수) + 재시도 간격
+   - [x] 1c 연동 상태 기록·표시(토큰 풀림 표식·안내, PostHog 계수) + 재시도 간격 — `fix/gcal-sync-health`
 2. 쓸모 늘리기: 끝나는 시각(미팅 길이·가져올 때 end) · 「경영일지에서 열기」 링크 · 30분 전 알림 · 종류별 색·상태 머리말 · 이름을 직접 정하는 전용 캘린더(권한 범위 공식 문서 확인 먼저)
 3. 저절로 맞춰지기: 15분 배경 가져오기 · 구글에서 바꾼 앱 일정 자동 반영(나중 고친 쪽 우선)
 
@@ -30,3 +30,13 @@
 - 변경: `updateGcalSettings` 가 바뀐 경우 `moveAllEvents`(DB 맵의 이 사용자 실제 이벤트 전부 events.move). 옮기기 실패 = 옛 이벤트 삭제 + 맵 비움 → 뒤에서 resyncAll 이 새 캘린더에 생성. 404 = 건너뜀(다음 동기화가 만듦). 카드 토스트 「일정 N개를 새 캘린더로 옮겼어요」.
 - 한계: 구글에서 가져온 일정(gcalSource)은 사용자 본인 일정이라 옮기지 않는다 — 옛 캘린더에서 가져온 것은 앱에 남는다. DB 없는 환경은 옮길 목록이 없어 다시 올리기에 맡긴다.
 - 검증: tests/service/gcal-calendar-move.test.ts 3건(전부 이동·맵 유지 / 실패=삭제+맵 비움, 404 건너뜀 / 같은 캘린더·미연결 no-op).
+
+## 1c 기록
+- 원인: 동기화·가져오기 실패가 console.warn 에만 남았다. 토큰이 풀려도 연동 카드를 열어야만 알았다(plan §3 「토큰 만료/철회 감지 → 무효 표시」 미구현).
+- 변경
+  - `lib/service/gcal-health.ts`: 토큰 거절(invalid_grant·401) → 설정 `brokenAt` 기록, 실패마다 PostHog `gcal_sync_error {reason: auth|api, where}`. 성공·재연결 때 표식 지움. 상태가 바뀔 때만 DB 쓰기.
+  - `gcal-sync` guard: 즉시 1회 재시도 → 0·1초·3초 세 번. 토큰 거절은 바로 멈춤.
+  - 가져오기(`gcal-import`)·연동 카드 조회도 같은 기록을 남긴다. `/api/gcal/import` 응답에 `broken`.
+  - 화면: `GcalBrokenNotice`(캘린더·일정 화면 왼쪽 아래 「구글 연결이 풀렸어요 [다시 연결]」).
+- 마지막 성공 시각은 기록하지 않는다 — 성공마다 DB 를 쓰게 돼서. 필요해지면 따로.
+- 검증: tests/service/gcal-health.test.ts 6건(판별·기록·재시도), tests/components/gcal-broken-notice.test.ts 2건, 목업 PC·375px 화면(떠 있는 버튼과 안 겹침).

@@ -10,6 +10,7 @@
  */
 import type { Meeting, Todo } from "@/types";
 import { getGcalConnection } from "@/repo/gcal-token";
+import { isGcalAuthError, noteGcalFailure, noteGcalSuccess } from "@/service/gcal-health";
 import {
   deleteEvent,
   findEventBySalesptId,
@@ -141,12 +142,14 @@ async function upsert(
     const ok = await patchEvent(conn.refreshToken, calendarId, eventId, input);
     if (ok) {
       if (map[email] !== eventId) await setGcalEventId(spreadsheetId, kind, id, email, eventId);
+      await noteGcalSuccess(email, conn.settings);
       return true;
     }
     // patch 404(구글에서 삭제됨) → 아래로 떨어져 재삽입.
   }
   const newId = await insertEvent(conn.refreshToken, calendarId, input);
   await setGcalEventId(spreadsheetId, kind, id, email, newId);
+  await noteGcalSuccess(email, conn.settings);
   return true;
 }
 
@@ -178,21 +181,26 @@ async function removeAll(
   }
 }
 
-/** 실패해도 앱 흐름 비차단 — 재시도 1회 후 warn(throw 안 함). */
-async function guard(fn: () => Promise<void>, label: string): Promise<void> {
-  for (let attempt = 0; attempt < 2; attempt++) {
+/** 재시도 간격(ms) — 첫 시도 즉시, 실패하면 1초·3초 뒤(gcal 개선 1c, 예전엔 즉시 1회). 시험은 0 으로. */
+export const GUARD_DELAYS = [0, 1000, 3000];
+
+/** 실패해도 앱 흐름 비차단 — 간격 두고 재시도 후 warn + 계수(throw 안 함).
+ * 토큰 거절은 재시도해도 소용없어 바로 멈추고 「연결이 풀렸어요」 표식을 남긴다(email 있을 때). */
+async function guard(fn: () => Promise<void>, label: string, email?: string): Promise<void> {
+  let last: unknown;
+  for (const wait of GUARD_DELAYS) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
     try {
       await fn();
       return;
     } catch (e) {
-      if (attempt === 1) {
-        console.warn(
-          `[gcal-sync] ${label} 동기화 실패(무시):`,
-          e instanceof Error ? e.message : e,
-        );
-      }
+      last = e;
+      if (isGcalAuthError(e)) break;
     }
   }
+  console.warn(`[gcal-sync] ${label} 동기화 실패(무시):`, last instanceof Error ? last.message : last);
+  const conn = email ? await getGcalConnection(email).catch(() => null) : null;
+  await noteGcalFailure(email ?? "", conn?.settings ?? null, last, label.split(" ")[0] ?? "sync").catch(() => {});
 }
 
 // ── 훅 진입점 ────────────────────────────────────────────────────
@@ -209,7 +217,7 @@ export function onMeetingCreated(
       const input = meetingToInput(m);
       if (input) await upsert(email, spreadsheetId, "meeting", m.id, input);
     }
-  }, `meeting-create ${m.id}`);
+  }, `meeting-create ${m.id}`, email);
 }
 
 /** R3-2: **awaitable** 미팅 reconcile — 수렴 동기화 잡이 행 보장 후 await 해서 gcal 작업을
@@ -230,7 +238,7 @@ export async function reconcileMeetingEvent(
     }
     const input = meetingToInput(m);
     if (input) await upsert(email, spreadsheetId, "meeting", id, input);
-  }, `meeting-change ${id}`);
+  }, `meeting-change ${id}`, email);
 }
 
 /** 미팅 삭제 — 행 클리어 **전** await(맵 read 후 전 사용자 이벤트 삭제). non-throwing. */
@@ -250,7 +258,7 @@ export function onTodoCreated(
   void guard(async () => {
     const input = todoToInput(t);
     if (input) await upsert(email, spreadsheetId, "todo", t.id, input);
-  }, `todo-create ${t.id}`);
+  }, `todo-create ${t.id}`, email);
 }
 
 /** 투두/일반이벤트 수정 직후(reconcile) — fire-and-forget(시트 정본 경로용). */
@@ -282,7 +290,7 @@ export async function reconcileTodoEvent(
     const input = todoToInput(t);
     if (input) await upsert(email, spreadsheetId, "todo", id, input);
     else await removeAll(spreadsheetId, "todo", id, true); // 예정일 제거/숨김 → 삭제(마커 보존)
-  }, `todo-change ${id}`);
+  }, `todo-change ${id}`, email);
 }
 
 /** 투두/일반이벤트 삭제 — 행 클리어 **전** await(전 사용자 이벤트 삭제). non-throwing. */

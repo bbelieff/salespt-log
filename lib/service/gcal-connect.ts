@@ -20,6 +20,7 @@ import {
 } from "@/repo/gcal-token";
 import { findUserByEmail } from "@/repo/users";
 import { moveAllEvents, resyncAll, toggleSchedule } from "@/service/gcal-sync";
+import { noteGcalFailure } from "@/service/gcal-health";
 import { readGcalStates, type GcalEventKind } from "@/repo/gcal-event-ids";
 
 async function resolveSheet(email: string): Promise<string> {
@@ -37,6 +38,7 @@ export function gcalConsentUrl(state: string): string {
 export async function completeGcalConnect(email: string, code: string): Promise<void> {
   const refreshToken = await exchangeCodeForToken(code);
   await saveGcalToken(email, refreshToken);
+  await saveGcalSettings(email, { brokenAt: undefined }); // 다시 연결했으니 「풀렸어요」 표식 지움
 }
 
 /** 연결 해제 — 구글 revoke(best-effort) 후 레지스트리 토큰 비움. 기존 이벤트는 구글에 남음. */
@@ -67,8 +69,9 @@ export async function loadGcalCard(email: string): Promise<GcalCardState> {
     const calendars = await listWritableCalendars(conn.refreshToken);
     const account = calendars.find((c) => c.primary)?.id ?? ""; // primary 캘린더 id = 계정 이메일
     return { connected: true, settings: conn.settings, calendars, account, error: false };
-  } catch {
-    // 토큰 무효(만료·revoke) — 카드에 "연결이 풀렸어요" 유도.
+  } catch (e) {
+    // 토큰 무효(만료·revoke) — 카드에 "연결이 풀렸어요" 유도 + 다른 화면 안내 표식(gcal 개선 1c).
+    await noteGcalFailure(email, conn.settings, e, "card");
     return { connected: false, settings: conn.settings, calendars: [], account: "", error: true };
   }
 }
@@ -118,4 +121,10 @@ export async function updateGcalSettings(
   // 옮기지 못해 지운 것은 새 캘린더에 다시 만든다 — 응답을 막지 않게 뒤에서.
   if (recreate) void resyncAll(email, spreadsheetId).catch(() => {});
   return { ...saved, moved };
+}
+
+/** 화면 안내용 — 연결돼 있는데 구글이 토큰을 거절한 상태인가(gcal 개선 1c). 조회 실패는 false. */
+export async function isGcalBroken(email: string): Promise<boolean> {
+  const conn = await getGcalConnection(email).catch(() => null);
+  return !!conn?.connected && !!conn.settings.brokenAt;
 }

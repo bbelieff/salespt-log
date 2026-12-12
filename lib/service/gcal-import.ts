@@ -14,6 +14,7 @@
  * - 같은 사용자 1분 안 재호출은 건너뜀(화면을 열 때마다 부르므로).
  */
 import { createHash } from "node:crypto";
+import { noteGcalFailure, noteGcalSuccess } from "@/service/gcal-health";
 import { getGcalConnection } from "@/repo/gcal-token";
 import { listEventsInRange } from "@/repo/gcal-client";
 import { findUserByEmail } from "@/repo/users";
@@ -67,12 +68,19 @@ async function runImport(email: string, now: Date): Promise<GcalImportResult> {
 
   const calendarId = conn.settings.calendarId || "primary";
   const day = 86_400_000;
-  const events = await listEventsInRange(
-    conn.refreshToken,
-    calendarId,
-    new Date(now.getTime() - PAST_DAYS * day).toISOString(),
-    new Date(now.getTime() + FUTURE_DAYS * day).toISOString(),
-  );
+  let events;
+  try {
+    events = await listEventsInRange(
+      conn.refreshToken,
+      calendarId,
+      new Date(now.getTime() - PAST_DAYS * day).toISOString(),
+      new Date(now.getTime() + FUTURE_DAYS * day).toISOString(),
+    );
+  } catch (e) {
+    await noteGcalFailure(email, conn.settings, e, "import"); // 토큰 거절이면 「연결이 풀렸어요」 표식
+    throw e;
+  }
+  await noteGcalSuccess(email, conn.settings);
   const imported = (await listAllTodos(email)).filter((t) => t.gcalSource);
   const actions = planGcalImport(events, imported);
 
