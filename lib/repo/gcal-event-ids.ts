@@ -30,6 +30,7 @@ import { SHEET_RANGES } from "@/config";
 import { ensureGridColumns, sheetsClient } from "./sheets-client";
 import { isGridLimitsError } from "./grid-limits";
 import { dbEnabled } from "./db/client";
+import { isSheetDetached } from "./sheet-detach";
 import {
   backfillGcalMapIfAbsent,
   keepOnlyMarkersInDb,
@@ -115,6 +116,14 @@ async function readCell(
   }
 }
 
+/**
+ * 시트를 거치지 않는 번호인가 — 시트 없는 수강생(`local:`)·시트에서 떼어 낸 기수(ADR-0038).
+ * 이때 맵은 DB 만 읽고 쓴다(시트 API 를 부르면 `local:` 번호는 404, 떼어 낸 시트는 얼어 있다).
+ */
+async function dbOnly(spreadsheetId: string): Promise<boolean> {
+  return dbEnabled() && (await isSheetDetached(spreadsheetId));
+}
+
 /** 비치명 실패 경고 — DB 순단·미러 실패는 캘린더 동작을 멈추지 않는다. */
 function warnNonFatal(what: string, e: unknown): void {
   const msg = e instanceof Error ? e.message : "unknown";
@@ -158,6 +167,9 @@ export async function readGcalMap(
   kind: GcalEventKind,
   id: string,
 ): Promise<Record<string, string>> {
+  if (await dbOnly(spreadsheetId)) {
+    return mergeGcalMaps({}, await readGcalMapFromDb(spreadsheetId, kind, id));
+  }
   const sheetMap = await readSheetMap(spreadsheetId, kind, id);
   if (!dbEnabled()) return sheetMap;
 
@@ -225,6 +237,11 @@ export async function readGcalStates(
 ): Promise<Record<string, boolean>> {
   const out: Record<string, boolean> = {};
   if (!ids.length) return out;
+  if (await dbOnly(spreadsheetId)) {
+    const maps = await readGcalMapsFromDbBatch(spreadsheetId, kind, ids);
+    for (const id of ids) out[id] = maps.get(id)?.[email] !== EXCLUDE_MARKER; // 없음=기본 ON
+    return out;
+  }
   const { tab, col } = SPEC[kind];
   let res;
   try {
@@ -286,6 +303,7 @@ export async function setGcalEventId(
   if (dbEnabled()) {
     await upsertGcalEventId(spreadsheetId, kind, id, email, eventId ?? "");
   }
+  if (await dbOnly(spreadsheetId)) return; // 보낼 시트 없음
   try {
     await mirrorSetToSheet(spreadsheetId, kind, id, email, eventId);
   } catch (e) {
@@ -325,6 +343,7 @@ export async function clearGcalCell(
   id: string,
 ): Promise<void> {
   if (dbEnabled()) await tombstoneAllInDb(spreadsheetId, kind, id); // 정본 — DELETE 아님(헤더)
+  if (await dbOnly(spreadsheetId)) return;
   try {
     const { tab, col } = SPEC[kind];
     await withCellLock(`${spreadsheetId}:${kind}:${id}`, async () => {
@@ -348,6 +367,7 @@ export async function keepOnlyMarkers(
   id: string,
 ): Promise<void> {
   if (dbEnabled()) await keepOnlyMarkersInDb(spreadsheetId, kind, id, EXCLUDE_MARKER); // 정본
+  if (await dbOnly(spreadsheetId)) return;
   try {
     const { tab, col } = SPEC[kind];
     await withCellLock(`${spreadsheetId}:${kind}:${id}`, async () => {

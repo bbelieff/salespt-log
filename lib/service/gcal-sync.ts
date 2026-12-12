@@ -29,6 +29,34 @@ import {
 import { findById as findMeetingById } from "@/repo/meetings";
 import { findById as findTodoById } from "@/repo/todos";
 import { listAllMeetings, listAllTodos } from "@/repo/gcal-schedule-read";
+import { dbEnabled } from "@/repo/db/client";
+import {
+  readMeetingRowStateFromDb,
+  readMeetingsFromDb,
+  readTodoRowStateFromDb,
+  readTodosFromDb,
+} from "@/repo/db/read-daily";
+import { isSheetDetached } from "@/repo/sheet-detach";
+
+// ── 일정 읽기: 시트 없는 번호(ADR-0038)는 DB 정본에서, 나머지는 예전대로 시트에서 ──
+const noSheet = async (sid: string) => dbEnabled() && (await isSheetDetached(sid));
+
+async function loadMeeting(sid: string, id: string): Promise<Meeting | null> {
+  if (!(await noSheet(sid))) return findMeetingById(sid, id);
+  const st = await readMeetingRowStateFromDb(sid, id);
+  return st && !st.cleared ? (st.meeting ?? null) : null;
+}
+async function loadTodo(sid: string, id: string): Promise<Todo | null> {
+  if (!(await noSheet(sid))) return findTodoById(sid, id);
+  const st = await readTodoRowStateFromDb(sid, id);
+  return st && !st.cleared ? st.todo : null;
+}
+async function loadAllMeetings(sid: string): Promise<Meeting[]> {
+  return (await noSheet(sid)) ? readMeetingsFromDb(sid) : listAllMeetings(sid);
+}
+async function loadAllTodos(sid: string): Promise<Todo[]> {
+  return (await noSheet(sid)) ? readTodosFromDb(sid) : listAllTodos(sid);
+}
 
 /* gcal_event_ids 맵 값 = eventId(등록됨) | EXCLUDE_MARKER(일정별 토글로 제외, gcal-2b) |
    키없음(기본 ON). 마커 상수는 저장 계층 규약이라 repo(gcal-event-ids)가 정의한다(BBE-62). */
@@ -193,7 +221,7 @@ export async function reconcileMeetingEvent(
   known?: Meeting,
 ): Promise<void> {
   await guard(async () => {
-    const m = known ?? (await findMeetingById(spreadsheetId, id));
+    const m = known ?? (await loadMeeting(spreadsheetId, id));
     if (!m || m.상태 === "취소") {
       await removeAll(spreadsheetId, "meeting", id, true); // 취소=이벤트 삭제, 제외 마커는 보존
       return;
@@ -244,7 +272,7 @@ export async function reconcileTodoEvent(
   known?: Todo,
 ): Promise<void> {
   await guard(async () => {
-    const t = known ?? (await findTodoById(spreadsheetId, id));
+    const t = known ?? (await loadTodo(spreadsheetId, id));
     if (!t) {
       await removeAll(spreadsheetId, "todo", id, true);
       return;
@@ -298,10 +326,10 @@ export async function toggleSchedule(
     await setGcalEventId(spreadsheetId, kind, id, email, null); // 제외 마커 해제(기본 ON)
     let input: GcalEventInput | null = null;
     if (kind === "meeting") {
-      const m = await findMeetingById(spreadsheetId, id);
+      const m = await loadMeeting(spreadsheetId, id);
       if (m && m.상태 !== "취소") input = meetingToInput(m);
     } else {
-      const t = await findTodoById(spreadsheetId, id);
+      const t = await loadTodo(spreadsheetId, id);
       if (t) input = todoToInput(t);
     }
     if (input) await upsert(email, spreadsheetId, kind, id, input);
@@ -325,7 +353,7 @@ export async function resyncAll(
   if (!conn.connected || !conn.refreshToken) return { connected: false, pushed: 0 };
   let pushed = 0;
 
-  const meetings = (await listAllMeetings(spreadsheetId)).filter((m) => m.상태 !== "취소");
+  const meetings = (await loadAllMeetings(spreadsheetId)).filter((m) => m.상태 !== "취소");
   const mOn = await readGcalStates(spreadsheetId, "meeting", meetings.map((m) => m.id), email);
   for (const m of meetings) {
     if (!mOn[m.id]) continue; // 제외(토글 OFF) skip
@@ -338,7 +366,7 @@ export async function resyncAll(
     }
   }
 
-  const todos = await listAllTodos(spreadsheetId);
+  const todos = await loadAllTodos(spreadsheetId);
   const tOn = await readGcalStates(spreadsheetId, "todo", todos.map((t) => t.id), email);
   for (const t of todos) {
     if (!tOn[t.id]) continue;

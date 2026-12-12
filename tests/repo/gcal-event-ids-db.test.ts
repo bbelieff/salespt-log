@@ -198,3 +198,30 @@ describe("readGcalStates — 배치 토글 상태", () => {
     expect(states[ID]).toBe(true);
   });
 });
+
+describe("시트 없는 번호(local:) — DB 만 읽고 쓴다(2026-12-13)", () => {
+  const LOCAL = "local:11111111-2222-4333-8444-555555555555";
+
+  it("readGcalMap: 시트 조회 없이 DB 맵(tombstone 제외)", async () => {
+    readGcalMapFromDb.mockResolvedValue({ [ME]: "ev-1", [SPOUSE]: "" });
+    expect(await readGcalMap(LOCAL, "todo", ID)).toEqual({ [ME]: "ev-1" });
+    expect(valuesGet).not.toHaveBeenCalled();
+  });
+
+  it("readGcalStates: DB 배치만 — 제외 마커면 false, 없으면 기본 ON", async () => {
+    readGcalMapsFromDbBatch.mockResolvedValue(new Map([["a", { [ME]: EXCLUDE_MARKER }]]));
+    expect(await readGcalStates(LOCAL, "todo", ["a", "b"], ME)).toEqual({ a: false, b: true });
+    expect(valuesBatchGet).not.toHaveBeenCalled();
+  });
+
+  it("set/clear/keepOnlyMarkers: DB 정본만, 시트 미러 없음", async () => {
+    await setGcalEventId(LOCAL, "todo", ID, ME, "ev-2");
+    await clearGcalCell(LOCAL, "todo", ID);
+    await keepOnlyMarkers(LOCAL, "todo", ID);
+    expect(upsertGcalEventId).toHaveBeenCalledWith(LOCAL, "todo", ID, ME, "ev-2");
+    expect(tombstoneAllInDb).toHaveBeenCalled();
+    expect(keepOnlyMarkersInDb).toHaveBeenCalled();
+    expect(valuesGet).not.toHaveBeenCalled();
+    expect(valuesUpdate).not.toHaveBeenCalled();
+  });
+});
