@@ -120,7 +120,7 @@ export function IssuesPanel({ issues, ready, onChange }: { issues: ScheduleIssue
         {sorted.map((i) => (
           <li key={i.id} className="group flex items-start gap-2 rounded-lg px-1 py-1.5 hover:bg-red-500/[0.05]">
             <button type="button" role="checkbox" aria-checked={i.done} disabled={!ready} onClick={() => set(i.id, { done: !i.done })} aria-label={`${i.text} ${i.done ? "해결 취소" : "해결"}`}
-              className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-[1.5px] ${i.done ? "border-green-600 bg-green-600 text-white" : "border-red-300"}`}>
+              className={`mt-0.5 plan-solve grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-[1.5px] ${i.done ? "border-green-600 bg-green-600 text-white" : "border-red-300"}`}>
               {i.done && <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>}
             </button>
             <span className={`min-w-0 flex-1 text-px-13 leading-snug ${i.done ? "text-slate-400" : "text-slate-800"}`}>{i.text}</span>
@@ -128,7 +128,7 @@ export function IssuesPanel({ issues, ready, onChange }: { issues: ScheduleIssue
               <button type="button" disabled={!ready} onClick={() => set(i.id, { urgent: !i.urgent })} title={`눌러서 ${i.urgent ? "보통" : "급함"}으로`}
                 className={`shrink-0 rounded-md px-1.5 text-px-11 font-bold ${i.urgent ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>{i.urgent ? "급함" : "보통"}</button>
             )}
-            <button type="button" disabled={!ready} onClick={() => onChange(issues.filter((x) => x.id !== i.id))} aria-label={`${i.text} 지우기`} className="shrink-0 rounded px-1 text-slate-300 opacity-0 hover:text-red-600 group-hover:opacity-100 focus-visible:opacity-100">×</button>
+            <button type="button" disabled={!ready} onClick={() => onChange(issues.filter((x) => x.id !== i.id))} aria-label={`${i.text} 지우기`} className="plan-delete shrink-0 rounded px-1 text-slate-300 opacity-0 hover:text-red-600 group-hover:opacity-100 focus-visible:opacity-100">×</button>
           </li>
         ))}
       </ul>

@@ -5,6 +5,7 @@
  * 화면 자체의 첫 조회가 끝난 뒤(전역 fetching 0) 시작하고, 보조 조회로 표시해 전역 로딩 팝업을 띄우지 않는다.
  */
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useIsFetching } from "@tanstack/react-query";
 import { todayKST } from "@/util/week";
@@ -26,6 +27,22 @@ export default function FollowUpsLauncher() {
 }
 
 function LauncherData() {
+  // Keep the layout's student-view permission gate and single launcher instance.
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => {
+    if(!window.matchMedia)return;
+    const phone = window.matchMedia("(max-width: 767px)");
+    const sync = () => setHost(phone.matches ? document.querySelector("[data-header-actions]") : null);
+    const observer = new MutationObserver(sync);
+    const watch = () => {
+      observer.disconnect();
+      if (phone.matches) observer.observe(document.body, { childList: true, subtree: true });
+      sync();
+    };
+    watch();
+    phone.addEventListener("change", watch);
+    return () => { observer.disconnect(); phone.removeEventListener("change", watch); };
+  }, []);
   const [today] = useState(() => todayKST());
   const fetching = useIsFetching();
   const [ready, setReady] = useState(false);
@@ -49,5 +66,6 @@ function LauncherData() {
     const rowOf = new Map((rows ?? []).map((cp) => [contractRef(cp.계약일, cp.업체명), cp.row]));
     return grantInbox(withoutTaken(grants, taken)).map((g) => ({ ...g, href: rowOf.get(g.ref) != null ? `/payment?row=${rowOf.get(g.ref)}` : "/payment" }));
   }, [grants, todos, rows]);
-  return <FollowUpsLauncherView items={summary.items} loading={loading} incomplete={anyFailure} onRetry={retry} grantItems={grantItems} />;
+  const launcher = <FollowUpsLauncherView items={summary.items} loading={loading} incomplete={anyFailure} onRetry={retry} grantItems={grantItems} />;
+  return host ? createPortal(launcher, host) : launcher;
 }

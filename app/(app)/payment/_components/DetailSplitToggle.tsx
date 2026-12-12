@@ -38,7 +38,7 @@ export default function DetailSplitToggle({ pct, onToggle }: { pct: number; onTo
         <rect x="0.75" y="0.75" width="22.5" height="14.5" rx="2.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <rect x="2.5" y="2.5" width={left - 1} height="11" rx="1" fill="currentColor" opacity={infoWide ? 0.85 : 0.25} />
         <rect x={left + 2.5} y="2.5" width={19 - left} height="11" rx="1" fill="currentColor" opacity={infoWide ? 0.25 : 0.85} />
-      </svg>
+      </svg><span className="ml-1 text-xs">{infoWide?"진행 넓게":"업체정보 넓게"}</span>
     </button>
   );
 }

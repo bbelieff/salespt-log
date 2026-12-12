@@ -6,7 +6,7 @@
  * 결과는 늘 오늘 날짜로 기록한다(DbContactActions 와 같은 규칙). 부재·재통화는 다음 연락일이 비면 서버가 다음날로 잡는다.
  * 저장하면 줄이 목록에서 빠지므로 토스트는 줄이 아니라 이 훅을 부르는 대시보드 페이지가 띄운다(elements).
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
 import { DbSheetLeadInput, dbSheetResultLabel, isDbSheetFollowUpResult, type DbSheetLead, type DbSheetManualStage } from "@/types/db-sheet";
@@ -37,6 +37,12 @@ export type LeadSave =
   | { kind: "meeting"; date: string; time: string; place: string; reservationNote: string; note: string }
   | { kind: "next"; next: string }
   | { kind: "stage"; stage: DbSheetManualStage };
+type Draft = {mode: Mode | null; note: string; next: string; date: string; time: string; place: string; reservationNote: string};
+class DateSaveError extends Error {
+  constructor(readonly lead: DbSheetLead, readonly date: string, readonly result: Result) {
+    super("다음 연락일을 저장하지 못했어요.");
+  }
+}
 type Send = (body: unknown) => Promise<{ leads: DbSheetLead[] }>;
 
 /** 저장 한 번 — DB관리 탭과 같은 서버 명령을 차례로 보낸다. 돌려주는 값은 토스트 문구. */
@@ -58,19 +64,26 @@ export async function saveLeadContact(lead: DbSheetLead, input: LeadSave, today:
     return `✓ 미팅예약 ${md(input.date)} ${input.time} · 일정·계약에 올렸어요`;
   }
   const saved = after((await send({ action: "contact", id: lead.id, revision: lead.revision, date: today, result: input.result, note: input.note })).leads);
-  if (input.next && input.next !== saved.next) await send({ action: "schedule", id: lead.id, revision: saved.revision, next: input.next });
+  if (input.next && input.next !== saved.next) {
+    try { await send({ action: "schedule", id: lead.id, revision: saved.revision, next: input.next }); }
+    catch { throw new DateSaveError(saved, input.next, input.result); }
+  }
   const next = input.next || saved.next;
   return `✓ ${dbSheetResultLabel(input.result)}로 기록${next ? ` · 다음 연락 ${md(next)}` : ""}`;
 }
 
-function LeadContactPanel({ lead, pending, onSave }: { lead: DbSheetLead; pending: boolean; onSave: (input: LeadSave) => Promise<void> }) {
+function LeadContactPanel({ lead, pending, onSave, drafts }: { drafts: Map<string, Draft>; lead: DbSheetLead; pending: boolean; onSave: (input: LeadSave) => Promise<void> }) {
   const today = todayKST();
-  const [mode, setMode] = useState<Mode | null>(null);
-  const [note, setNote] = useState(lead.contact.note ?? "");
-  const [next, setNext] = useState("");
-  const [date, setDate] = useState(""), [time, setTime] = useState("");
-  const [place, setPlace] = useState(lead.contact.ci?.소재지 || lead.address);
-  const [reservationNote, setReservationNote] = useState("");
+  const draft = drafts.get(lead.id);
+  const [mode, setMode] = useState<Mode | null>(draft?.mode ?? null);
+  const [note, setNote] = useState(draft?.note ?? lead.contact.note ?? "");
+  const [next, setNext] = useState(draft?.next ?? "");
+  const [date, setDate] = useState(draft?.date ?? ""), [time, setTime] = useState(draft?.time ?? "");
+  const [place, setPlace] = useState(draft?.place ?? (lead.contact.ci?.소재지 || lead.address));
+  const [reservationNote, setReservationNote] = useState(draft?.reservationNote ?? "");
+  useEffect(() => {
+    if (mode || note !== (lead.contact.note ?? "")) drafts.set(lead.id, {mode, note, next, date, time, place, reservationNote});
+  }, [drafts,lead.id,lead.contact.note,mode,note,next,date,time,place,reservationNote]);
   const [warn, setWarn] = useState("");
   // 부재·재통화는 다음날이 기본(서버 autoDbSheetNextContact 와 같은 값) — 미리 채워 두고 바꿀 수 있게.
   const pick = (m: Mode) => {
@@ -104,6 +117,11 @@ function LeadContactPanel({ lead, pending, onSave }: { lead: DbSheetLead; pendin
     <div className="wb-acts tz-lead-acts" role="group" aria-label="컨택결과 선택">
       {RESULTS.map((r) => <button key={r} type="button" className="wb-act" data-tone={TONE[r]} aria-pressed={mode === r} disabled={pending} onClick={() => pick(r)}>{dbSheetResultLabel(r)}</button>)}
     </div>
+    {note !== (lead.contact.note ?? "") && <div className="plan-draft">작성 중인 상담메모 · 이 화면에서 보관 중
+      <button type="button" className="ml-2 underline" disabled={pending} onClick={() => {
+        drafts.delete(lead.id); setNote(lead.contact.note ?? ""); setMode(null); setWarn(""); setNext("");
+        setDate(""); setTime(""); setPlace(lead.contact.ci?.소재지 || lead.address); setReservationNote("");
+      }}>작성 취소</button></div>}
     {mode && <form className="wb-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       {mode === "컨택진행" && <>
         <div className="wb-row2">
@@ -141,7 +159,11 @@ function LeadContactPanel({ lead, pending, onSave }: { lead: DbSheetLead; pendin
   </div>;
 }
 
-export function useFollowUpLeadContact() {
+export function useFollowUpLeadContact(accountKey = "") {
+  const drafts = useMemo(() => new Map<string, Draft>(), [accountKey]);
+  useEffect(() => { setPartial(null); setRetryError(""); }, [accountKey]);
+  const [partial, setPartial] = useState<DateSaveError | null>(null);
+  const [retryError, setRetryError] = useState("");
   const qc = useQueryClient();
   // 할 일 구역(useTodayFollowUps)과 같은 조회 키 — 연락 줄이 그려졌으면 데이터도 이미 있다.
   const leads = useDbSheetLeads({ enabled: false });
@@ -153,8 +175,14 @@ export function useFollowUpLeadContact() {
     setPendingId(lead.id);
     try {
       const msg = await saveLeadContact(lead, input, todayKST());
+      drafts.delete(lead.id);
       setToast(msg); setTimeout(() => setToast(""), 2200);
     } catch (e) {
+      if (e instanceof DateSaveError) {
+        drafts.delete(lead.id); setPartial(e); setRetryError("");
+        await refresh().catch(() => {});
+        return;
+      }
       // 다른 화면에서 먼저 고쳤으면(버전 충돌) 새로 읽어 와야 다시 저장된다. 앞 단계만 저장된 경우도 새로 읽어 보여 준다.
       await refresh().catch(() => {});
       const message = e instanceof Error ? e.message : "";
@@ -166,8 +194,18 @@ export function useFollowUpLeadContact() {
     if (!isLeadContactItem(item)) return null;
     const lead = byKey.get(item.key);
     if (!lead) return null;
-    return <LeadContactPanel key={lead.id} lead={lead} pending={pendingId === lead.id} onSave={(input) => save(lead, input)} />;
+    return <LeadContactPanel drafts={drafts} key={accountKey + lead.id} lead={lead} pending={!!pendingId || !!partial} onSave={(input) => save(lead, input)} />;
   };
-  const elements = toast ? <AppToast>{toast}</AppToast> : null;
+  const cached = partial && byKey.get("lead:" + partial.lead.id);
+  const current = partial && (cached && cached.revision > partial.lead.revision ? cached : partial.lead);
+  const elements = partial && current ? <div className="plan-retry" role="alert">
+    <strong>{current.company} · {dbSheetResultLabel(partial.result)} 기록 완료</strong>
+    <p>다음 연락일 {current.next ? md(current.next) : "미지정"} · {current.next === partial.date ? "저장됐어요." : retryError || "날짜 변경에 실패했어요."}</p>
+    {current.next !== partial.date && <button type="button" disabled={!!pendingId} onClick={async () => {
+      try { await save(current, {kind:"next", next:partial.date}); setPartial(null); }
+      catch (e) { setRetryError(e instanceof Error ? e.message : "날짜 저장 실패"); }
+    }}>{md(partial.date)}로 날짜만 다시 저장</button>}
+    <button type="button" className="retry-dismiss" disabled={!!pendingId} onClick={() => setPartial(null)}>닫기</button>
+  </div> : toast ? <AppToast>{toast}</AppToast> : null;
   return { render, elements };
 }

@@ -118,7 +118,10 @@ export default function SchedulePage() {
   const scrollToDay = (idx: number) => {
     const el = dayRefs.current[idx];
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    const bar = document.querySelector<HTMLElement>("[data-phone-week]");
+    const phone = window.matchMedia("(max-width: 767px)").matches;
+    el.style.scrollMarginTop = phone && bar ? (parseFloat(getComputedStyle(bar).top) + bar.offsetHeight + 8) + "px" : "";
+    el.scrollIntoView({ behavior: phone ? "instant" : "smooth", block: "start" });
   };
 
   // 메모: 모든 미팅 평탄화 (요약 바 입력)
@@ -226,7 +229,7 @@ export default function SchedulePage() {
       } />
       {/* WeekHeader + SummaryBar 를 하나의 sticky 컨테이너로 묶어 drift 방지.
           (이전: 각자 sticky → top 값 추정에 의존하여 살짝 흔들림) */}
-      <div className="sticky top-app-content z-30 bg-white shadow-sm" {...weekSwipe}>
+      <div data-phone-week className="sticky top-app-content z-30 bg-white shadow-sm" {...weekSwipe}>
         {/* sticky 배경은 전폭, 주차·실적 요약만 풀사이즈에서 중앙 50% */}
         <PageContainer width="fluid">
           <div className="min-[1440px]:mx-auto min-[1440px]:w-1/2">
@@ -240,7 +243,8 @@ export default function SchedulePage() {
               onClickDay={scrollToDay}
               slideDir={slideDir}
             />
-            <SummaryBar meetings={allMeetings} goalSummary={<WeeklyGoalSummary compact date={weekStart} metrics={["meetings", "contracts"]} />} />
+            <details className="md:hidden"><summary className="cursor-pointer px-4 py-2 text-sm text-slate-600">이번 주 미팅 결과</summary><SummaryBar meetings={allMeetings} /></details>
+            <div className="hidden md:block"><SummaryBar meetings={allMeetings} goalSummary={<WeeklyGoalSummary compact date={weekStart} metrics={["meetings", "contracts"]} />} /></div>
           </div>
         </PageContainer>
       </div>

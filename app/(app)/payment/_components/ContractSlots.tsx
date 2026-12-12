@@ -58,9 +58,9 @@ export default function ContractSlots({
         <span className={`text-sm text-slate-800 ${desktopHeading ? "font-bold" : "font-semibold"}`}>📈 {desktopHeading ? "실무진행" : "실무 진행"}</span>
         {/* 수납/승인 합계는 돈이 나온 뒤에만(belie 2026-12-12). */}
         {(totalReceived > 0 || totalApproved > 0) && <span className="text-xs text-slate-500" style={{ fontVariantNumeric: "tabular-nums" }}>
-          <span className="font-medium text-slate-700">{formatWon(totalReceived)}</span>
+          <span className="font-medium text-slate-700">수납 {formatWon(totalReceived)}</span>
           <span className="mx-0.5 text-slate-400">/</span>
-          <span className="font-medium text-slate-700">{formatWon(totalApproved)}</span>
+          <span className="font-medium text-slate-700">승인 {formatWon(totalApproved)}</span>
         </span>}
       </div>
       <div className="space-y-2">

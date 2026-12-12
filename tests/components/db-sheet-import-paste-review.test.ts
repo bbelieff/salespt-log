@@ -22,7 +22,7 @@ async function open(raw:string){
 it('explains which required fields block adding and becomes usable after bulk date/supplier entry',async()=>{
  const apply=await open('사업자명\t대표자\t전화번호\n합성달빛공방\t김가상\t01000002001');
  expect(button('선택한 1건 추가').disabled).toBe(true);
- expect(host.querySelector('footer')!.textContent).toContain('추가 전 확인: 유입일 · 공급처');
+ expect(host.querySelector('footer')!.textContent).toContain('공급처 · 유입일 입력하기');
  fill('[aria-label="가져오기 공급처"]','합성 공급처');pickDate(host.querySelector('[aria-label="빈 유입일 채우기"]')!,'2026-10-21');
  expect(button('선택한 1건 추가').disabled).toBe(false);
  await act(async()=>button('선택한 1건 추가').click());
@@ -33,10 +33,10 @@ it('reviews only the ambiguous business number and imports the corrected custome
  const headings=['','','','','사업자명','대표자','전화번호','업종','지역','사업자등록번호','유입일'].join('\t');
  const customer=['합성 업종','샘플지역','1234500001','2026-10-21','합성달빛공방','김가상','01000002001'].join('\t');
  const apply=await open(`${headings}\n${customer}\n—\t—\t—`);
- expect(host.textContent).toContain('1건 읽음');
- expect(host.querySelector<HTMLInputElement>('[aria-label="1번 company"]')!.value).toBe('합성달빛공방');
- expect(host.querySelector<HTMLInputElement>('[aria-label="1번 owner"]')!.value).toBe('김가상');
- expect(host.querySelector<HTMLInputElement>('[aria-label="1번 phone"]')!.value).toBe('010-0000-2001');
+ expect(host.textContent).toContain('고객 정보 1건');
+ expect(host.querySelector<HTMLTextAreaElement>('[aria-label="1번 사업자명"]')!.value).toBe('합성달빛공방');
+ expect(host.querySelector<HTMLInputElement>('[aria-label="1번 대표자"]')!.value).toBe('김가상');
+ expect(host.querySelector<HTMLInputElement>('[aria-label="1번 전화번호"]')!.value).toBe('010-0000-2001');
  act(()=>button('1234500001').click());act(()=>button('사업자번호').click());
  fill('[aria-label="가져오기 공급처"]','합성 공급처');
  expect(button('선택한 1건 추가').disabled).toBe(false);

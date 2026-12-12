@@ -90,7 +90,7 @@ export default function DbPage() {
       <div className="flex flex-col">
       <div className="order-1">
       <OverallCard items={overall.items} totalCost={overall.totalCost} totalCount={overall.totalCount}
-        activeCh={activeCh} goalSummary={<WeeklyGoalSummary compact metrics={["production", "inflow"]} />} />
+        activeCh={activeCh} goalSummary={<div className="hidden md:block"><WeeklyGoalSummary compact metrics={["production", "inflow"]} /></div>} />
       </div>
       {/* 화면 마감 v2: 구역은 상자 대신 제목 + 구분선. */}
       {overview.data && <FirstStepTourOffer tour="purchase" alreadyDone={CHANNEL_KEYS.some((k) => rowsByChannel[k].length > 0)} />}

@@ -26,6 +26,15 @@ function fakeServer(nextAfterContact = "") {
 }
 
 describe("saveLeadContact", () => {
+  it("결과 저장 후 날짜만 실패한 경우 저장된 값과 요청 날짜를 구분하고 연락을 중복 전송하지 않는다", async () => {
+    const s = fakeServer("2026-12-05");
+    const request = (body: unknown) => s.sent.length === 1 ? Promise.reject(new Error("offline")) : s.send(body);
+    await expect(saveLeadContact(lead(), {kind:"result",result:"부재",next:"2026-12-10",note:"합성"}, "2026-12-04", request))
+      .rejects.toMatchObject({lead:{revision:5,next:"2026-12-05"},date:"2026-12-10",result:"부재"});
+    await saveLeadContact(lead({revision:5}), {kind:"next",next:"2026-12-10"}, "2026-12-04", s.send);
+    expect(s.sent.map(b=>b.action)).toEqual(["contact","schedule"]);
+    expect(s.sent[1]).toMatchObject({revision:5,next:"2026-12-10"});
+  });
   it("결과는 오늘 날짜 contact 한 번 — 서버가 잡은 다음 연락일과 같으면 schedule 을 보내지 않는다", async () => {
     const s = fakeServer("2026-12-05");
     const msg = await saveLeadContact(lead(), { kind: "result", result: "부재", next: "2026-12-05", note: "합성 메모" }, "2026-12-04", s.send);

@@ -21,7 +21,7 @@ export default function TrainerGoalOverview() {
           {u.name} · {u.cohort}</button>)}</div>
         {q.data.length === 0 && <p>배정된 수강생이 없어요.</p>}
         {selected && <WeeklyGoalSummary key={selected} student={selected} />}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><table className="w-full text-left text-sm">
+        <div className="plan-student md:hidden">{q.data.map(u=><article key={u.email}><strong>{u.name} · {u.cohort} · {u.week}주차</strong><div>{GOAL_KEYS.map(k=><span key={k}>{GOAL_LABELS[k]}<b>{u.record?.goals[k]??"—"}</b></span>)}</div><h3>PT 과제</h3><p>{u.error || u.record?.task || "미기재"}</p></article>)}</div><div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white"><table className="w-full text-left text-sm">
           <thead><tr><th className="p-3">수강생</th><th className="p-3">주차</th>{GOAL_KEYS.map(k => <th key={k} className="p-3">{GOAL_LABELS[k]}</th>)}<th className="p-3">PT과제</th></tr></thead>
           <tbody>{q.data.map(u => <tr key={u.email + u.cohort} className="border-t">
             <th className="p-3"><Link href={{ pathname: "/weekly-goals", query: { student: u.email, returnTo: "/trainer/weekly-goals" } }} className="text-blue-700 underline">{u.name} · {u.cohort}</Link></th>
@@ -29,7 +29,7 @@ export default function TrainerGoalOverview() {
             {GOAL_KEYS.map(k => <td key={k} className="p-3">{u.record?.goals[k] ?? "—"}</td>)}
             <td className="p-3 whitespace-pre-wrap">{u.error || u.record?.task || "미기재"}</td>
           </tr>)}</tbody></table></div>
-        <p className="text-xs text-slate-500">{GOAL_KEYS.map(k => GOAL_LABELS[k]).join(" · ")}</p>
+        <p className="hidden md:block text-xs text-slate-500">{GOAL_KEYS.map(k => GOAL_LABELS[k]).join(" · ")}</p>
       </>}
   </div></main>;
 }

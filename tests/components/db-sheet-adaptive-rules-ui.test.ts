@@ -22,11 +22,11 @@ it('requires explicit review before reusing a headerless rule when text columns 
  act(()=>button('자동 배치').click());
  expect(host.textContent).toContain('기억한 열 연결 확인');
  // The guessed fields stay correct, rather than silently applying the old order.
- expect(host.querySelector<HTMLInputElement>('input[aria-label="1번 company"]')!.value).toBe('별빛공방');
- expect(host.querySelector<HTMLInputElement>('input[aria-label="1번 owner"]')!.value).toBe('이가상');
+ expect(host.querySelector<HTMLTextAreaElement>('textarea[aria-label="1번 사업자명"]')!.value).toBe('별빛공방');
+ expect(host.querySelector<HTMLInputElement>('input[aria-label="1번 대표자"]')!.value).toBe('이가상');
  expect(host.textContent).toContain('1열 → 사업자명: 이가상');
  expect(apply).not.toHaveBeenCalled();
  act(()=>button('이 연결로 배치').click());
- expect(host.querySelector<HTMLInputElement>('input[aria-label="1번 company"]')!.value).toBe('이가상');
+ expect(host.querySelector<HTMLTextAreaElement>('textarea[aria-label="1번 사업자명"]')!.value).toBe('이가상');
  expect(apply).not.toHaveBeenCalled();
 });
