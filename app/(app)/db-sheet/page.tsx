@@ -43,6 +43,11 @@ import {FeedBar} from './_components/FeedBar';
 import {FeedInflowDialog} from './_components/FeedInflowDialog';
 import {useDbSheetFeeds,type FeedAction} from './_components/feed-client';
 /** DB 목록이 먼저 보이도록 기본은 접힘. 공급처 바로가기 진입에서만 펼친다. */
+// 탭 이동 동안만 유지한다. 브라우저 저장소나 URL에 검색어를 남기지 않는다.
+type ListMemory = {accountKey:string; search:string; selectedSuppliers:string[]; selectedStatuses:StatusFilterId[];
+ period:InflowPeriodId; from:string; to:string; top:number};
+let lastList: ListMemory | undefined;
+
 export default function DbSheetPage(){
  const router=useGuardedRouter(),data=useDbSheet(),rows=data.leads,me=useMe();
  // 3STEP 에서 DB생산이 DB관리 탭으로 들어가 — 다들 자주 누르는 「＋ DB 추가」 바로 옆에 입구를 둔다(2026-12-07 belie). 구매 기록 빈 공급처 수는 탭 배지와 같은 수.
@@ -64,6 +69,30 @@ export default function DbSheetPage(){
  const [settings,setSettings]=useState(false),[importing,setImporting]=useState(false),[search,setSearch]=useState(''),[selectedSuppliers,setSelectedSuppliers]=useState<string[]>([]),[from,setFrom]=useState(''),[to,setTo]=useState(''),[selectedStatuses,setSelectedStatuses]=useState<StatusFilterId[]>([]),[detail,setDetail]=useState(''),[bookFor,setBookFor]=useState('');
  const [mobile,setMobile]=useState(false),[optionsOpen,setOptionsOpen]=useState(false),[mobileToolsTarget,setMobileToolsTarget]=useState<HTMLDivElement|null>(null);
  const [mobileFilter,setMobileFilter]=useState<'date'|'status'|null>(null),dateTrigger=useRef<HTMLButtonElement>(null),statusTrigger=useRef<HTMLButtonElement>(null);
+ const [restored,setRestored]=useState('');
+ const restoreTop=useRef(0);
+ useEffect(()=>{
+  if(!accountKey||accountKey===restored)return;
+  const prev=lastList?.accountKey===accountKey?lastList:undefined;
+  lastList=prev;
+  // 계정 조회보다 먼저 입력한 조건을 첫 조회의 기본값으로 덮지 않는다.
+  if(!restored && (!prev || search || selectedSuppliers.length || selectedStatuses.length || period!=='all')){
+   setRestored(accountKey);return;
+  }
+  setSearch(prev?.search??'');setSelectedSuppliers(prev?.selectedSuppliers??[]);setSelectedStatuses(prev?.selectedStatuses??[]);
+  setPeriod(prev?.period??'all');setFrom(prev?.from??'');setTo(prev?.to??'');
+  restoreTop.current=prev?.top??0;
+  setRestored(accountKey);
+ },[accountKey,restored,search,selectedSuppliers,selectedStatuses,period]);
+ useEffect(()=>{
+  if(!accountKey||accountKey!==restored)return;
+  lastList={accountKey,search,selectedSuppliers,selectedStatuses,period,from,to,top:lastList?.top??0};
+ },[accountKey,restored,search,selectedSuppliers,selectedStatuses,period,from,to]);
+ useEffect(()=>{
+  if(!restored||restored!==accountKey||data.loading||!rows.length||!restoreTop.current)return;
+  const list=document.querySelector('.sheet-mobile-list, .sheet-grid.mobile-table-on');
+  if(list){list.scrollTop=restoreTop.current;restoreTop.current=0;}
+ },[restored,accountKey,data.loading,rows.length,mobile]);
  const [recording,setRecording]=useState<{id:string;deleting:boolean}|null>(null);
  const [trashOpen,setTrashOpen]=useState(false),[supplierOpen,setSupplierOpen]=useState(false);
  const [picked,setPicked]=useState<ReadonlySet<string>>(()=>new Set()),[bulkBusy,setBulkBusy]=useState(false),[bulkMessage,setBulkMessage]=useState('');
@@ -139,7 +168,7 @@ export default function DbSheetPage(){
  {data.deleting&&<TrashNoticeBar key={JSON.stringify(data.deleting)} deleting={data.deleting} onOpen={()=>setTrashOpen(true)} onClose={data.undoDelete}/>}
  {data.notice&&<p role="alert" className="sheet-error">{data.notice} <button type="button" className="sheet-text-btn" onClick={data.clearNotice}>닫기</button></p>}
  {data.addition&&<ImportResultNotice key={JSON.stringify(data.addition)} result={data.addition} onClose={data.clearAddition}/>}
- <Grid sizingRows={sizingRows} mobileToolsTarget={mobile?mobileToolsTarget:undefined} rows={(callsOnly?filtered.filter(r=>callUi.pending.includes(r.id)):filtered).map(r=>({...r,memo:r.contact.note.split(/\r?\n/)[0]||''}))} visible={visible} fail={!!data.error} onDetail={id=>{setBookFor('');setRecordDay('');setDetail(id);}} onChange={(id,key,value)=>{if(key==='result'&&value==='컨택진행'&&!rows.find(r=>r.id===id)?.meetingId){setBookFor(id);setDetail(id);return;}data.edit(id,key,value);}} selected={chosen} onSelect={pick} bulkBar={<BulkBar count={chosen.size} busy={bulkBusy} message={bulkMessage} onInflow={v=>void bulkInflow(v)} onSupplier={()=>setSupplierOpen(true)} onDelete={()=>void bulkDelete()} onClear={()=>{setPicked(new Set());setBulkMessage('');}}/>} callSlot={callUi.enabled?callUi.slot:undefined} loading={data.loading} total={rows.length} onAdd={()=>setImporting(true)}/>
+ <Grid rememberScroll={top=>{if(lastList?.accountKey===accountKey)lastList.top=top}} sizingRows={sizingRows} mobileToolsTarget={mobile?mobileToolsTarget:undefined} rows={(callsOnly?filtered.filter(r=>callUi.pending.includes(r.id)):filtered).map(r=>({...r,memo:r.contact.note.split(/\r?\n/)[0]||''}))} visible={visible} fail={!!data.error} onDetail={id=>{setBookFor('');setRecordDay('');setDetail(id);}} onChange={(id,key,value)=>{if(key==='result'&&value==='컨택진행'&&!rows.find(r=>r.id===id)?.meetingId){setBookFor(id);setDetail(id);return;}data.edit(id,key,value);}} selected={chosen} onSelect={pick} bulkBar={<BulkBar count={chosen.size} busy={bulkBusy} message={bulkMessage} onInflow={v=>void bulkInflow(v)} onSupplier={()=>setSupplierOpen(true)} onDelete={()=>void bulkDelete()} onClear={()=>{setPicked(new Set());setBulkMessage('');}}/>} callSlot={callUi.enabled?callUi.slot:undefined} loading={data.loading} total={rows.length} onAdd={()=>setImporting(true)}/>
  </section></PageContainer></div>
  {selected&&<DbDetail key={selected.id} bookMeeting={bookFor===selected.id} recordOn={recordDay||undefined} row={selected} callBar={callUi.bar(selected)} onStage={v=>data.stage(selected.id,v)} onAbsence={(entry,remove)=>data.absence(selected.id,entry,remove)} onLink={id=>data.linkMeeting(selected.id,id)} onChannel={v=>data.changeChannel(selected.id,v)} draft={selected.contact} onRestored={data.reload} onAsInfo={v=>data.asInfo(selected.id,v)} onInflowChange={value=>changeInflow(selected.id,value)} onDelete={()=>setRecording({id:selected.id,deleting:true})} onChange={v=>data.contact(selected.id,v)} onEdit={(k,v)=>data.edit(selected.id,k,v)} onResult={(v,date)=>{void data.record(selected.id,v,date).catch(()=>{});}} onRegister={()=>{void data.register(selected.id).catch(()=>{});}} onClose={()=>{void data.flush(selected.id).catch(()=>{});setDetail('');}}/>}
  {draft&&<DirectInputDialog initial={draft} rows={rows} onClose={()=>setDraft(null)} onExisting={id=>{setDraft(null);setDetail(id);}} onSave={async(row,allow)=>{await data.add([row],row.id,allow?[row.id]:[]);setDraft(null);}}/>}

@@ -51,7 +51,7 @@ export default function DashboardPage() {
 
   const today = todayKST();
   const meetingResult = useFollowUpMeetingResult(today);
-  const leadContact = useFollowUpLeadContact();
+  const leadContact = useFollowUpLeadContact(JSON.stringify([me.data?.email,me.data?.cohort,me.data?.spreadsheetId]));
   const stalledWork = useFollowUpStalledWork();
   const todoWork = useFollowUpTodo();
   const phoneOf = useFollowUpPhones();

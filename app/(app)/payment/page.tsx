@@ -1,20 +1,11 @@
-/**
- * 계약수납 탭 (PR 11 contract-payment-tab UI).
- * 정본: docs/plans/active/11-contract-payment-tab.md
- *
- * 시트: 02 계약수납관리 (A~AA)
- *   - C/D/E 자동 연동 (계약일/업체명/수임비) — 일정·계약 탭 계약 액션 시 자동 생성
- *   - F~K 6개 서류/진행 체크. L 플러그이관은 과거 호환용으로만 보존
- *   - M~Q / R~V / W~AA: 3 분할 수납
- *
- * URL: /payment 유지 (Architecture C — Plan 결정)
- */
+/** 실무/수납 — 모바일 간편 기록과 전체 상세 작업판. */
 "use client";
 
 import AppToast from "@/components/ui/AppToast";
 import PageContainer from "@/components/PageContainer";
 import usePcBreakpoint from "./_components/usePcBreakpoint";
 
+import MobileRecord, {useRecordView, pair, countCompanyWorks} from "./MobileRecord";
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useGuardedNav } from "@/components/DirtyGuard";
 import { useRouter } from "next/navigation";
@@ -336,22 +327,16 @@ export default function PaymentPage() {
   const standaloneAdd = <StandaloneCompanyAdd listMode={listMode} className={isPc ? "px-2 pt-2" : "mb-3"} onCreated={(row) => guardedNav(() => { clearPaymentFocus(); dispatch({ type: "created", row }); window.setTimeout(() => { const b = document.querySelector<HTMLElement>(`[data-row="${row}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); }, 80); })} />;
   // 검색 칸 — 폰(MobileTools)·PC(CompanySearchBar)가 같은 값, 정렬 칩도 한 벌.
   const byCompany = listMode === "company";
-  const searchProps = { value: companyQuery, onChange: (v: string) => guardedNav(() => setCompanyQuery(v)), matchCount: byCompany ? companyItems.length : institutionVisible.length,
-    total: institutionItems.length, placeholder: byCompany ? "업체명 검색" : "기관·상품·업체 검색", unit: byCompany ? "개 항목" : "건 진행", matchUnit: byCompany ? "개 항목" : "건" };
+  const countInstitutions=(groups:typeof institutionGroups)=>new Set(groups.map(group=>group.institution)).size
+  const countLabel=byCompany?'업체 '+pair(companyItems.length,countCompanyWorks(companyItems)):
+    '기관 '+pair(countInstitutions([...institutionGroups,...longInstitutionGroups]),institutionVisible.length)
+  const searchProps = { value: companyQuery, onChange:(v:string)=>guardedNav(()=>setCompanyQuery(v)),
+    matchCount:byCompany?companyItems.length:institutionVisible.length,total:byCompany?companyItems.length:institutionVisible.length,
+    countLabel,placeholder:byCompany?'업체명 검색':'기관·상품·업체 검색' };
   const sortControl = <PaymentSortControl value={sortKey} onChange={(k) => guardedNav(() => setSortKey(k))} showSort={byCompany} />;
-  return (
-    <>
-      <div data-payment-desktop-shell className="min-[1280px]:flex min-[1280px]:h-[100dvh] min-[1280px]:min-h-0 min-[1280px]:flex-col min-[1280px]:overflow-clip">
-        <TopHeader
-          pageEmoji="💰"
-          pageTitle="실무/수납"
-        />
-        {/* PC는 페이지 셸의 남은 높이를 작업판에만 준다. 모바일은 기존 문서 스크롤을 유지한다. */}
-        <div data-payment-mobile-compact className="px-4 pb-[80px] pt-3 pc:px-0 pc:pb-6 min-[1280px]:flex min-[1280px]:min-h-0 min-[1280px]:flex-1 min-[1280px]:flex-col min-[1280px]:overflow-clip">
-        <PageContainer width="fluid" className="min-[1280px]:flex min-[1280px]:h-full min-[1280px]:min-h-0 min-[1280px]:flex-col min-[1280px]:overflow-clip">
-        {list.data && <FirstStepTourOffer tour="payment" available={allRows.length > 0}
-          alreadyDone={allRows.some((r) => [r.수납1, r.수납2, r.수납3, ...(r.추가진행 ?? [])].some((s) => (s?.수납액 ?? 0) > 0))} />}
-        <PaymentPerformanceSummary
+  const {phone,full,showFull,editing,setEditing}=useRecordView();
+  const header = <TopHeader pageEmoji="💰" pageTitle="실무/수납" />;
+  const summary=<PaymentPerformanceSummary
           rows={allRows}
           workRows={activeWorkContracts(allRows)}
           todos={allTodos.data?.todos ?? []}
@@ -359,11 +344,32 @@ export default function PaymentPage() {
           workState={activityState}
           onRetry={() => { void list.refetch(); void allTodos.refetch(); }}
           onNavigate={(row, slot) => {
-            guardedNav(() => { clearPaymentFocus(); dispatch({ type: "navigate", row, companyKey: companyKeyOfRow(allRows, row) }); });
-            scrollToPaymentSlot(row, slot);
+            if (row == null) return;
+            guardedNav(() => {
+              showFull(true); clearPaymentFocus();
+              dispatch({ type: "focusTarget", row, companyKey: companyKeyOfRow(allRows, row) });
+              scrollToPaymentSlot(row, slot);
+            });
           }}
-        />
-
+        />;
+  if(!full && (editing || (phone && !isPc && !focusPayment && !safeFocusTodoId && !list.isError && rows.length))) return <>
+    {header}
+    <MobileRecord onEditing={setEditing} companies={companyItems} todos={allTodos.data?.todos??[]} loading={list.isLoading} summary={summary}
+      save={async (record,opts)=>{if(!rows.some(r=>r.row===record.row && r.업체명===record.업체명 && r.계약일===record.계약일)) throw Error("changed");await handleSave(record,opts);await list.refetch()}}
+      full={work=>{setEditing(false);showFull(true);window.scrollTo(0,0);if(work?.row){
+        dispatch({type:"focusTarget",row:work.row,companyKey:work.contractKey});scrollToPaymentSlot(work.row,work.slot);
+      }}}/>
+  </>;
+  return (
+    <>
+      <div data-payment-desktop-shell className="min-[1280px]:flex min-[1280px]:h-[100dvh] min-[1280px]:min-h-0 min-[1280px]:flex-col min-[1280px]:overflow-clip">
+        {header}
+        <div data-payment-mobile-compact className="px-4 pb-[80px] pt-3 pc:px-0 pc:pb-6 min-[1280px]:flex min-[1280px]:min-h-0 min-[1280px]:flex-1 min-[1280px]:flex-col min-[1280px]:overflow-clip">
+        <PageContainer width="fluid" className="min-[1280px]:flex min-[1280px]:h-full min-[1280px]:min-h-0 min-[1280px]:flex-col min-[1280px]:overflow-clip">
+        {list.data && <FirstStepTourOffer tour="payment" available={allRows.length > 0}
+          alreadyDone={allRows.some((r) => [r.수납1, r.수납2, r.수납3, ...(r.추가진행 ?? [])].some((s) => (s?.수납액 ?? 0) > 0))} />}
+        {phone && rows.length>0 && <button className="rawback" onClick={()=>guardedNav(()=>{clearPaymentFocus();setCompanyQuery("");showFull(false);window.scrollTo(0,0)})}>← 간편 기록으로 돌아가기</button>}
+        {summary}
         {isPc ? <DriveLinkBar /> : <MobileTools {...searchProps} onNews={() => guardedNav(() => router.push("/payment/news"))} />}
         {/* 업체 검색·정렬: PC 는 아래 작업판과 같은 칸 나눔 — 검색은 목록 칸 폭(업체/진행기관 상자와 양끝 맞춤),
             정렬 칩은 오른쪽 상세(2뎁스) 상자 왼쪽 끝에서 시작(belie 2026-12-06). 목록 칸을 끌어 넓히면 함께 움직인다. 모바일은 기존 순서. */}
@@ -400,12 +406,12 @@ export default function PaymentPage() {
                 selectedKey={selectedCompany?.key ?? null} onSelect={selectCompany}
                 highlight={companyQuery} arrivalRow={arrivalRow}
                 courseStartISO={courseStartISO}
-              />}<LongTermFold count={longCompanyItems.length} open={longTermOpen} onToggle={toggleLongTerm}><ContractListTable grants={grants}
+              />}<LongTermFold count={longCompanyItems.length} summary={pair(longCompanyItems.length,countCompanyWorks(longCompanyItems))} open={longTermOpen} onToggle={toggleLongTerm}><ContractListTable grants={grants}
                 items={longCompanyItems} startIndex={activeCompanyItems.length} activityState={activityState}
                 selectedKey={selectedCompany?.key ?? null} onSelect={selectCompany}
                 highlight={companyQuery} courseStartISO={courseStartISO} arrivalRow={arrivalRow}
               /></LongTermFold></> : <><InstitutionWorkList groups={institutionGroups} selectedKey={selectedWork?.key ?? null} onSelect={selectWork} />
-              <LongTermFold label="장기관리 진행건" unit="건" count={longInstitutionCount} open={longTermOpen} onToggle={toggleLongTerm}><InstitutionWorkList groups={longInstitutionGroups} selectedKey={selectedWork?.key ?? null} onSelect={selectWork} /></LongTermFold></>}
+              <LongTermFold summary={pair(countInstitutions(longInstitutionGroups),longInstitutionCount)} label="장기관리 기관" unit="건" count={longInstitutionCount} open={longTermOpen} onToggle={toggleLongTerm}><InstitutionWorkList groups={longInstitutionGroups} selectedKey={selectedWork?.key ?? null} onSelect={selectWork} /></LongTermFold></>}
               {archivedRows.length > 0 && <div className="px-2 pt-2"><TerminationArchive contracts={archivedRows} /></div>}
               </div>
             </div>
@@ -457,7 +463,7 @@ export default function PaymentPage() {
                 activityState={activityState}
                 detailExpanded={mobileDetailExpanded} onToggleDetail={() => dispatch({ type: "toggleDetail" })}
                 renderDetail={mobileWorkDetail} />;
-              return long ? <LongTermFold key="long" label="장기관리 진행건" unit="건" count={longInstitutionCount} open={longTermOpen} onToggle={toggleLongTerm}>{list}</LongTermFold> : list;
+              return long ? <LongTermFold key="long" summary={pair(countInstitutions(longInstitutionGroups),longInstitutionCount)} label="장기관리 기관" unit="건" count={longInstitutionCount} open={longTermOpen} onToggle={toggleLongTerm}>{list}</LongTermFold> : list;
             })}</> : <>{([[activeCompanyItems, false], [longCompanyItems, true]] as const).map(([items, long]) => {
               const list = <ContractListTable key={String(long)} grants={grants}
                 items={items} startIndex={long ? activeCompanyItems.length : 0} selectedKey={selectedCompanyKey} onSelect={selectCompany}
@@ -465,7 +471,7 @@ export default function PaymentPage() {
                 onToggleDetail={() => dispatch({ type: "toggleDetail" })}
                 highlight={companyQuery} courseStartISO={courseStartISO} arrivalRow={arrivalRow}
                 renderDetail={mobileCompanyDetail} />;
-              return long ? <LongTermFold key="long" count={longCompanyItems.length} open={longTermOpen} onToggle={toggleLongTerm}>{list}</LongTermFold> : items.length > 0 && list;
+              return long ? <LongTermFold key="long" summary={pair(longCompanyItems.length,countCompanyWorks(longCompanyItems))} count={longCompanyItems.length} open={longTermOpen} onToggle={toggleLongTerm}>{list}</LongTermFold> : items.length > 0 && list;
             })}</>}
           </div>
         )}

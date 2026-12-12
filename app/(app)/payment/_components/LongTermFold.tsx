@@ -20,8 +20,9 @@ export function usePaymentLongTermOpen(): [boolean, (open: boolean) => void] {
   return [open, set];
 }
 
-export default function LongTermFold({ count, open, onToggle, unit = "곳", label = "장기관리 업체", children }: {
+export default function LongTermFold({ count, summary, open, onToggle, unit = "곳", label = "장기관리 업체", children }: {
   count: number;
+  summary?: string;
   open: boolean;
   onToggle: () => void;
   unit?: string;
@@ -33,7 +34,7 @@ export default function LongTermFold({ count, open, onToggle, unit = "곳", labe
     <div data-payment-long-term-fold className="px-2 pb-2">
       <button type="button" onClick={onToggle} aria-expanded={open}
         className="flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 text-left text-xs font-semibold text-amber-900 hover:bg-amber-100/80">
-        <span>{label} <b className="tabular-nums">{count}</b>{unit}</span>
+        <span>{label} <b className="tabular-nums">{summary ?? (count+unit)}</b></span>
         <DisclosureChevron open={open} />
       </button>
       {open && <div className="-mx-2">{children}</div>}

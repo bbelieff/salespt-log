@@ -34,4 +34,202 @@ body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-call-existing{margin-top:1
 body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-call-step .dbs-call-notice{font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-body)}
 @media(max-width:650px){body.db-sheet-route .sheet-overlay:has(.sheet-dialog.adaptive-dialog.ai-add){padding:16px!important;align-items:center}body.db-sheet-route .sheet-dialog.adaptive-dialog.ai-add{width:100%;height:auto;max-height:calc(100dvh - 32px);border-radius:16px;border:1px solid var(--ui-border)}body.db-sheet-route .sheet-dialog.adaptive-dialog.ai-add .ai-body{flex:0 1 auto}}
 /* ① 공통 3칸 상자 + 스포트라이트(2026-11-10 belie 「키노트하듯 음영으로」). 음영은 .ai-body 안에서만(머리·발 버튼은 밝게). */
-body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common{display:block;margin:0 0 14px;padding:12px 14px 14px;border:1px solid var(--ui-border);border-radius:12px;background:var(--ui-surface)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common legend{padding:0 6px;font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700;color:var(--ui-text)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-hint{margin:0 0 10px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-muted)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label,body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label:nth-child(2){display:grid;gap:5px;width:auto;font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:600;color:var(--ui-text)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label>span{display:flex;align-items:center;gap:6px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label b{font-size:calc(max(11, var(--ui-fs-floor, 0)) * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700;color:var(--ui-amber-800);background:var(--ui-amber-100);padding:1px 6px;border-radius:999px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common{min-width:0}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields>label{min-width:0}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields>label>:not(span):not(small),body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields .sheet-input{width:100%;max-width:100%;box-sizing:border-box;min-width:0!important;min-height:40px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label.need .sheet-input{border:2px solid var(--ui-amber-500)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-need,body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-ok{display:inline-flex;align-items:center;gap:3px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:500}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-need{color:var(--ui-amber-800)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-ok{color:var(--ui-green-750)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common.ai-spot{border:2px solid var(--ui-amber-500);background:var(--ui-amber-50)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-body{position:relative}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot{position:relative;z-index:2;box-shadow:0 0 0 3000px var(--ui-scrim);border-radius:12px;transition:box-shadow .2s ease}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table-zone.ai-spot{background:var(--ui-surface);padding:10px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table-zone.ai-spot .ai-table-wrap{max-height:340px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-dim{opacity:.4}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--ui-surface);font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-muted)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table-zone .ai-spot-note{margin:0 0 10px;padding:0}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-note strong{color:var(--ui-text)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-dots{display:inline-flex;gap:4px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-dots i{width:8px;height:6px;border-radius:3px;background:var(--ui-border-strong)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-dots i.on{width:22px;background:var(--ui-amber-700)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-dots i.done{background:var(--ui-green-750)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-same-col{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-amber-900)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-go-spot{display:inline-block;margin-top:4px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700;color:var(--ui-amber-800);min-height:32px}@media (prefers-reduced-motion:reduce){body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot{transition:none}}@media(max-width:650px){body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields{grid-template-columns:1fr}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields .sheet-input{min-height:44px!important;font-size:calc(16 * var(--app-px, 1px) * var(--font-scale, 1))!important}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common{display:block}}
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common{display:block;margin:0 0 14px;padding:12px 14px 14px;border:1px solid var(--ui-border);border-radius:12px;background:var(--ui-surface)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common legend{padding:0 6px;font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700;color:var(--ui-text)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-hint{margin:0 0 10px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-muted)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label,body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label:nth-child(2){display:grid;gap:5px;width:auto;font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:600;color:var(--ui-text)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label>span{display:flex;align-items:center;gap:6px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label b{font-size:calc(max(11, var(--ui-fs-floor, 0)) * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700;color:var(--ui-amber-800);background:var(--ui-amber-100);padding:1px 6px;border-radius:999px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common{min-width:0}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields>label{min-width:0}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields>label>:not(span):not(small),body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields .sheet-input{width:100%;max-width:100%;box-sizing:border-box;min-width:0!important;min-height:40px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields label.need .sheet-input{border:2px solid var(--ui-amber-500)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-need,body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-ok{display:inline-flex;align-items:center;gap:3px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:500}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-need{color:var(--ui-amber-800)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-ok{color:var(--ui-green-750)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-body{position:relative}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table-zone.ai-spot{background:var(--ui-surface);padding:10px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table-zone.ai-spot .ai-table-wrap{max-height:340px}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-dim{opacity:.4}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--ui-surface);font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-muted)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table-zone .ai-spot-note{margin:0 0 10px;padding:0}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-spot-note strong{color:var(--ui-text)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-same-col{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-amber-900)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-go-spot{display:inline-block;margin-top:4px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700;color:var(--ui-amber-800);min-height:32px}@media (prefers-reduced-motion:reduce){}@media(max-width:650px){body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields{grid-template-columns:1fr}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common-fields .sheet-input{min-height:44px!important;font-size:calc(16 * var(--app-px, 1px) * var(--font-scale, 1))!important}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common{display:block}}
+/* DB 추가 — 제목은 경계선 위에 걸치지 않고 공통 입력부 안에 둔다. */
+body.db-sheet-route .sheet-dialog.adaptive-dialog{
+ &:focus{outline:none}
+ & .ai-body{overscroll-behavior:contain;scroll-padding-block:12px}
+ & .ai-heading{min-width:0}
+ & .ai-head .ai-heading h2{font-size:calc(18 * var(--app-px, 1px) * var(--font-scale, 1));line-height:1.45;letter-spacing:-.03em;word-break:keep-all;margin:0}
+ & .ai-heading .ai-icon{display:none}
+ & .ai-head{gap:8px;padding:10px 18px}
+ & .ai-table .ai-warning{font-weight:500;color:var(--ui-text-subtle);background:none}
+ & .ai-close{flex:none;min-width:42px;min-height:42px}
+ & .ai-spot{box-shadow:none;transition:none;z-index:auto}
+ & .ai-common,& .ai-common.ai-spot{border:none;background:transparent;border-radius:0;margin:0 0 14px;padding:0 0 18px;border-bottom:1px solid var(--ui-border)}
+ & .ai-common #db-common-title{font-size:calc(16 * var(--app-px, 1px) * var(--font-scale, 1));line-height:1.5;font-weight:700;color:var(--ui-slate-800);margin:0 0 12px;letter-spacing:-.03em;word-break:keep-all}
+ & .ai-common .ai-common-fields{gap:14px}
+ & .ai-common .ai-common-fields label>span{font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:550;color:var(--ui-text-body)}
+ & .ai-common .ai-common-fields label b{color:var(--ui-text-subtle);font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:450;padding:0;background:none}
+ & .ai-common .ai-common-fields label .sheet-input,& .ai-common .ai-common-fields label.need .sheet-input{border:1px solid var(--ui-border-strong);background:white;color:var(--ui-slate-800);box-shadow:none;font-weight:450}
+ & .ai-common .ai-common-fields label .sheet-input:focus-within{border-color:var(--ui-accent-strong);outline:2px solid var(--ui-blue-300);outline-offset:1px}
+ & .ai-common .ai-common-fields label .sheet-input::placeholder{color:var(--ui-text-subtle)}
+ & .ai-footer .db-missing-info{display:block;min-width:0}
+ & .ai-footer .db-missing-info .ai-go-spot{font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-blue-800);font-weight:600;min-height:36px;padding:4px 0;margin:0;white-space:normal;word-break:keep-all}
+ & .ai-footer>span{color:var(--ui-text-subtle);font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1))}
+ & .ai-footer .sheet-btn.primary:disabled{background:var(--ui-notion-blue-bg);color:var(--ui-text-subtle);border-color:transparent;opacity:1}
+ & .ai-summary .ai-good{color:var(--ui-emerald-800);background:none;font-weight:500}
+ & .ai-spot-note{color:var(--ui-text-muted);background:transparent;padding:0;font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1))}
+ & .ai-source-bar{min-width:0;flex-wrap:wrap;color:var(--ui-text-subtle)}
+ & .ai-source-bar .ai-neutral{padding:0;background:transparent;color:var(--ui-text-subtle);font-weight:400}
+ & .ai-source-bar .sheet-text-btn{color:var(--ui-text-muted);font-weight:500}
+ & .ai-source-bar>span:first-child{min-width:0;overflow-wrap:anywhere}
+ & .ai-summary strong{font-weight:600}
+}
+@media(max-width:767px){
+ body.db-sheet-route .sheet-dialog.adaptive-dialog{
+  & .ai-source-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;margin:0 0 12px;padding:0 0 6px;border-bottom:1px solid var(--ui-border)}
+  & .ai-source-bar .sheet-text-btn{min-height:36px}
+  & .ai-source-bar>span:first-child{max-width:100%;font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1))}
+  & .ai-source-bar>span:nth-child(2){flex:1 0 auto}
+  & .ai-source-bar > .ai-neutral{justify-self:end}
+  & .ai-source-bar>button:nth-child(3){margin:0;justify-self:start}
+  & .ai-source-bar>button:last-child{justify-self:end;margin:0}
+  & .ai-source-bar>span:first-child{width:auto;flex:none}
+  & .ai-source-bar svg{flex:none}
+  & .ai-source-bar .sheet-text-btn{font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));justify-content:flex-start}
+  & .ai-footer .sheet-btn{min-height:44px}
+  & .ai-head{padding:6px 12px 6px 16px}
+  & .ai-common .ai-common-fields{grid-template-columns:minmax(0,1fr)}
+  & .ai-footer{padding:10px 14px max(12px,env(safe-area-inset-bottom));row-gap:5px}
+ }
+}
+
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table .ai-warning:empty{display:none}
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-common .custom-date-display .text-slate-400{color:var(--ui-text-subtle)}
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-footer button.sheet-btn{min-height:44px!important}
+
+.db-inflow-label{display:none}
+@media(max-width:767px){
+body.db-sheet-route .sheet-dialog.adaptive-dialog{
+ & .ai-body{scroll-padding-bottom:20px;padding-bottom:20px}
+ & .ai-common{padding-bottom:14px;margin-bottom:12px}
+ & .ai-common .ai-common-fields{gap:9px}
+ & .ai-common #db-common-title{margin-bottom:9px}
+ & .ai-common .ai-common-fields>label{grid-template-columns:91px minmax(0,1fr);align-items:center;gap:6px}
+ & .ai-common .ai-common-fields>label>span{gap:5px}
+ & .ai-summary{margin:10px 0 8px;align-items:center}
+ & .ai-summary strong{color:var(--ui-slate-800);font-size:calc(16 * var(--app-px, 1px) * var(--font-scale, 1));line-height:24px;letter-spacing:-.03em;font-weight:700}
+ & .ai-table-zone.ai-spot{padding:0}
+ & .ai-table-zone .ai-table-wrap,& .ai-table-zone.ai-spot .ai-table-wrap{overflow:visible;max-height:none;border:0}
+ & .ai-table tbody tr:not(.ai-answer-row){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto;gap:0;background:white;border:1px solid var(--ui-border-strong);border-radius:12px;padding:0;margin:0 0 14px;opacity:1;scroll-margin-block:12px}
+ & .ai-table tbody tr:not(.ai-answer-row)>td{position:static;min-width:0;height:auto;border:0;padding:0}
+ & .ai-table tr:not(.ai-answer-row)>td.ai-select,& .ai-table tr:not(.ai-answer-row)>td.db-inflow-cell{display:flex;grid-row:1;background:var(--ui-indigo-50);border-bottom:1px solid var(--ui-slate-150);align-items:center}
+ & .ai-table tr:not(.ai-answer-row)>td.ai-select{grid-column:1;border-top-left-radius:11px}
+ & .ai-table tr:not(.ai-answer-row)>td.db-inflow-cell{grid-column:2;border-top-right-radius:11px}
+ & .ai-table tr:not(.ai-answer-row)>td.db-inflow-cell:before,& .db-inflow-state,& .ai-select:before{display:none}
+ & .ai-table .db-pick,& .ai-table .ai-inflow{width:100%;display:flex;align-items:center;min-height:45px;gap:7px;padding:0 12px;cursor:pointer;white-space:nowrap}
+ & .ai-table .ai-inflow{justify-content:flex-end}
+ & .ai-table .db-inflow-label,& .ai-table .ai-row-index{display:inline;font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:600;color:var(--ui-text-body);letter-spacing:-.02em}
+ & .ai-table tr.ai-excluded .db-inflow-label{color:var(--ui-text-subtle)}
+ & .ai-table label input[type=checkbox]{accent-color:var(--ui-accent-strong);width:17px;height:17px;flex:none;margin:0}
+ & .ai-table tr:not(.ai-answer-row)>td.db-value{display:grid;align-items:center;grid-template-columns:73px minmax(0,1fr);grid-column:1/-1;min-height:44px;margin:0 12px}
+ & .ai-table tr:not(.ai-answer-row)>td.db-value+.db-value{border-top:1px solid var(--ui-border)}
+ & .ai-table tr:not(.ai-answer-row)>td.db-value:before{display:block;content:attr(data-label);font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-muted);font-weight:500;line-height:1.5;padding:0;margin:0}
+ & .ai-table .db-value .ai-cell{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:42px;border:1px solid transparent;padding:9px 5px;color:var(--ui-slate-800);letter-spacing:-.02em;font-size:calc(16 * var(--app-px, 1px) * var(--font-scale, 1));line-height:22px;background:transparent;text-align:left;scroll-margin-block:20px}
+ & .ai-table .db-value textarea.ai-cell{font-weight:600;field-sizing:content;resize:none;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all}
+ & .ai-table .db-value input:is([type=tel],[type=date]){font-variant-numeric:tabular-nums}
+ & .ai-table .db-value .ai-cell:focus{border-color:var(--ui-accent-strong);background:var(--ui-blue-25);outline:2px solid var(--ui-indigo-200);outline-offset:-1px}
+ & .ai-table .db-value .ai-normalized{grid-column:2}
+ & .ai-table tr:not(.ai-answer-row)>td.ai-review-cell{grid-column:1/-1;display:flex;min-height:0;gap:6px;flex-wrap:wrap}
+ & .ai-table tr:not(.ai-answer-row)>td.ai-review-cell:has(>button,>span:not(:empty)){border-top:1px solid var(--ui-border);margin:0 12px;padding:9px 0}
+ & .ai-options{margin:0 0 12px;gap:8px}
+ & .ai-footer{background:var(--ui-surface-subtle);border-top:1px solid var(--ui-border-strong);box-shadow:0 -3px 10px rgb(35 57 89 / 0.03);padding:10px 14px max(12px,env(safe-area-inset-bottom))}
+ & .db-total{font-variant-numeric:tabular-nums;display:inline-flex;align-items:baseline;gap:5px;color:var(--ui-text-muted)}
+ & .db-total b{color:var(--ui-slate-800)}
+ & .db-total>span{margin:0 3px}
+}}
+@media(max-width:355px){
+body.db-sheet-route .sheet-dialog.adaptive-dialog{
+ & .ai-common .ai-common-fields>label{grid-template-columns:81px minmax(0,1fr)}
+ & .ai-table .db-pick,& .ai-table .ai-inflow{padding-inline:9px;gap:5px}
+ & .ai-common .ai-common-fields label>span{font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1))}
+ & .ai-table tr:not(.ai-answer-row)>td.db-value{grid-template-columns:62px minmax(0,1fr);margin-inline:9px}
+}}
+
+@media(max-width:767px) and (max-height:700px){
+ body.db-sheet-route .sheet-dialog.adaptive-dialog{
+ & .ai-common .ai-common-fields{gap:5px}
+ & .ai-common #db-common-title{margin-bottom:5px}
+ & .ai-common{padding-bottom:8px;margin-bottom:6px}
+ & .ai-summary{margin:6px 0}
+ & .ai-footer{padding-block:5px max(6px,env(safe-area-inset-bottom));row-gap:1px}
+ & .ai-head{padding-block:3px}
+ }
+}
+
+#payment-desktop-count{font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));line-height:1.6;font-weight:650;color:var(--ui-blue-900);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;letter-spacing:-.015em}
+div:has(>input[aria-describedby="payment-desktop-count"]){flex-wrap:wrap;row-gap:3px}
+input[aria-describedby="payment-desktop-count"]{min-width:62px!important}
+input[aria-describedby="payment-desktop-count"]::placeholder{color:var(--ui-text-subtle)}
+div:has(>input[aria-describedby="payment-desktop-count"]):focus-within{outline:2px solid var(--ui-accent-bright);outline-offset:3px;border-radius:4px}
+
+/* DB 추가 — PC 표에서 고객 정보와 두 선택 항목을 구분 */
+body.db-sheet-route .sheet-dialog.adaptive-dialog .db-ready{color:var(--ui-text-muted);font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));line-height:1.5}
+body.db-sheet-route .sheet-dialog.adaptive-dialog .db-ready:empty{display:none}
+body.db-sheet-route .sheet-dialog.adaptive-dialog #ai-source::placeholder{color:var(--ui-text-subtle)}
+@media(min-width:768px){
+ body.db-sheet-route .sheet-dialog.adaptive-dialog{
+  & .ai-body{overscroll-behavior:contain;scroll-padding-block:58px 20px;scrollbar-gutter:stable}
+  & .ai-head{padding:13px 22px}
+  & .ai-heading #adaptive-title{font-size:calc(20 * var(--app-px, 1px) * var(--font-scale, 1));letter-spacing:-.03em}
+  & .ai-common .ai-common-fields label .sheet-input{font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));min-height:42px}
+  & .ai-source-bar{margin-bottom:18px}
+  & .ai-source-bar > .ai-neutral{padding-left:12px;border-left:1px solid var(--ui-slate-150);border-radius:0}
+  & .ai-source-bar .sheet-text-btn{padding:4px 6px;color:var(--ui-blue-800)}
+  & .ai-summary{margin:15px 0 10px}
+  & .ai-summary strong{font-size:calc(16 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700;letter-spacing:-.03em}
+  & .ai-table-zone,& .ai-table-zone.ai-spot{padding:0;overflow:visible;scroll-margin-top:4px}
+  & .ai-table-zone .ai-table-wrap,& .ai-table-zone.ai-spot .ai-table-wrap{max-height:none;overflow:visible;border:none}
+  & .ai-table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+  & .ai-table thead{position:sticky;top:-1px;z-index:3}
+  & .ai-table thead th{height:44px;padding:0 7px;background:var(--ui-indigo-50);color:var(--ui-text-body);font-weight:650;font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));letter-spacing:-.02em;vertical-align:middle;border-block:1px solid var(--ui-slate-150);white-space:nowrap}
+  & .ai-table thead th:first-child{width:10%;border-radius:10px 0 0 0;border-left:1px solid var(--ui-slate-150)}
+  & .ai-table thead th:nth-child(2){width:auto}
+  & .ai-table thead th:nth-child(3){width:12%}
+  & .ai-table thead th:nth-child(4){width:16%}
+  & .ai-table thead th:nth-child(5){width:16%}
+  & .ai-table thead th:nth-child(6){width:12%}
+  & .ai-table thead th:last-child{width:13%;border-radius:0 10px 0 0;border-right:1px solid var(--ui-slate-150)}
+  & .ai-table:not(:has(.ai-review-cell :is(button,span:not(:empty)))) :is(.db-review-head,.ai-review-cell){display:none}
+  & .ai-table tbody tr:not(.ai-answer-row)>td{vertical-align:middle;padding:8px 6px;border-bottom:1px solid var(--ui-border);background:white;height:auto}
+  & .ai-table tbody tr:not(.ai-answer-row)>td:first-child{border-left:1px solid var(--ui-border)}
+  & .ai-table tbody tr:not(.ai-answer-row)>td:last-child{border-right:1px solid var(--ui-border)}
+  & .ai-table tbody tr:last-child>td:first-child{border-bottom-left-radius:10px}
+  & .ai-table tbody tr:last-child>td:last-child{border-bottom-right-radius:10px}
+  & .ai-table tbody tr:not(.ai-answer-row):focus-within>td{background:var(--ui-blue-25)}
+  & .ai-table .db-value .ai-cell{display:block;box-sizing:border-box;border-radius:7px;min-height:38px;height:auto;line-height:20px;font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:450;color:var(--ui-slate-800);border:1px solid var(--ui-border-strong);background:var(--ui-surface);padding:8px 9px;letter-spacing:-.015em;scroll-margin:8px 0;max-width:100%;min-width:0;font-variant-numeric:tabular-nums}
+  & .ai-table .db-value textarea.ai-cell{resize:none;field-sizing:content;overflow-wrap:anywhere;white-space:pre-wrap;word-break:keep-all;font-weight:550;font-family:inherit}
+  & .ai-table .db-value .ai-cell:focus{outline:2px solid var(--ui-blue-200);outline-offset:1px;border-color:var(--ui-accent-strong)}
+  & .ai-table .db-value .ai-cell:hover:not(:focus){border-color:var(--ui-green-250)}
+  & .ai-table .db-value .ai-cell::placeholder{color:var(--ui-text-subtle)}
+  & .ai-table .db-mark-all,& .ai-table .ai-inflow,& .ai-table .db-pick{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;cursor:pointer;padding:0;margin:0}
+  & .ai-table .db-mark-all:not(:has(input)){cursor:default}
+  & .ai-table input[type=checkbox]{width:17px;height:17px;flex:none;cursor:pointer;accent-color:var(--ui-accent-strong);margin:0}
+  & .ai-table input[type=checkbox]:focus-visible{outline:2px solid var(--ui-accent-strong);outline-offset:3px}
+  & .ai-table .ai-excluded{opacity:1}
+  & .ai-table tbody tr.ai-excluded:not(.ai-answer-row)>td{background:var(--ui-surface-muted)}
+  & .ai-table .ai-excluded .db-value .ai-cell{background:transparent;color:var(--ui-text-subtle);border-color:var(--ui-slate-150)}
+  & .ai-table .ai-review-cell{overflow-wrap:anywhere}
+  & .ai-table .ai-review-cell .ai-question{max-width:100%;white-space:normal}
+  & .ai-options .db-mobile-inflow-all{display:none}
+  & .ai-footer .sheet-btn{min-width:82px}
+  & .ai-footer .sheet-btn.primary{min-width:141px;font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1))}
+  & .db-total{font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));font-variant-numeric:tabular-nums}
+  & .db-total b{color:var(--ui-slate-800)}
+  & .ai-footer{background:var(--ui-blue-25);border-top:1px solid var(--ui-slate-150)}
+  & .ai-footer .db-missing-info .ai-go-spot{min-height:30px}
+  & #ai-source{min-height:78px;line-height:1.55;font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1))}
+ }
+}
+@media(min-width:768px) and (max-width:1060px){
+ body.db-sheet-route .sheet-dialog.adaptive-dialog{
+  & .ai-table thead th{font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));padding-inline:3px}
+  & .ai-table thead th:first-child{width:11%}
+  & .ai-table thead th:nth-child(4){width:17%}
+  & .ai-table thead th:nth-child(5){width:18%}
+  & .ai-table thead th:last-child{width:14%}
+  & .ai-table tbody tr:not(.ai-answer-row)>td{padding-inline:3px}
+  & .ai-table .db-value .ai-cell{font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));padding-inline:4px}
+  & .ai-table .db-mark-all{gap:3px;white-space:normal;word-break:keep-all}
+ }
+}
+@media(min-width:768px){body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table thead{top:-16px!important;box-shadow:0 1px 2px rgb(33 65 98 / 0.04)}body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table thead th{position:static;}}
+
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table tr.ai-excluded .ai-review-cell .ai-warning{display:none}
+@media(min-width:768px){
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-table:not(:has(.ai-review-cell button,tr:not(.ai-excluded) .ai-review-cell span:not(:empty))) :is(.db-review-head,.ai-review-cell){display:none}
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-summary{margin-bottom:14px}
+}
+
+body.db-sheet-route .sheet-dialog.adaptive-dialog .db-date .custom-date-wrapper{width:100%;min-width:0;justify-content:flex-start;padding-inline:6px;border-color:var(--ui-border-strong);background:var(--ui-surface)}

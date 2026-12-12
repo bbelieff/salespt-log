@@ -136,7 +136,7 @@ export default function TrainerAssignCard({
       } ${isDragging ? "opacity-50 ring-2 ring-indigo-300" : ""}`}
     >
       <div
-        className={`flex items-center gap-3 border-l-4 border-indigo-500 px-4 py-3 ${
+        className={`plan-trainer flex items-center gap-3 border-l-4 border-indigo-500 px-4 py-3 ${
           open ? "bg-white" : "bg-slate-50"
         } hover:bg-slate-100`}
       >

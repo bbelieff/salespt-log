@@ -22,16 +22,16 @@ const spot=()=>host.querySelector('.ai-spot');
 
 it('lights the common box first, marks the empty required fields, and clears once they are filled',async()=>{
  await open('사업자명\t대표자\t전화번호\n합성달빛공방\t김가상\t01000002001\n합성온유상사\t이가상\t01000002002');
- expect(spot()?.matches('fieldset.ai-common')).toBe(true);
- expect(spot()!.textContent).toContain('1 / 3');
- expect(host.querySelector('fieldset.ai-common legend')!.textContent).toContain('먼저 정해 주세요');
- expect(host.querySelector('fieldset.ai-common')!.textContent).not.toContain('비어 있어요');
- expect(host.querySelectorAll('fieldset.ai-common label.need')).toHaveLength(2);
- expect(host.querySelector('footer')!.textContent).toContain('확인할 곳으로');
+ expect(spot()?.matches('.ai-common[role=group]')).toBe(true);
+ expect(spot()!.getAttribute('aria-labelledby')).toBe('db-common-title');
+ expect(host.querySelector('.ai-common #db-common-title')!.textContent).toBe('공통 정보');
+ expect(host.querySelector('.ai-common[role=group]')!.textContent).not.toContain('비어 있어요');
+ expect(host.querySelectorAll('.ai-common[role=group] label.need')).toHaveLength(2);
+ expect(host.querySelector('footer')!.textContent).toContain('공급처 · 유입일 입력하기');
  fill('[aria-label="가져오기 공급처"]','합성 공급처');pickDate(host.querySelector('[aria-label="빈 유입일 채우기"]')!,'2026-10-21');
  expect(spot()).toBeNull();
  expect(button('선택한 2건 추가').disabled).toBe(false);
- expect(host.querySelector('footer')!.textContent).not.toContain('확인할 곳으로');
+ expect(host.querySelector('footer')!.textContent).not.toContain('공급처 · 유입일 입력하기');
 });
 
 it('moves the light to the table for yellow cells and applies one answer to the same column',async()=>{
@@ -40,7 +40,7 @@ it('moves the light to the table for yellow cells and applies one answer to the 
  await open(`${headings}\n${row(1)}\n${row(2)}`);
  fill('[aria-label="가져오기 공급처"]','합성 공급처');
  expect(spot()?.classList.contains('ai-table-zone')).toBe(true);
- expect(spot()!.textContent).toContain('2 / 3');
+ expect(spot()!.textContent).toContain('확인할 항목이 있는 행 2건');
  expect(button('선택한 2건 추가').disabled).toBe(true);
  act(()=>button('1234500001').click());
  expect(host.textContent).toContain('같은 열의 나머지 줄에도 똑같이 적용');

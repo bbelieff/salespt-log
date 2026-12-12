@@ -76,7 +76,7 @@ export default function CohortMgmtPanel({
   return (
     <main className="min-h-dvh bg-slate-50">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-6 py-4">
-        <div className="mx-auto flex max-w-3xl pc:max-w-5xl items-center justify-between gap-3">
+        <div className="plan-cohort mx-auto flex max-w-3xl pc:max-w-5xl items-center justify-between gap-3">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-red-600">
               {viewOnly ? "관리부서 · 기수 조회" : "Master · 기수 관리"}
