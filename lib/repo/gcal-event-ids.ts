@@ -34,6 +34,7 @@ import { isSheetDetached } from "./sheet-detach";
 import {
   backfillGcalMapIfAbsent,
   keepOnlyMarkersInDb,
+  listUserEventIdsInDb,
   readGcalMapFromDb,
   readGcalMapsFromDbBatch,
   tombstoneAllInDb,
@@ -383,4 +384,17 @@ export async function keepOnlyMarkers(
     if (!dbEnabled()) throw e;
     warnNonFatal("시트 미러 실패 — keepOnlyMarkers(DB 정본은 저장됨)", e);
   }
+}
+
+/**
+ * 이 사용자가 이 번호에 올린 실제 이벤트 전부 — 캘린더를 바꿀 때 옮기기용(gcal 개선 1b).
+ * DB 정본만 본다(2026-08 BBE-62 이후 쓰인 맵은 전부 DB 에 있고, 그 전 시트 전용 키는 읽힐 때마다
+ * DB 로 옮겨졌다). DB 없는 환경은 빈 목록 — 옮길 수 없으니 호출부가 다시 올리기로 메운다.
+ */
+export async function listUserEventIds(
+  spreadsheetId: string,
+  email: string,
+): Promise<{ kind: GcalEventKind; itemId: string; eventId: string }[]> {
+  if (!dbEnabled()) return [];
+  return listUserEventIdsInDb(spreadsheetId, email);
 }

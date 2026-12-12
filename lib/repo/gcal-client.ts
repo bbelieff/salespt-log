@@ -109,6 +109,26 @@ export async function patchEvent(
   }
 }
 
+/** 이벤트를 다른 캘린더로 옮긴다(eventId 유지). 이미 없으면(404/410) false. */
+export async function moveEvent(
+  refreshToken: string,
+  fromCalendarId: string,
+  eventId: string,
+  toCalendarId: string,
+): Promise<boolean> {
+  try {
+    await calendarClient(refreshToken).events.move({
+      calendarId: fromCalendarId,
+      eventId,
+      destination: toCalendarId,
+    });
+    return true;
+  } catch (e) {
+    if (isGone(e)) return false;
+    throw e;
+  }
+}
+
 /** 이벤트 삭제. 이미 없으면 무해(성공 간주). */
 export async function deleteEvent(
   refreshToken: string,

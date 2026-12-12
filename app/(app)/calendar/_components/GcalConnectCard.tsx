@@ -67,8 +67,18 @@ export default function GcalConnectCard({ collapsed = false }: { collapsed?: boo
     setBusy(true);
     const res = await fetch("/api/gcal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { settings?: Settings };
-      setState((s) => (s && data.settings ? { ...s, settings: data.settings } : s));
+      const data = (await res.json().catch(() => ({}))) as { settings?: Settings & { moved?: number } };
+      if (data.settings) {
+        const { moved, ...settings } = data.settings;
+        setState((s) => (s ? { ...s, settings } : s));
+        if (moved) {
+          setToast(`일정 ${moved}개를 새 캘린더로 옮겼어요`);
+          setTimeout(() => setToast(null), 3500);
+        }
+      }
+    } else if (body.calendarId !== undefined) {
+      setToast("캘린더를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요");
+      setTimeout(() => setToast(null), 3500);
     }
     setBusy(false);
   };
