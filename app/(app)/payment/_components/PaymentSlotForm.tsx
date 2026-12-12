@@ -11,7 +11,7 @@
 
 import DisclosureChevron from '@/components/ui/DisclosureChevron';
 import { useEffect, useId, useState } from "react";
-import { HALTED_PROGRESS, WAITING_PROGRESS, type ContractPayment, type PaymentSlot, type Progress, type Todo } from "@/types";
+import { HALTED_PROGRESS, WAITING_PROGRESS, PaymentSlot, type ContractPayment, type Progress, type Todo } from "@/types";
 import MoneyInput from "@/components/ui/MoneyInput";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 import { formatMoneyInput, formatWon } from "@/lib/format/money";
@@ -19,7 +19,8 @@ import TodoSection from "./TodoSection";
 import ProgressWaitFields, { WaitBadge } from "./ProgressWaitFields";
 import { sameInstitution } from "@/util/institution-match";
 import { todoSlotOf } from "@/lib/analytics/todo-slot";
-import type { SlotSource } from "@/lib/analytics/contract-slots";
+import { slotHasData, type SlotSource } from "@/lib/analytics/contract-slots";
+import SlotDeleteConfirmModal from "./SlotDeleteConfirmModal";
 import WorkActivityBadge from "./WorkActivityBadge";
 import { activityLabel } from "../_lib/institution-view";
 import { activityTodayISO } from "../_lib/payment-progress";
@@ -127,6 +128,12 @@ export default function PaymentSlotForm({
   const halted = slot.진행률 === HALTED_PROGRESS;
   const waiting = slot.진행률 === WAITING_PROGRESS;
   const [open, setOpen] = useState(autoOpen);
+  // 승인·수납 칸은 돈이 나오기 전엔 의미가 없다(belie 2026-12-12) — 진행률 100% 이거나 돈 값이 하나라도 있으면 보이고, 그 전엔 「＋ 승인·수납 적기」로 연다.
+  const [moneyOpen, setMoneyOpen] = useState(false);
+  const [resetAsk, setResetAsk] = useState(false);
+  // 진행건 초기화(belie 2026-12-12) — 칸만 비우고 진행건·할 일 기록은 남긴다. 적힌 게 없으면 버튼도 없다.
+  const resettable = slotHasData(slot);
+  const showMoney = moneyOpen || pct >= 100 || slot.승인금액 > 0 || slot.수납액 > 0 || !!slot.수납일;
   useEffect(() => { if (autoOpen) setOpen(true); }, [autoOpen, focusRequestId]);
   const pctColor = pct === 0 ? "text-slate-400" : style.pctText;
   // 이 진행건의 기록(번호로, 옛 기록은 기관 이름으로) · 다음 할 일 배지 = 미완료 Todo 가장 이른 예정일(2026-10-31 belie, 접혀도 보이게).
@@ -203,8 +210,8 @@ export default function PaymentSlotForm({
 
       {open && (
         <div className="card-open-anim space-y-1.5">
-          {/* 돈 칸이 맨 위 — 펼치자마자 수납을 적는다. 430px 미만은 두 칸씩(잘림 방지 2026-11-07). */}
-          <div data-payment-slot-money className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-2 lg:grid-cols-3">
+          {/* 돈 칸이 맨 위 — 돈이 나온 진행건은 펼치자마자 수납을 적는다. 430px 미만은 두 칸씩(잘림 방지 2026-11-07). */}
+          {showMoney ? <div data-payment-slot-money className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-2 lg:grid-cols-3">
             <FieldMoney
               label="승인금액 (원)"
               value={slot.승인금액}
@@ -222,7 +229,11 @@ export default function PaymentSlotForm({
               placeholder="2,000,000"
               onChange={(v) => set("수납액", v)}
             />
-          </div>
+          </div> : (
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setMoneyOpen(true)} className="hit-44-y rounded px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">＋ 승인·수납 적기</button>
+            </div>
+          )}
           {/* 진행률은 여기 한 곳(옛 진행도 막대는 같은 값을 두 번 보여 줘 뺐다). 중도중지·조건 대기도 이 칸에서. */}
           <div className="grid grid-cols-2 gap-2">
             <FieldSelect
@@ -249,6 +260,12 @@ export default function PaymentSlotForm({
             placeholder="이 기관 진행 메모"
             onChange={(v) => set("메모", v)}
           />
+          {resettable && (
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setResetAsk(true)} className="hit-44-y rounded px-1.5 py-0.5 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400">진행 {index} 초기화</button>
+            </div>
+          )}
+          {resetAsk && <SlotDeleteConfirmModal action="reset" n={index} slot={slot} onCancel={() => setResetAsk(false)} onConfirm={() => { setResetAsk(false); setMoneyOpen(false); onChange(PaymentSlot.parse({})); }} />}
           {/* ToDo 섹션 (Scope 2) — 맨 아래, 이 기관(슬롯) 단위.
               키는 저장본(cp) 진행기관 — draft(미저장)가 아니라 저장값과만 묶음.
 
