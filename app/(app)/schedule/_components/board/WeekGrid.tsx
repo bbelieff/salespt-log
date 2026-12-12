@@ -3,7 +3,7 @@
  * 주간 격자(PC) — 요일 머리 · 메모 줄 · 종일 줄 · 07~22시 시간 칸.
  * 시안 v43(2026-11-11 belie 「이대로 운영반영」): docs/design/prototypes/schedule-week-board.html
  */
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Meeting, Todo } from "@/types";
 import { BOARD_END_H, BOARD_START_H, groupTimedTodos, hourPct, layoutLanes, needsResult, toHours } from "../../_lib/board";
 import { dayLabelKO, parseISO } from "../../_lib/week";
@@ -138,42 +138,65 @@ function DayColumn({ date, p, sep, today }: { date: string; index: number; p: Pr
       style={{ backgroundImage: "linear-gradient(to top, rgb(15 23 42 / 0.07) 1px, transparent 1px)", backgroundSize: `100% calc(100% / ${BOARD_END_H - BOARD_START_H})` }}>
       {layoutLanes(items).map(({ item, start, end, lane, lanes }) => {
         const top = hourPct(start), h = hourPct(end) - top, w = 100 / lanes;
-        const style = { top: `calc(${top}% + 1px)`, height: `calc(${h}% - 2px)`, left: `calc(${lane * w}% + 3px)`, width: `calc(${w}% - 6px)` };
+        const box = { top: `calc(${top}% + 1px)`, height: `calc(${h}% - 2px)` };
+        const style = { ...box, left: `calc(${lane * w}% + 3px)`, width: `calc(${w}% - 6px)` };
+        // 시간이 겹쳐 폭이 줄어든 블록 — 마우스를 올리면(키보드 초점도) 칸 너비 그대로의 사본을 바로 위에 띄운다(.wb-peek).
+        // 사본은 누름을 받지 않아, 옆 블록 자리로 옮기면 그 블록이 펼쳐지고 누르면 보이는 블록이 열린다.
+        const lift = lanes > 1 ? "wb-lane " : "";
+        const peek = (cls: string, face: ReactNode, radius = 9) => lanes > 1 && (
+          <div aria-hidden="true" className="wb-peek absolute z-[3] bg-white" style={{ top: `${top}%`, height: `calc(${h}% - 1px)`, left: 3, right: 3, borderRadius: radius }}>
+            <div className={`relative h-full ${cls}`}>{face}</div>
+          </div>
+        );
         if (item.kind === "m") {
           const m = item.m, s = ST_BLOCK[m.상태], need = needsResult(m, p.now), active = p.openKey === `m:${m.id}`;
+          const cls = `wb-block wb-mt overflow-hidden rounded-[9px] border ${s.box} ${active ? "ring-2 ring-violet-500" : ""} ${p.openKey && !active ? "opacity-40 saturate-50" : ""}`;
+          const face = (<>
+            {need && <i aria-hidden="true" className="absolute right-1 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />}
+            <span className="wb-mt-nm"><i className={`wb-mt-ch ${CH_DOT[m.channel]}`} /><span className={`truncate ${m.상태 === "취소" ? "line-through" : ""}`}>{m.업체명}</span></span>
+            <span className={`wb-mt-tm ${m.상태 === "취소" ? "line-through" : ""} ${s.text}`}>{m.상태 === "계약" && m.수임비 ? `${m.수임비.toLocaleString("ko-KR")}원` : `${m.미팅시간} · ${m.상태}`}</span>
+          </>);
           return (
-            <button key={m.id} type="button" data-meet={m.id} style={style} onClick={(e) => p.onMeeting(m, rectOf(e))} aria-label={`${m.업체명} ${m.미팅시간} ${m.상태}${need ? ", 결과 입력 필요" : ""}`}
-              className={`wb-block wb-mt absolute z-[2] overflow-hidden rounded-[9px] border ${s.box} ${active ? "ring-2 ring-violet-500" : ""} ${p.openKey && !active ? "opacity-40 saturate-50" : ""}`}>
-              {need && <i aria-hidden="true" className="absolute right-1 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />}
-              <span className="wb-mt-nm"><i className={`wb-mt-ch ${CH_DOT[m.channel]}`} /><span className={`truncate ${m.상태 === "취소" ? "line-through" : ""}`}>{m.업체명}</span></span>
-              <span className={`wb-mt-tm ${m.상태 === "취소" ? "line-through" : ""} ${s.text}`}>{m.상태 === "계약" && m.수임비 ? `${m.수임비.toLocaleString("ko-KR")}원` : `${m.미팅시간} · ${m.상태}`}</span>
-            </button>
+            <Fragment key={m.id}>
+              <button type="button" data-meet={m.id} style={style} onClick={(e) => p.onMeeting(m, rectOf(e))} aria-label={`${m.업체명} ${m.미팅시간} ${m.상태}${need ? ", 결과 입력 필요" : ""}`}
+                className={`${lift}absolute z-[2] ${cls}`}>{face}</button>
+              {peek(cls, face)}
+            </Fragment>
           );
         }
         if (item.kind === "e") {
           const t = item.t;
+          const cls = `wb-block wb-mt overflow-hidden rounded-[9px] border border-l-[3px] border-teal-300 border-l-teal-600 bg-teal-50/70 ${p.openKey ? "opacity-40" : ""}`;
+          const face = (<>
+            <span className="wb-mt-nm"><span className="truncate">{t.제목}</span></span>
+            <span className="wb-mt-tm text-teal-800">{t.예정시각}</span>
+          </>);
           return (
-            <div key={t.id} style={style} title={t.제목} className={`wb-block wb-mt absolute z-[2] overflow-hidden rounded-[9px] border border-l-[3px] border-teal-300 border-l-teal-600 bg-teal-50/70 ${p.openKey ? "opacity-40" : ""}`}>
-              <span className="wb-mt-nm"><span className="truncate">{t.제목}</span></span>
-              <span className="wb-mt-tm text-teal-800">{t.예정시각}</span>
-            </div>
+            <Fragment key={t.id}>
+              <div style={style} title={t.제목} className={`${lift}absolute z-[2] ${cls}`}>{face}</div>
+              {peek(cls, face)}
+            </Fragment>
           );
         }
+        const cls = "flex flex-col gap-px overflow-hidden rounded-[7px] bg-slate-700/90 p-[3px] shadow-[0_4px_10px_-6px_rgb(30_27_75/0.3)]";
+        const rows = (live: boolean) => item.g.map((t) => {
+          const active = p.openKey === `t:${t.id}`;
+          const rowCls = `flex min-h-[17px] min-w-0 flex-1 items-center gap-1 rounded px-1 text-left text-px-11 font-semibold text-white ${live ? "hover:bg-white/15" : ""} ${active ? "bg-white/25" : ""} ${t.완료여부 ? "opacity-50" : ""} ${p.openKey && !active ? "opacity-40" : ""}`;
+          const body = (<>
+            <TodoTypeGlyph type={t.type} className="h-3 w-3 shrink-0" />
+            {item.g.length > 1 && <span className="shrink-0 text-px-10 tabular-nums opacity-75">{t.예정시각}</span>}
+            <span className={`truncate ${t.완료여부 ? "line-through" : ""}`}><b className="font-extrabold">{t.업체명}</b> {t.제목}</span>
+            {item.g.length === 1 && <span className="ml-auto shrink-0 text-px-10 tabular-nums opacity-75">{t.예정시각}</span>}
+          </>);
+          return live
+            ? <button key={t.id} type="button" onClick={(e) => p.onTodo(t, rectOf(e))} title={`${t.예정시각} ${t.업체명} · ${t.제목}${t.result ? ` — 결과: ${t.result}` : ""}`} className={rowCls}>{body}</button>
+            : <span key={t.id} className={rowCls}>{body}</span>;
+        });
         return (
-          <div key={item.g[0]!.id} style={style} role="group" aria-label={`실무 투두 ${item.g.length}건`} className="absolute z-[2] flex flex-col gap-px overflow-hidden rounded-[7px] bg-slate-700/90 p-[3px] shadow-[0_4px_10px_-6px_rgb(30_27_75/0.3)]">
-            {item.g.map((t) => {
-              const active = p.openKey === `t:${t.id}`;
-              return (
-                <button key={t.id} type="button" onClick={(e) => p.onTodo(t, rectOf(e))} title={`${t.예정시각} ${t.업체명} · ${t.제목}${t.result ? ` — 결과: ${t.result}` : ""}`}
-                  className={`flex min-h-[17px] min-w-0 flex-1 items-center gap-1 rounded px-1 text-left text-px-11 font-semibold text-white hover:bg-white/15 ${active ? "bg-white/25" : ""} ${t.완료여부 ? "opacity-50" : ""} ${p.openKey && !active ? "opacity-40" : ""}`}>
-                  <TodoTypeGlyph type={t.type} className="h-3 w-3 shrink-0" />
-                  {item.g.length > 1 && <span className="shrink-0 text-px-10 tabular-nums opacity-75">{t.예정시각}</span>}
-                  <span className={`truncate ${t.완료여부 ? "line-through" : ""}`}><b className="font-extrabold">{t.업체명}</b> {t.제목}</span>
-                  {item.g.length === 1 && <span className="ml-auto shrink-0 text-px-10 tabular-nums opacity-75">{t.예정시각}</span>}
-                </button>
-              );
-            })}
-          </div>
+          <Fragment key={item.g[0]!.id}>
+            <div style={style} role="group" aria-label={`실무 투두 ${item.g.length}건`} className={`${lift}absolute z-[2] ${cls}`}>{rows(true)}</div>
+            {peek(cls, rows(false), 7)}
+          </Fragment>
         );
       })}
       {date === p.todayISO && nowH >= BOARD_START_H && nowH <= BOARD_END_H && (
