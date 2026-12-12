@@ -12,11 +12,13 @@ vi.mock("@/components/announcements/NoticePopup", () => ({
 }));
 
 import AnnouncementsGate from "@/components/announcements/AnnouncementsGate";
+import { THREE_STEP_GUIDE_KEY } from "@/components/announcements/ThreeStepGuide";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 let host: HTMLDivElement | null = null, root: Root | null = null;
 const leave = () => { if (root) act(() => root!.unmount()); host?.remove(); host = null; root = null; };
-beforeEach(() => { localStorage.clear(); data.current = { notices: [], updates: [], latestPr: 0 }; });
+// 영업 3단계 안내(먼저 뜸)는 이미 본 것으로 두고 새소식만 본다.
+beforeEach(() => { localStorage.clear(); localStorage.setItem(THREE_STEP_GUIDE_KEY, "1"); data.current = { notices: [], updates: [], latestPr: 0 }; });
 afterEach(leave);
 
 /** 앱에 새로 들어온 것처럼 게이트를 새로 띄운다. */
