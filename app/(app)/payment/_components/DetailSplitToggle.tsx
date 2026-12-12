@@ -18,6 +18,14 @@ export const SPLIT_FOCUS_EDGE = 55;
 export const detailSplitFocus = (pct: number): "info" | "work" | "none" =>
   pct >= SPLIT_FOCUS_EDGE ? "info" : pct <= 100 - SPLIT_FOCUS_EDGE ? "work" : "none";
 
+/** 칸 안 입력칸을 누르면 그 칸을 넓힌다(belie 2026-12-13 「클릭된 필드가 있는 열이 자동으로 늘어나게 — 확장버튼 눌리게」).
+ *  돌려주는 값 = 넓힌 뒤 비율, 이미 그 칸이 넓으면 null(그대로). */
+export const widenForColumn = (col: "info" | "work", pct: number): number | null =>
+  col === "info" ? (isInfoWide(pct) ? null : DETAIL_SPLIT_MAX) : (isInfoWide(pct) ? DETAIL_SPLIT_MIN : null);
+/** 누른 곳이 입력칸(글·날짜·고르기·체크·글상자, 그 이름표 포함)인가 — 버튼·제목 누르기는 넓히지 않는다. */
+export const isFieldTarget = (target: EventTarget | null): boolean =>
+  target instanceof Element && !!target.closest('input, textarea, select, label, [contenteditable="true"]');
+
 export default function DetailSplitToggle({ pct, onToggle }: { pct: number; onToggle: (next: number) => void }) {
   const infoWide = isInfoWide(pct);
   const label = infoWide ? "업체정보를 넓게 보는 중 — 누르면 진행을 넓게" : "진행을 넓게 보는 중 — 누르면 업체정보를 넓게";
