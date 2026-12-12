@@ -37,13 +37,14 @@ export default function PaymentPerformanceSummary({ rows, workRows, todos, onNav
   const items = useMemo(() => buildWorkStatusItems(workRows, todos, today), [workRows, todos, today]);
   const periodLabel = range ? (period === "month" ? "이번 달" : period === "week" ? "이번 주" : "직접 설정") : "전체";
   const progressState = dataState === "ready" ? workState : dataState;
+  // 상자 z-40 = 맨 위 배너(TopHeader z-50) 아래·목록 위 — z-50 이면 폰 스크롤 때 배너를 가렸다(오류신고 2026-12-13).
   const unavailable = (state: "loading" | "error", label: string) => <div role={state === "error" ? "alert" : "status"} className="flex min-h-12 min-w-0 flex-wrap items-center gap-1.5 px-2 text-xs text-slate-600">
     {state === "loading" ? <><span className="sr-only">{label} 불러오는 중…</span><span aria-hidden="true" className="fx-skeleton h-3 w-40 max-w-full rounded-md" /></> : <span>{label}을 불러오지 못했어요.</span>}
     {state === "error" && onRetry && <button type="button" onClick={onRetry} className="min-h-8 rounded px-1 font-semibold text-blue-700 underline underline-offset-2">다시 시도</button>}
   </div>;
 
   return (
-    <section data-payment-summary aria-busy={dataState === "loading" || progressState === "loading"} className="relative z-50 mb-3 overflow-visible rounded-2xl border border-white/70 bg-white/80 px-3 py-2 shadow-[0_8px_28px_rgba(15,23,42,.08)] backdrop-blur-xl min-[1280px]:z-[35]" aria-label="실무 수납 성과 요약">
+    <section data-payment-summary aria-busy={dataState === "loading" || progressState === "loading"} className="relative z-40 mb-3 overflow-visible rounded-2xl border border-white/70 bg-white/80 px-3 py-2 shadow-[0_8px_28px_rgba(15,23,42,.08)] backdrop-blur-xl min-[1280px]:z-[35]" aria-label="실무 수납 성과 요약">
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-stretch gap-x-2 gap-y-2 min-[1280px]:grid-cols-[auto_auto_minmax(0,1fr)] min-[1280px]:gap-x-4">
         <div className="col-span-2 flex flex-wrap items-center gap-1.5 min-[1280px]:col-span-1">
           <strong className="mr-1 whitespace-nowrap text-sm text-slate-900">성과 요약</strong>

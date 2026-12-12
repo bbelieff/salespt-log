@@ -24,6 +24,12 @@ export function useCalls(nameOf: (leadId: string) => string) {
   const [returned, setReturned] = useState<DialedCall | null>(null);
   const watched = useRef(new Set<string>());
   const name = useRef(nameOf); name.current = nameOf;
+  // 알림은 저절로 사라진다(오류신고 2026-12-13 「저장했어요 팝업이 안 사라짐」) — 안내 4초, 「확인하기」·실패 알림 10초.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.open || toast.text.includes("실패") ? 10_000 : 4_000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const refresh = useCallback(async () => {
     const list = await fetchActiveCalls().catch(() => undefined);

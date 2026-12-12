@@ -3,7 +3,8 @@
  * DB관리시트에 붙는 통화 정리 앞단 묶음 — 페이지는 slot(모바일 카드)·bar(DB정보)·layer(대화상자·알림)만 꽂는다.
  * 꺼진 사람(GET /api/calls 404)에게는 아무것도 그리지 않는다.
  */
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ClipboardCheck, FileAudio, ScrollText, X } from "lucide-react";
 import type { CallRecord } from "@/types/call";
 import type { DbSheetLead } from "@/types/db-sheet";
@@ -23,6 +24,18 @@ const resumable = (c?: CallRecord) => c && (c.status === "dialed" || c.status ==
 
 /** popover 를 최상단 층에 띄운다(지원 안 하는 브라우저·jsdom 은 그냥 fixed 로 보인다). */
 const showOnTop = (el: HTMLElement | null) => { try { if (el && typeof el.showPopover === "function" && !el.matches(":popover-open")) el.showPopover(); } catch { /* 지원 안 함 */ } };
+
+/** 맨 위 모달 창(<dialog>.showModal) — 열려 있으면 그 바깥은 눌리지 않으므로(inert) 알림을 그 안에 넣는다. */
+function topModal(): HTMLElement | null {
+  try { return [...document.querySelectorAll("dialog")].filter(d => d.matches(":modal")).pop() ?? null; } catch { return null; }
+}
+
+/** 알림 — DB정보·통화 창이 열려 있어도 「확인하기」·✕ 가 눌리게 맨 위 모달 안으로 옮겨 그린다(오류신고 2026-12-13 좀비 팝업). */
+export function CallToast({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setHost(topModal()); }, [children]);
+  return host ? createPortal(children, host) : <>{children}</>;
+}
 
 /** rows = DB관리시트 원본(revision·contact.ci 포함). onSaved = 확정 뒤 목록 다시 읽기. */
 export function useCallUi(rows: DbSheetLead[], onSaved: () => void | Promise<void>) {
@@ -79,9 +92,9 @@ export function useCallUi(rows: DbSheetLead[], onSaved: () => void | Promise<voi
       setConfirm(null); await onSaved(); await calls.refresh(); calls.say(`${company} 저장했어요.`);
     }} />}
     {/* 알림은 popover(최상단 층) — DB정보·통화 창(최상단 층)이 열려 있어도 그 위에 보이고 눌린다. 글이 바뀌면 다시 띄워 맨 위로. */}
-    {calls.toast && <div key={calls.toast.text} ref={showOnTop} popover="manual" className="sheet-toast dbs-call-toast top-layer-plain" role="status"><span>{calls.toast.text}</span>
+    {calls.toast && <CallToast><div key={calls.toast.text} ref={showOnTop} popover="manual" className="sheet-toast dbs-call-toast top-layer-plain" role="status"><span>{calls.toast.text}</span>
       {calls.toast.open && <button type="button" onClick={() => { setConfirm(calls.toast!.open!); calls.clearToast(); }}>확인하기</button>}
-      <button type="button" aria-label="알림 닫기" onClick={calls.clearToast}><X size={16} aria-hidden="true" /></button></div>}
+      <button type="button" aria-label="알림 닫기" onClick={calls.clearToast}><X size={16} aria-hidden="true" /></button></div></CallToast>}
   </>;
   /** 「＋ DB 추가」에서 고른 녹음·받아쓴 글을 그 줄의 통화로 올린다(고지는 부르는 쪽이 이미 확인). */
   async function uploadFile(leadId: string, file: File, calledAt?: string) {
