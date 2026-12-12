@@ -118,6 +118,26 @@ describe("④ 삭제 뒤 미팅 카드 바로 열기", () => {
 });
 
 describe("⑤ 진행건 펼침 — 돈 칸이 맨 위, 진행률은 한 곳", () => {
+  it("진행건 초기화 — 한 번 묻고, 취소면 그대로, 승인하면 칸만 비운다(2026-12-12)", () => {
+    const onChange = vi.fn();
+    mount(h(PaymentSlotForm, { index: 2, slot: slot({ 진행기관: "합성재단", 진행률: "60%", 메모: "합성 메모" }), onChange, autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "합성재단", todos: [] }));
+    const btn = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text);
+    act(() => btn("진행 2 초기화")!.click());
+    expect(document.body.textContent).toContain("진행 2번을 초기화할까요?");
+    expect(document.body.textContent).toContain("할 일·한 일 기록은 남아요");
+    act(() => btn("취소")!.click());
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => btn("진행 2 초기화")!.click());
+    const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent === "진행 2 초기화") as HTMLButtonElement;
+    act(() => confirm.click());
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const blank = onChange.mock.calls[0]![0];
+    expect([blank.진행기관, blank.진행률, blank.메모, blank.승인금액, blank.수납액]).toEqual(["", "", "", 0, 0]);
+  });
+  it("적힌 게 없는 진행건엔 초기화 버튼이 없다", () => {
+    mount(h(PaymentSlotForm, { index: 1, slot: slot(), onChange: vi.fn(), autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "", todos: [] }));
+    expect([...el!.querySelectorAll("button")].some((b) => b.textContent === "진행 1 초기화")).toBe(false);
+  });
   it("돈이 나오기 전(100% 미만·돈 값 없음)엔 승인·수납 칸을 숨기고 「＋ 승인·수납 적기」로 연다(2026-12-12)", () => {
     mount(h(PaymentSlotForm, { index: 1, slot: slot({ 진행기관: "합성재단", 진행률: "40%" }), onChange: vi.fn(), autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "합성재단", todos: [] }));
     const labels = () => [...el!.querySelectorAll("label")].map((l) => l.textContent?.trim());
