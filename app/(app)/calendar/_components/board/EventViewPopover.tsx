@@ -1,11 +1,14 @@
 "use client";
 /**
  * 일반 일정 보기 창 — 이름·때·메모와 「이 일정 지우기」. 일반 일정은 다른 탭에 안 보여서 여기서 지운다(기존 캘린더와 같은 삭제 경로).
- * 수정은 아직 없다(범위 밖) — 지우고 다시 만든다.
+ * 2026-12-13 belie 「일반일정 수정삭제가 안 됨」: 「이 일정 고치기」 — 제목·날짜·시각(비우면 종일)·메모. 주간 캘린더도 이 창을 쓴다.
+ * 구글 캘린더에서 가져온 일정은 고치지 않는다(가져온 원본과 어긋나므로) — 지우기만.
  */
 import { useState } from "react";
 import type { Todo } from "@/types";
-import { useRemoveTodo } from "@/query/todos-hooks";
+import { usePatchTodo, useRemoveTodo } from "@/query/todos-hooks";
+import DateInputCustom from "@/components/ui/DateInputCustom";
+import TimeSelectPair from "@/components/ui/TimeSelectPair";
 import { dayLabelKO, parseISO } from "../../../schedule/_lib/week";
 import BoardPopover from "../../../schedule/_components/board/BoardPopover";
 
@@ -13,6 +16,20 @@ export default function EventViewPopover({ todo: t, anchor, onClose, onSaved, on
   const remove = useRemoveTodo();
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
+  const patch = usePatchTodo();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(t.제목);
+  const [date, setDate] = useState(t.예정일자);
+  const [allDay, setAllDay] = useState(!t.예정시각);
+  const [time, setTime] = useState(t.예정시각 || "09:00");
+  const [memo, setMemo] = useState(t.상세 ?? "");
+  const [editError, setEditError] = useState("");
+  const saveEdit = () => {
+    if (!title.trim()) return setEditError("제목을 적어 주세요.");
+    setEditError("");
+    patch.mutate({ contractRef: t.contractRef, id: t.id, partial: { 제목: title.trim(), 예정일자: date, 예정시각: allDay ? "" : time || "09:00", 상세: memo.trim() } },
+      { onSuccess: () => { onSaved(`✓ 「${title.trim()}」 일정을 고쳤어요`); onClose(); }, onError: () => setEditError("고치지 못했어요. 입력은 그대로 있어요.") });
+  };
   const d = parseISO(t.예정일자);
   const del = () => {
     setFailed(false);
@@ -25,7 +42,22 @@ export default function EventViewPopover({ todo: t, anchor, onClose, onSaved, on
       <div className="wb-pmeta"><span><i className="bg-teal-600" />{t.gcalSource ? "구글 캘린더에서 가져온 일정" : "일반 일정"} · 점수에 안 들어가요</span></div>
     </>}>
       {t.상세 && <p className="wb-dsum whitespace-pre-wrap break-words text-px-13 text-slate-700">{t.상세}</p>}
-      {asking ? (
+      {editing ? (
+        <form className="wb-form" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>
+          <label>제목<input autoFocus className="wb-in" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} /></label>
+          <div className="wb-fld">날짜<DateInputCustom ariaLabel="일정 날짜" value={date} onChange={setDate} compact className="h-9 !w-auto" /></div>
+          <div className="wb-fld">시각
+            <label className="!flex items-center gap-1.5 font-semibold"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="h-4 w-4 accent-teal-600" />종일</label>
+            {!allDay && <TimeSelectPair value={time} onChange={setTime} hourMin={7} hourMax={21} ariaLabel="일정 시작 시각" />}
+          </div>
+          <label>장소·메모<input className="wb-in" value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} placeholder="선택" /></label>
+          {editError && <p role="alert" className="wb-warn">{editError}</p>}
+          <div className="wb-row2">
+            <button type="button" disabled={patch.isPending} onClick={() => setEditing(false)} className="h-[38px] rounded-[11px] border border-slate-300 bg-white text-px-13 font-bold text-slate-700 disabled:opacity-50">취소</button>
+            <button type="submit" disabled={patch.isPending} className="h-[38px] rounded-[11px] bg-teal-700 text-px-13 font-extrabold text-white hover:bg-teal-800 disabled:opacity-50">{patch.isPending ? "고치는 중…" : "저장"}</button>
+          </div>
+        </form>
+      ) : asking ? (
         <div className="wb-form">
           <p className="text-px-13 leading-relaxed text-slate-700">{t.gcalSource ? "경영일지에서만 지워요. 구글 캘린더의 일정은 그대로 남고, 다시 가져오지 않아요." : "이 일정을 지울까요? 구글 캘린더에 담아 둔 일정도 함께 사라져요."}</p>
           {failed && <p role="alert" className="wb-warn">지우지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
@@ -35,7 +67,7 @@ export default function EventViewPopover({ todo: t, anchor, onClose, onSaved, on
           </div>
         </div>
       ) : (
-        <div className="wb-links"><button type="button" onClick={() => setAsking(true)}>이 일정 지우기</button></div>
+        <div className="wb-links">{!t.gcalSource && <button type="button" onClick={() => setEditing(true)}>이 일정 고치기</button>}<button type="button" onClick={() => setAsking(true)}>이 일정 지우기</button></div>
       )}
     </BoardPopover>
   );

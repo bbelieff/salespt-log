@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Meeting, ScheduleIssue, Todo } from "@/types";
 import { useAllTodos } from "@/query/todos-hooks";
 import { useSaveScheduleNote, useScheduleNotes } from "@/query/schedule-notes-hooks";
-import { isBoardTodo, monthWeekLabel, needsResult, type DayOrder } from "../../_lib/board";
+import { isBoardTodo, isGeneralEvent, monthWeekLabel, needsResult, type DayOrder } from "../../_lib/board";
 import { addDays, dayLabelKO, fmtISO, parseISO, weekIndexOf } from "../../_lib/week";
 import BoardTitle from "./BoardTitle";
 import WeekGrid, { BOARD_TOP_H } from "./WeekGrid";
@@ -15,6 +15,7 @@ import { IssuesPanel, ResultPanel } from "./SidePanels";
 import GoalPanel from "./BoardGoals";
 import TodoPopover from "./TodoPopover";
 import EventPopover from "./EventPopover";
+import EventViewPopover from "../../../calendar/_components/board/EventViewPopover";
 import BoardPopover from "./BoardPopover";
 import MeetingPopHead from "./MeetingPopHead";
 import { CH_DOT, type LayerKey, type Layers } from "./board-style";
@@ -98,7 +99,10 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
       {openMeeting && opened?.kind === "m" && (
         <BoardPopover glass width={320} anchor={opened.rect} onClose={close} label={`${openMeeting.업체명} 미팅 결과`} title={<MeetingPopHead meeting={openMeeting} now={now} />}>{renderMeeting(openMeeting)}</BoardPopover>
       )}
-      {openTodo && opened?.kind === "t" && <TodoPopover todo={openTodo} anchor={opened.rect} onClose={close} onSaved={toast} />}
+      {/* 일반 일정(업체 없는 「일반」) = 보기·고치기·지우기 창, 실무 투두 = 완료·결과 창(2026-12-13). */}
+      {openTodo && opened?.kind === "t" && (isGeneralEvent(openTodo)
+        ? <EventViewPopover key={openTodo.id} todo={openTodo} anchor={opened.rect} onClose={close} onSaved={toast} />
+        : <TodoPopover todo={openTodo} anchor={opened.rect} onClose={close} onSaved={toast} />)}
       {opened?.kind === "new" && <EventPopover key={`${opened.date}${opened.time}`} date={opened.date} time={opened.time} anchor={opened.rect} onClose={close} onSaved={toast} />}
     </div>
   );

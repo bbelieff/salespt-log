@@ -31,7 +31,7 @@ export default function MobileDayExtra({ date, todos, memo, memoReady, onMemo, o
         <ul className="mt-1.5 grid gap-1">
           {sorted.map((t) => (
             <li key={t.id}>
-              <button type="button" disabled={t.type === "일반"} onClick={() => onTodo(t)}
+              <button type="button" onClick={() => onTodo(t)}
                 className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1.5 text-left hover:bg-slate-50 disabled:cursor-default">
                 <span className="w-11 shrink-0 text-sm font-extrabold tabular-nums text-slate-700">{t.예정시각 || "종일"}</span>
                 <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg text-white ${t.type === "일반" ? "bg-teal-600" : "bg-slate-700"}`}><TodoTypeGlyph type={t.type} className="h-3.5 w-3.5" /></span>
