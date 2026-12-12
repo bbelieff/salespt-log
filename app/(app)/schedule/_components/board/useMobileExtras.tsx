@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import type { Todo } from "@/types";
 import { useAllTodos } from "@/query/todos-hooks";
 import { useSaveScheduleNote, useScheduleNotes } from "@/query/schedule-notes-hooks";
-import { isBoardTodo } from "../../_lib/board";
+import { isBoardTodo, isGeneralEvent } from "../../_lib/board";
 import { IssuesPanel } from "./SidePanels";
 import MobileDayExtra, { DayAddButton } from "./MobileDayExtra";
 import TodoPopover from "./TodoPopover";
+import EventViewPopover from "../../../calendar/_components/board/EventViewPopover";
 import EventPopover from "./EventPopover";
 
 export function useMobileExtras({ enabled, viewStart, courseWeekFri, toast }: { enabled: boolean; viewStart: string; courseWeekFri: string; toast: (m: string) => void }) {
@@ -38,7 +39,9 @@ export function useMobileExtras({ enabled, viewStart, courseWeekFri, toast }: { 
     dayAction: (date: string) => <DayAddButton date={date} onCreate={setNewDate} />,
     sheets: (
       <>
-        {todo && <TodoPopover todo={todo} anchor={null} onClose={() => setTodo(null)} onSaved={toast} />}
+        {todo && (isGeneralEvent(todo)
+          ? <EventViewPopover key={todo.id} todo={todo} anchor={null} onClose={() => setTodo(null)} onSaved={toast} />
+          : <TodoPopover todo={todo} anchor={null} onClose={() => setTodo(null)} onSaved={toast} />)}
         {newDate && <EventPopover date={newDate} time="09:00" anchor={null} onClose={() => setNewDate(null)} onSaved={toast} />}
       </>
     ),

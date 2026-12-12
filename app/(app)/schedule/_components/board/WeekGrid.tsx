@@ -93,8 +93,8 @@ export default function WeekGrid(p: Props) {
           <div key={d} title="빈 곳을 눌러 종일 일정 만들기" onClick={(e) => { if (e.target === e.currentTarget) p.onCreate(d, null, rectOf(e)); }}
             className={`flex min-w-0 cursor-cell flex-col gap-0.5 border-b border-slate-900/[0.12] p-1 hover:bg-teal-500/[0.05]${sepAt(i)}${todayCls(d)}`}>
             {allDay.map((t) => (
-              <button key={t.id} type="button" onClick={(e) => t.type === "일반" ? undefined : p.onTodo(t, rectOf(e))} title={t.type === "일반" ? t.제목 : `${t.업체명} · ${t.제목}`}
-                className={`flex h-5 min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-px-12 font-semibold text-white ${t.type === "일반" ? "cursor-default bg-teal-600" : "bg-slate-700"} ${t.완료여부 ? "opacity-50 line-through" : ""}`}>
+              <button key={t.id} type="button" onClick={(e) => p.onTodo(t, rectOf(e))} title={t.type === "일반" ? t.제목 : `${t.업체명} · ${t.제목}`}
+                className={`flex h-5 min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-px-12 font-semibold text-white ${t.type === "일반" ? "bg-teal-600 hover:bg-teal-700" : "bg-slate-700"} ${t.완료여부 ? "opacity-50 line-through" : ""}`}>
                 <TodoTypeGlyph type={t.type} className="h-3 w-3 shrink-0" /><span className="truncate">{t.type === "일반" ? t.제목 : <><b className="font-extrabold">{t.업체명}</b> {t.제목}</>}</span>
               </button>
             ))}
@@ -139,11 +139,13 @@ function DayColumn({ date, p, sep, today }: { date: string; index: number; p: Pr
       {layoutLanes(items).map(({ item, start, end, lane, lanes }) => {
         const top = hourPct(start), h = hourPct(end) - top, w = 100 / lanes;
         const style = { top: `calc(${top}% + 1px)`, height: `calc(${h}% - 2px)`, left: `calc(${lane * w}% + 3px)`, width: `calc(${w}% - 6px)` };
+        // 시간이 겹쳐 나란히 놓인 카드 = 마우스를 올리면 칸 전체 너비로 펼쳐 글이 다 보인다(belie 2026-12-13, week-board.css .wb-lane).
+        const laneCls = lanes > 1 ? " wb-lane" : "";
         if (item.kind === "m") {
           const m = item.m, s = ST_BLOCK[m.상태], need = needsResult(m, p.now), active = p.openKey === `m:${m.id}`;
           return (
             <button key={m.id} type="button" data-meet={m.id} style={style} onClick={(e) => p.onMeeting(m, rectOf(e))} aria-label={`${m.업체명} ${m.미팅시간} ${m.상태}${need ? ", 결과 입력 필요" : ""}`}
-              className={`wb-block wb-mt absolute z-[2] overflow-hidden rounded-[9px] border ${s.box} ${active ? "ring-2 ring-violet-500" : ""} ${p.openKey && !active ? "opacity-40 saturate-50" : ""}`}>
+              className={`wb-block wb-mt${laneCls} absolute z-[2] overflow-hidden rounded-[9px] border ${s.box} ${active ? "ring-2 ring-violet-500" : ""} ${p.openKey && !active ? "opacity-40 saturate-50" : ""}`}>
               {need && <i aria-hidden="true" className="absolute right-1 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />}
               <span className="wb-mt-nm"><i className={`wb-mt-ch ${CH_DOT[m.channel]}`} /><span className={`truncate ${m.상태 === "취소" ? "line-through" : ""}`}>{m.업체명}</span></span>
               <span className={`wb-mt-tm ${m.상태 === "취소" ? "line-through" : ""} ${s.text}`}>{m.상태 === "계약" && m.수임비 ? `${m.수임비.toLocaleString("ko-KR")}원` : `${m.미팅시간} · ${m.상태}`}</span>
@@ -153,14 +155,15 @@ function DayColumn({ date, p, sep, today }: { date: string; index: number; p: Pr
         if (item.kind === "e") {
           const t = item.t;
           return (
-            <div key={t.id} style={style} title={t.제목} className={`wb-block wb-mt absolute z-[2] overflow-hidden rounded-[9px] border border-l-[3px] border-teal-300 border-l-teal-600 bg-teal-50/70 ${p.openKey ? "opacity-40" : ""}`}>
+            <button key={t.id} type="button" style={style} title={t.제목} onClick={(e) => p.onTodo(t, rectOf(e))} aria-label={`일반 일정 ${t.제목} ${t.예정시각}`}
+              className={`wb-block wb-mt${laneCls} absolute z-[2] overflow-hidden rounded-[9px] border border-l-[3px] border-teal-300 border-l-teal-600 bg-teal-50/70 ${p.openKey === `t:${t.id}` ? "ring-2 ring-teal-500" : p.openKey ? "opacity-40" : ""}`}>
               <span className="wb-mt-nm"><span className="truncate">{t.제목}</span></span>
               <span className="wb-mt-tm text-teal-800">{t.예정시각}</span>
-            </div>
+            </button>
           );
         }
         return (
-          <div key={item.g[0]!.id} style={style} role="group" aria-label={`실무 투두 ${item.g.length}건`} className="absolute z-[2] flex flex-col gap-px overflow-hidden rounded-[7px] bg-slate-700/90 p-[3px] shadow-[0_4px_10px_-6px_rgb(30_27_75/0.3)]">
+          <div key={item.g[0]!.id} style={style} role="group" aria-label={`실무 투두 ${item.g.length}건`} className={`${laneCls} absolute z-[2] flex flex-col gap-px overflow-hidden rounded-[7px] bg-slate-700/90 p-[3px] shadow-[0_4px_10px_-6px_rgb(30_27_75/0.3)]`}>
             {item.g.map((t) => {
               const active = p.openKey === `t:${t.id}`;
               return (

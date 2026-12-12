@@ -3,6 +3,8 @@ import type { Meeting, Todo } from "@/types";
 import { addDays, fmtISO, parseISO } from "./week";
 
 export type DayOrder = "fri" | "mon";
+/** 일반 일정 = 종류 「일반」(업체 없는 개인 일정) — 누르면 보기·고치기·지우기 창(2026-12-13). */
+export const isGeneralEvent = (t: Pick<Todo, "type">) => t.type === "일반";
 export const BOARD_START_H = 7;
 export const BOARD_END_H = 22;
 const SPAN = BOARD_END_H - BOARD_START_H;
