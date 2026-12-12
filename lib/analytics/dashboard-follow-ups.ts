@@ -6,7 +6,7 @@ import { dbSheetResultLabel, isDbSheetFollowUpResult, isDbSheetParkedStage, type
 import { addDays, diffDays, fmtISO, isValidISODate, parseISO } from "@/util/week";
 import { normalizeInstitution } from "@/util/institution-match";
 import { activeWorkContracts, isSlotClosed, slotHasData } from "./payment-work-status";
-import { isShortWaitSlot, slotOf, slotsOf, type SlotNo } from "./contract-slots";
+import { isShortWaitSlot, progressPct, slotOf, slotsOf, type SlotNo } from "./contract-slots";
 import { isLongTermContract } from "./long-term";
 
 export const STALL_DAYS = 7;
@@ -156,7 +156,8 @@ export function buildStalledWork(contracts: ContractPayment[], todos: Todo[], to
   for (const cp of followUpContracts(contracts)) {
     for (const slot of visibleSlots(cp)) {
       const data = slotOf(cp, slot), institution = normalizeInstitution(data.진행기관);
-      if (isSlotClosed(data, today)) continue;
+      // 진행률 100% = 이 진행건 일은 끝났다 — 「다음 할 일 없음·N일 정체」로 다시 띄우지 않는다(belie 2026-12-12).
+      if (isSlotClosed(data, today) || progressPct(data.진행률) >= 100) continue;
       const records = todos.filter(t => sameContractRef(t.contractRef, contractRefOf(cp)) && slotForTodo(cp, t) === slot && t.type !== "일반");
       const open = records.filter(t => (t.기록종류 ?? "todo") === "todo" && !t.완료여부 && isValidISODate(t.예정일자));
       const activity = records.filter(t => t.기록종류 === "history" || t.완료여부).map(t => t.예정일자)

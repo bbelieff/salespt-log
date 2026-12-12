@@ -32,12 +32,15 @@ interface Props {
 
 /**
  * Todo/History 한 줄 — 체크·제목·날짜와 「+ 결과」·「+ 다음」·× 를 모으고 좁으면 줄바꿈.
- * 「Todo」 배지는 체크박스가 이미 말하므로 빼고 History 만, 종류 배지는 「기타」가 아닐 때만.
+ * 끝난 기록은 「완료한 할 일」이든 「한 일」이든 같은 모양(belie 2026-12-12 「남는 방식이 일관성 없음」):
+ * 같은 자리 파란 체크 · 같은 회색 글자(취소선 없음) · 같은 「+ 결과」·결과 줄·「+ 다음」. 한 일은 체크를 풀 수 없을 뿐이다.
+ * 종류 배지는 「기타」가 아닐 때만.
  * 아래 줄은 결과 메모·진행건 지정·열린 입력이 있을 때만 생긴다. 제목을 누르면 고치기.
  */
 const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ring, fresh, assignSlot, assignTitle, onToggleDone, onSaveResult, onCreateNext, onEdit, onAssignSlot, onRemove }, ref) {
   const history = t.기록종류 === "history";
-  const done = t.완료여부 && !history;
+  /** 끝난 기록 — 완료한 할 일 + 한 일. 모양·결과·다음 버튼을 똑같이 쓴다. */
+  const done = t.완료여부 || history;
   // 방금 완료로 바꾼 체크만 톡 튄다(효과 ③ — 처음 그릴 때 이미 완료인 줄은 가만히).
   const [pop, setPop] = useState(false);
   const result = (t.result ?? "").trim(); // 옛 캐시·합성 데이터 방어
@@ -55,19 +58,19 @@ const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ri
     if (next !== result) onSaveResult(next);
     close();
   };
-  const canNext = !!onCreateNext && (history || done);
+  const canNext = !!onCreateNext && done;
   const tint = ring ? "ring-2 ring-inset ring-blue-400" : fresh ? "bg-blue-50" : "";
   const when = `${t.예정일자.slice(5).replace("-", "/")}${t.예정시각 ? ` ${t.예정시각}` : ""}`;
   return (
     <div ref={ref} data-todo-id={t.id} className={`px-2 py-1.5 transition-colors duration-700 ${tint}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {!history && <input type="checkbox" aria-label="완료 토글" checked={t.완료여부} onChange={(e) => { setPop(e.target.checked); onToggleDone(e.target.checked); }} onAnimationEnd={() => setPop(false)} className={`h-4 w-4 shrink-0 accent-blue-600 ${pop ? "fx-check-pop" : ""}`}/>}
-        {history && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-px-11 font-bold text-amber-700">한 일</span>}
+        {history && <span role="img" aria-label="한 일" title="한 일" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-blue-700 text-white"><svg viewBox="0 0 16 16" aria-hidden="true" className="h-3 w-3"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>}
         {t.type !== "기타" && <span className={`shrink-0 rounded px-1.5 py-0.5 text-px-11 ${TYPE_BADGE[t.type]}`}>{t.type}</span>}
         {onEdit ? (
-          <button type="button" onClick={onEdit} aria-label={`${t.제목} 고치기`} className={`min-w-12 flex-1 truncate rounded text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${done ? "text-slate-400 line-through" : "text-slate-800"}`}>{t.제목}</button>
+          <button type="button" onClick={onEdit} aria-label={`${t.제목} 고치기`} className={`min-w-12 flex-1 truncate rounded text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${done ? "text-slate-500" : "text-slate-800"}`}>{t.제목}</button>
         ) : (
-          <span className={`min-w-12 flex-1 truncate text-xs ${done ? "text-slate-400 line-through" : "text-slate-800"}`}>{t.제목}</span>
+          <span className={`min-w-12 flex-1 truncate text-xs ${done ? "text-slate-500" : "text-slate-800"}`}>{t.제목}</span>
         )}
         {/* 일정을 눌러도 고치기(2026-10-28 belie 「다음으로 넣은 투두 일정을 지우고 다시 만들기 번거롭다」). */}
         {onEdit ? (
