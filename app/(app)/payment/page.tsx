@@ -47,7 +47,7 @@ import CompanySearchBar from "./_components/CompanySearchBar";
 import PaymentSortControl, { usePaymentSort } from "./_components/PaymentSortControl";
 import PaymentListModeTabs from "./_components/PaymentListModeTabs";
 import useMasterPaneWidth, { MASTER_PANE_MIN_WIDTH } from "./_components/useMasterPaneWidth";
-import DetailSplitToggle from "./_components/DetailSplitToggle";
+import DetailSplitToggle, { widenForColumn } from "./_components/DetailSplitToggle";
 import usePaymentFocus, { paymentCompanyDetailLabel, usePaymentFocusSelection } from "./_components/usePaymentFocus";
 import { buildCompanyWorkItems, companyKeyOfRow, sortCompanyWorkItems, type CompanyWorkItem } from "./_lib/company-work-view";
 import TopHeader from "@/components/TopHeader";
@@ -430,6 +430,7 @@ export default function PaymentPage() {
                   forceOpen
                   detailLeftPct={detailLeftPct}
                   onDetailLeftPctChange={setDetailLeftPct}
+                  onWidenColumn={(col) => { const next = widenForColumn(col, detailLeftPct); if (next !== null) { setMasterWidth(MASTER_PANE_MIN_WIDTH); setDetailLeftPct(next); } }}
                   accentFamily={selFamily}
                   onSave={handleSave}
                   onDeleteRequest={() => makeDeleteRequest(selectedCp)}
