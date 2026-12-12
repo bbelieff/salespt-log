@@ -94,6 +94,36 @@ export function joinLabelValueLines(text:string):string {
  return out.join('\n');
 }
 /**
+ * 「항목 ⇥ 값」·「항목 값」 한 줄 공급처 글(belie 2026-12-12 「예전엔 되던 서식」): 웹 화면·시트 두 칸 표를 복사하면
+ * `지역\t수도권…`, 메신저로 옮기면 `이름 홍길동` 처럼 항목과 값이 한 줄에 온다. 아는 항목으로 시작하는 줄이
+ * 3개 이상(전화번호 포함)이고 콜론 항목 줄·세 칸 이상 표 줄이 없을 때만 `항목: 값` 으로 바꾼다.
+ * 값만 있는 줄(앞뒤 탭 포함)은 탭만 지워 「항목 줄 → 값 줄」 처리(joinLabelValueLines)에 넘긴다. 같은 항목이 다시 나오면 다음 고객.
+ */
+export function splitInlineLabelLines(text:string):string {
+ const lines=text.split('\n');
+ if(lines.some(s=>/;/.test(s)||fieldLine(s)))return text;
+ const cells=lines.map(s=>s.split('\t').map(c=>c.trim()).filter(Boolean));
+ if(cells.some(c=>c.length>2))return text;
+ const pairOf=(c:string[]):[string,string]|null=>{
+  if(c.length===2)return headerKey(c[0]!)&&!/\d/.test(c[0]!)?[c[0]!,c[1]!]:null;
+  const words=(c[0]??'').split(/\s+/);
+  for(let n=Math.min(3,words.length-1);n>=1;n--){const label=words.slice(0,n).join(' ');if(!/\d/.test(label)&&headerKey(label))return [label,words.slice(n).join(' ')];}
+  return null;
+ };
+ const pairs=cells.map(pairOf);
+ const keys=pairs.filter(Boolean).map(p=>headerKey(p![0]));
+ if(keys.length<3||!keys.includes('phone'))return lines.some(s=>s.includes('\t'))&&cells.every(c=>c.length<=1)?cells.map(c=>c[0]??'').join('\n'):text;
+ const out:string[]=[];const seen=new Set<string>();
+ cells.forEach((c,i)=>{
+  const p=pairs[i];
+  if(!p){out.push(c.join(' '));return;}
+  const k=headerKey(p[0])!;
+  if(seen.has(k)){out.push('');seen.clear();}
+  seen.add(k);out.push(`${p[0]}: ${p[1]}`);
+ });
+ return out.join('\n');
+}
+/**
  * 줄머리 표시 떼기(belie 2026-12-06 카톡 「▶ 회사명: …」 배정 알림): ▶·•·※ 같은 기호 뒤에 「항목: 값」이 오면 기호만 지운다.
  */
 export function stripLabelBullets(text:string):string {
@@ -102,7 +132,7 @@ export function stripLabelBullets(text:string):string {
 export function analyzeImport(text:string,mode:'auto'|'yes'|'no'='auto',rules:Rules={}):Analysis {
  // A tab is a column delimiter: trim() would shift only the first heading row.
  if(text.length>5*1024*1024)throw new Error('5MB 이하 내용을 가져와 주세요.');
- const cleaned=joinLabelValueLines(stripLabelBullets(normalizeImportText(text)));if(blankImportText(cleaned))throw new Error('파일을 선택하거나 내용을 붙여넣어 주세요.');
+ const cleaned=joinLabelValueLines(splitInlineLabelLines(stripLabelBullets(normalizeImportText(text))));if(blankImportText(cleaned))throw new Error('파일을 선택하거나 내용을 붙여넣어 주세요.');
  const normalized=mode==='no'?cleaned:skipImportPreamble(cleaned);
  const {separator,firstRecord,offset,unterminated}=importTextFormat(normalized);
  const raw=normalized.slice(offset);
