@@ -127,6 +127,9 @@ export default function PaymentSlotForm({
   const halted = slot.진행률 === HALTED_PROGRESS;
   const waiting = slot.진행률 === WAITING_PROGRESS;
   const [open, setOpen] = useState(autoOpen);
+  // 승인·수납 칸은 돈이 나오기 전엔 의미가 없다(belie 2026-12-12) — 진행률 100% 이거나 돈 값이 하나라도 있으면 보이고, 그 전엔 「＋ 승인·수납 적기」로 연다.
+  const [moneyOpen, setMoneyOpen] = useState(false);
+  const showMoney = moneyOpen || pct >= 100 || slot.승인금액 > 0 || slot.수납액 > 0 || !!slot.수납일;
   useEffect(() => { if (autoOpen) setOpen(true); }, [autoOpen, focusRequestId]);
   const pctColor = pct === 0 ? "text-slate-400" : style.pctText;
   // 이 진행건의 기록(번호로, 옛 기록은 기관 이름으로) · 다음 할 일 배지 = 미완료 Todo 가장 이른 예정일(2026-10-31 belie, 접혀도 보이게).
@@ -203,8 +206,8 @@ export default function PaymentSlotForm({
 
       {open && (
         <div className="card-open-anim space-y-1.5">
-          {/* 돈 칸이 맨 위 — 펼치자마자 수납을 적는다. 430px 미만은 두 칸씩(잘림 방지 2026-11-07). */}
-          <div data-payment-slot-money className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-2 lg:grid-cols-3">
+          {/* 돈 칸이 맨 위 — 돈이 나온 진행건은 펼치자마자 수납을 적는다. 430px 미만은 두 칸씩(잘림 방지 2026-11-07). */}
+          {showMoney ? <div data-payment-slot-money className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-2 lg:grid-cols-3">
             <FieldMoney
               label="승인금액 (원)"
               value={slot.승인금액}
@@ -222,7 +225,11 @@ export default function PaymentSlotForm({
               placeholder="2,000,000"
               onChange={(v) => set("수납액", v)}
             />
-          </div>
+          </div> : (
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setMoneyOpen(true)} className="hit-44-y rounded px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">＋ 승인·수납 적기</button>
+            </div>
+          )}
           {/* 진행률은 여기 한 곳(옛 진행도 막대는 같은 값을 두 번 보여 줘 뺐다). 중도중지·조건 대기도 이 칸에서. */}
           <div className="grid grid-cols-2 gap-2">
             <FieldSelect

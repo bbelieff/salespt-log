@@ -56,7 +56,7 @@ describe("ContractListTable 1뎁스 카드", () => {
   it("진행 없는 업체는 한 행으로 남기고 D-??와 구별한다", () => {
     const bare = cp({ 수납1: slot(), 수납2: slot(), 수납3: slot() });
     const node = renderList({ items: itemsFor([bare]), selectedKey: "row:3", onSelect: vi.fn() });
-    expect(node.textContent).toContain("수수료 0원"); expect(node.textContent).toContain("진행 0%");
+    expect(node.textContent).not.toContain("수수료"); // 돈이 들어오기 전엔 수수료를 안 보인다(2026-12-12) expect(node.textContent).toContain("진행 0%");
     expect(node.textContent).toContain("진행 없음"); expect(node.textContent).not.toContain("D-??");
   });
   it("같은 업체는 한 카드 — 진행건을 줄마다 보여 주고 대표 진행의 Todo 날짜를 표시한다 (belie 2026-09-29)", () => {
