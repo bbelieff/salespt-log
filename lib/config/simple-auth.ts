@@ -75,6 +75,12 @@ export const CODEF_PATH = {
   ins: "/v1/kr/public/pp/4insure/business-establishment-subscribers",
 } as const;
 
+/**
+ * 서류 조회 잠시 멈춤(belie 2026-12-11 「준비 중으로 바꿔」) — CODEF 데모 30일이 끝났고 정식 견적(월 140만원)은 보류.
+ * 켜 두면 키가 있어도 화면이 「연결 준비 중」으로 새 요청·다시 보내기를 막는다. 받은 기록·원문은 그대로 본다. 정식 키를 넣으면 false 로.
+ */
+export const SIMPLE_AUTH_PAUSED = true;
+
 /** CODEF 간편인증 승인 대기 4분 30초(문서·실측). */
 export const SIMPLE_AUTH_WAIT_MS = 270_000;
 /** 「승인 확인」은 CODEF 가 3번째 미승인에서 끊으므로 2번까지만 보낸다. */
