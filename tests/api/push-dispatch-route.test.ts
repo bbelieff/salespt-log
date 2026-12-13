@@ -4,6 +4,8 @@ import { NextRequest } from "next/server";
 
 const dispatchDuePush = vi.fn(async () => ({ tick: "2026-10-23 08:45", candidates: 0, sent: 0, skippedZero: 0, failed: 0, duplicate: 0 }));
 vi.mock("@/service/push", () => ({ dispatchDuePush: () => dispatchDuePush() }));
+const dispatchGcalImports = vi.fn(async () => ({ users: 1, ran: 1, failed: 0, left: 0 }));
+vi.mock("@/service/gcal-import", () => ({ dispatchGcalImports: () => dispatchGcalImports() }));
 const { POST } = await import("@/app/api/internal/push/dispatch/route");
 
 const SECRET = "s".repeat(40);
@@ -17,6 +19,12 @@ describe("POST /api/internal/push/dispatch", () => {
     expect((await POST(req({ "x-push-cron": SECRET, "x-forwarded-for": "127.0.0.1" }))).status).toBe(200);
     expect((await POST(req({ "x-push-cron": SECRET, "x-forwarded-for": "::ffff:127.0.0.1" }))).status).toBe(200);
     expect(dispatchDuePush).toHaveBeenCalledTimes(3);
+  });
+  it("runs the Google Calendar auto-import on the same tick (gcal 개선 3) and reports it", async () => {
+    dispatchGcalImports.mockClear();
+    const res = await POST(req({ "x-push-cron": SECRET }));
+    expect(dispatchGcalImports).toHaveBeenCalledTimes(1);
+    expect((await res.json()).gcal).toEqual({ users: 1, ran: 1, failed: 0, left: 0 });
   });
   it("hides itself for a wrong secret, a request through Caddy, or a missing/short secret", async () => {
     expect((await POST(req({ "x-push-cron": "nope" }))).status).toBe(404);

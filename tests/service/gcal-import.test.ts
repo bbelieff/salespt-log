@@ -8,6 +8,10 @@ const h = vi.hoisted(() => ({
   db: true,
   created: [] as { input: Record<string, unknown>; opts: Record<string, unknown> }[],
   conflict: false,
+  meetings: [] as unknown[],
+  savedAt: {} as Record<string, string>,
+  patchedMeetings: [] as unknown[][],
+  emails: [] as string[],
 }));
 
 vi.mock("@/repo/gcal-token", () => ({ getGcalConnection: async () => h.conn }));
@@ -29,7 +33,15 @@ vi.mock("@/service/todos", () => {
   };
 });
 
-import { importGcalEvents, resetGcalImportThrottle } from "@/service/gcal-import";
+vi.mock("@/service/contact", () => ({
+  resolveCtx: async () => ({ spreadsheetId: "s1" }),
+  patchMeeting: async (...a: unknown[]) => { h.patchedMeetings.push(a); },
+}));
+vi.mock("@/service/meetings-write", () => ({ listAllMeetingsRecord: async () => h.meetings }));
+vi.mock("@/repo/db/row-updated-at", () => ({ readRowsUpdatedAt: async () => h.savedAt }));
+vi.mock("@/repo/db/gcal-tokens", () => ({ listConnectedGcalEmails: async () => [...h.emails] }));
+
+import { dispatchGcalImports, importGcalEvents, resetGcalImportThrottle } from "@/service/gcal-import";
 
 const ev = { id: "e1", status: "confirmed", updated: "u1", summary: "가족 모임", location: "", description: "", start: { date: "2026-11-30" }, salesptId: "" };
 
@@ -41,6 +53,10 @@ beforeEach(() => {
   h.db = true;
   h.created = [];
   h.conflict = false;
+  h.meetings = [];
+  h.savedAt = {};
+  h.patchedMeetings = [];
+  h.emails = [];
 });
 
 describe("importGcalEvents", () => {
@@ -76,5 +92,32 @@ describe("importGcalEvents", () => {
     await importGcalEvents("a@test.invalid", t0);
     const r = await importGcalEvents("a@test.invalid", new Date(t0.getTime() + 30_000));
     expect(r).toMatchObject({ ran: false, reason: "throttled" });
+  });
+  it("구글에서 옮긴 앱 미팅은 앱 미팅 날짜·시각도 맞춘다(gcal 개선 3)", async () => {
+    h.events = [{ ...ev, id: "g9", salesptId: "m1", updated: "2026-11-21T03:00:00Z", start: { dateTime: "2026-11-25T15:00:00+09:00" }, end: { dateTime: "2026-11-25T16:30:00+09:00" } }];
+    h.meetings = [{ id: "m1", 상태: "예약", 미팅날짜: "2026-11-24", 미팅시간: "10:00" }];
+    h.savedAt = { "meetings:m1": "2026-11-21T01:00:00Z" };
+    const r = await importGcalEvents("a@test.invalid", new Date("2026-11-21T04:00:00Z"));
+    expect(r.pulled).toBe(1);
+    expect(h.patchedMeetings[0]).toEqual(["a@test.invalid", "m1", { 미팅날짜: "2026-11-25", 미팅시간: "15:00", 미팅길이: 90 }]);
+    expect(h.created).toHaveLength(0); // 앱 일정은 일반 일정으로 다시 가져오지 않는다
+  });
+});
+
+describe("dispatchGcalImports", () => {
+  it("연결한 사람 모두를 돌리고, 시간이 모자라면 남은 수를 센다", async () => {
+    h.emails = ["a@test.invalid", "b@test.invalid"];
+    expect(await dispatchGcalImports(new Date("2026-11-21T00:00:00Z"))).toEqual({ users: 2, ran: 2, failed: 0, left: 0 });
+    resetGcalImportThrottle();
+    expect(await dispatchGcalImports(new Date("2026-11-21T00:00:00Z"), -1)).toMatchObject({ users: 2, ran: 0, left: 2 });
+  });
+  it("GCAL_AUTO_IMPORT=0 이면 끈다", async () => {
+    h.emails = ["a@test.invalid"];
+    process.env.GCAL_AUTO_IMPORT = "0";
+    try {
+      expect(await dispatchGcalImports()).toEqual({ users: 0, ran: 0, failed: 0, left: 0 });
+    } finally {
+      delete process.env.GCAL_AUTO_IMPORT;
+    }
   });
 });

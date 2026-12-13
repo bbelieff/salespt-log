@@ -12,6 +12,8 @@
  *   새 행이 생기지 않는다(createTodo operationId 멱등 경로).
  * - DB 저장 기수만(시트 저장 기수는 멱등 생성이 불가해 건너뜀 — todos.createTodo 주석).
  * - 같은 사용자 1분 안 재호출은 건너뜀(화면을 열 때마다 부르므로).
+ * - 앱이 올린 일정을 구글에서 옮기거나 늘렸으면 앱 기록도 맞춘다(gcal 개선 3, 판단은 gcal-pullback-plan).
+ * - 화면을 열 때와 서버 시계(15분, dispatchGcalImports) 두 곳에서 돈다.
  */
 import { createHash } from "node:crypto";
 import { noteGcalFailure, noteGcalSuccess } from "@/service/gcal-health";
@@ -19,8 +21,13 @@ import { getGcalConnection } from "@/repo/gcal-token";
 import { listEventsInRange } from "@/repo/gcal-client";
 import { findUserByEmail } from "@/repo/users";
 import { usesDbStorage, sourceCohort } from "./daily-source";
+import { listConnectedGcalEmails } from "@/repo/db/gcal-tokens";
+import { readRowsUpdatedAt } from "@/repo/db/row-updated-at";
 import { createTodo, listAllTodos, patchTodo, removeTodo, TodoOperationConflict } from "./todos";
 import { importTodoId, planGcalImport } from "./gcal-import-plan";
+import { planPullback } from "./gcal-pullback-plan";
+import { patchMeeting, resolveCtx } from "./contact";
+import { listAllMeetingsRecord } from "./meetings-write";
 
 const PAST_DAYS = 7;
 const FUTURE_DAYS = 90;
@@ -34,6 +41,8 @@ export interface GcalImportResult {
   created: number;
   updated: number;
   removed: number;
+  /** 구글에서 고친 앱 일정을 앱에 맞춘 수 */
+  pulled: number;
 }
 
 const lastRun = new Map<string, number>();
@@ -45,6 +54,7 @@ const empty = (reason: GcalImportResult["reason"]): GcalImportResult => ({
   created: 0,
   updated: 0,
   removed: 0,
+  pulled: 0,
 });
 
 /** 화면이 부르는 진입점 — 같은 사용자 동시 호출은 하나로 합치고, 1분 안 재호출은 건너뛴다. */
@@ -81,10 +91,15 @@ async function runImport(email: string, now: Date): Promise<GcalImportResult> {
     throw e;
   }
   await noteGcalSuccess(email, conn.settings);
-  const imported = (await listAllTodos(email)).filter((t) => t.gcalSource);
+  const allTodos = await listAllTodos(email);
+  const imported = allTodos.filter((t) => t.gcalSource);
   const actions = planGcalImport(events, imported);
 
-  const result: GcalImportResult = { ran: true, created: 0, updated: 0, removed: 0 };
+  const result: GcalImportResult = { ran: true, created: 0, updated: 0, removed: 0, pulled: 0 };
+  result.pulled = await pullBack(email, events, allTodos).catch((e) => {
+    console.warn("[gcal-import] 구글 수정 반영 실패(건너뜀):", e instanceof Error ? e.message : e);
+    return 0;
+  });
   for (const a of actions) {
     try {
       if (a.kind === "remove") {
@@ -124,6 +139,65 @@ async function runImport(email: string, now: Date): Promise<GcalImportResult> {
     }
   }
   return result;
+}
+
+/** 구글에서 옮기거나 늘린 앱 일정 → 앱 기록(나중에 고친 쪽 우선). 맞춘 수를 돌려준다. */
+async function pullBack(
+  email: string,
+  events: Awaited<ReturnType<typeof listEventsInRange>>,
+  todos: Awaited<ReturnType<typeof listAllTodos>>,
+): Promise<number> {
+  const appEvents = events.filter((e) => e.salesptId && e.status !== "cancelled");
+  if (appEvents.length === 0) return 0;
+  const ctx = await resolveCtx(email);
+  const meetings = await listAllMeetingsRecord(ctx);
+  const ids = new Set(appEvents.map((e) => e.salesptId));
+  const refs = [
+    ...meetings.filter((m) => ids.has(m.id)).map((m) => ({ tab: "meetings", rowKey: m.id })),
+    ...todos.filter((t) => ids.has(t.id)).map((t) => ({ tab: "todos", rowKey: t.id })),
+  ];
+  const savedAt = await readRowsUpdatedAt(ctx.spreadsheetId, refs);
+  let n = 0;
+  for (const a of planPullback(appEvents, meetings, todos, savedAt)) {
+    try {
+      if (a.kind === "meeting") await patchMeeting(email, a.id, a.partial);
+      else await patchTodo(email, a.id, a.partial);
+      n++;
+    } catch (e) {
+      console.warn("[gcal-import] 구글 수정 1건 반영 실패(건너뜀):", e instanceof Error ? e.message : e);
+    }
+  }
+  return n;
+}
+
+const DISPATCH_BUDGET_MS = 20_000;
+
+/**
+ * 서버 시계(15분)용 — 구글을 연결한 사람 모두를 차례로 가져온다(gcal 개선 3).
+ * 정해진 시간 안에 못 끝낸 사람은 다음 시계에서. 1분 제한·동시 호출 합치기는 importGcalEvents 그대로.
+ */
+export async function dispatchGcalImports(
+  now = new Date(),
+  budgetMs = DISPATCH_BUDGET_MS,
+): Promise<{ users: number; ran: number; failed: number; left: number }> {
+  const stats = { users: 0, ran: 0, failed: 0, left: 0 };
+  if (process.env.GCAL_AUTO_IMPORT === "0") return stats;
+  const emails = await listConnectedGcalEmails();
+  // 오래 안 돈 사람부터
+  emails.sort((a, b) => (lastRun.get(a) ?? 0) - (lastRun.get(b) ?? 0));
+  stats.users = emails.length;
+  const deadline = Date.now() + budgetMs;
+  let i = 0;
+  for (; i < emails.length && Date.now() < deadline; i++) {
+    try {
+      const r = await importGcalEvents(emails[i]!, now);
+      if (r.ran) stats.ran++;
+    } catch {
+      stats.failed++; // 토큰 풀림은 noteGcalFailure 가 표식·계수
+    }
+  }
+  stats.left = emails.length - i;
+  return stats;
 }
 
 /** 시험용 — 사용자별 1분 제한 기록 초기화. */
