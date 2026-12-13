@@ -101,9 +101,9 @@ export default function NotificationSettings() {
     <section className="push-card" aria-labelledby="push-device">
       <h2 id="push-device">이 기기</h2>
       <ThisDevicePush device={device} />
-      <dl className="push-next"><dt>다음 알림</dt><dd>{nextLabel}</dd></dl>
+      <dl className="push-next"><dt>{state.data.devices?.length?'다음 알림':'계정 설정 시간'}</dt><dd>{nextLabel}</dd></dl>
       <div className="push-row">
-        <button type="button" className="push-secondary" onClick={test}>시험 알림 보내기</button>
+        {state.data.devices?.length?<button type="button" className="push-secondary" onClick={test}>시험 알림 보내기</button>:<p style={{fontSize:13,color:"#975618"}}>등록된 기기가 없어 알림을 받을 수 없어요.</p>}
         {testNote && <p className="push-muted" role="status">{testNote}</p>}
       </div>
     </section>

@@ -40,7 +40,7 @@ it('목록·휴지통에 있는 업체는 빼고 새 DB만 표에 남긴다',asy
  expect(listTrash).toHaveBeenCalledTimes(1);
  expect(host.textContent).toContain('새 DB 1건');
  expect(host.textContent).toContain('이미 있는 2건 제외');
- const names=[...host.querySelectorAll<HTMLInputElement>('input[aria-label$=" owner"]')].map(i=>i.value);
+ const names=[...host.querySelectorAll<HTMLInputElement>('input[aria-label$=" 대표자"]')].map(i=>i.value);
  expect(names).toEqual(['가상삼']);
  fill('[aria-label="가져오기 공급처"]','가상 공급처');
  act(()=>{const s=host.querySelector<HTMLSelectElement>('[aria-label="가져오기 유형"]')!;s.value='매입DB';s.dispatchEvent(new Event('change',{bubbles:true}));});
@@ -52,10 +52,10 @@ it('목록·휴지통에 있는 업체는 빼고 새 DB만 표에 남긴다',asy
 it('「보기」로 제외한 업체를 펼쳐 볼 수 있고, 모두 있으면 「새 DB가 없어요」',async()=>{
  await open();
  act(()=>button('보기').click());
- expect([...host.querySelectorAll<HTMLInputElement>('input[aria-label$=" owner"]')].map(i=>i.value)).toEqual(['가상일','가상이','가상삼']);
+ expect([...host.querySelectorAll<HTMLInputElement>('input[aria-label$=" 대표자"]')].map(i=>i.value)).toEqual(['가상일','가상이','가상삼']);
  act(()=>root.unmount());root=createRoot(host);
  const all:Row[]=[...existing,{...blank(),id:'row-3',owner:'가상삼',phone:'010-0000-0003'}];
  await open(all);
  expect(host.textContent).toContain('새 DB가 없어요');
- expect(button('선택한 0건 추가').disabled).toBe(true);
+ expect(button('고객 추가').disabled).toBe(true);
 });

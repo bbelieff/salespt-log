@@ -25,6 +25,12 @@
 - 입력칸은 단위를 라벨(「(원)」)이나 옆 글자로 두고, 금액 입력은 `MoneyInput`(천단위 쉼표, number 방출).
 - 공급처가 준 원문 값(DB관리시트 매출·기준, 필요자금 「3억」·「250백만」)은 원문 그대로 둔다.
 
+## 경영일지 기록 흐름 (2026-12-13, ux-plan-v2)
+- 휴대폰 768px 미만 실무/수납은 MobileRecord 목록 → MobileRecordEditor 진행·선택 할 일 → 저장 결과와 다음 건 순서. 전체 기능과 업체 상세, 외부 바로가기는 기존 작업판을 이용한다. 업체와 기관은 곳·건을 함께 표시하고 미등록 시작 행은 한 건으로 센다.
+- 간편·상세 모두 진행률 100%에서 수납 입력을 열 수 있다. 간편 기록은 승인금액과 실제 수납액을 구분하고 받은 날짜를 직접 확인한다. 기존 금액은 진행률 전환으로 지우지 않는다. 실무 저장 뒤 할 일만 실패하면 할 일만 재시도한다.
+- 대시보드 연락 메모는 이 화면에서 업체별로 보관한다. 연락 결과를 저장한 뒤 날짜가 실패하면 날짜만 재시도한다. DB 목록은 계정별로 탭 이동 시 조건·위치를 복원한다. DB 추가는 공통 필수칸부터 안내하고 DB 추가와 일별 유입을 구별한다.
+- 모바일 상단에 오늘 챙길 일을 배치한다. 주간목표는 DB생산·일별 기록·일정의 모바일 입력 영역에서 숨기고 주간 미팅 결과는 펼쳐 본다. 트레이너 주간 목표는 모바일 카드로 표시한다.
+
 ## 수납 모바일 도구·업체정보 표현 (2026-10-17)
 - `MobileTools` (`app/(app)/payment/_components/MobileTools.tsx`): 기존 DriveLinkBar/CompanySearchBar를 조합한다. 모바일 앞3각44px·검색잔여폭·gap0, touch2tap/mousehover/keyboard/Escape, query·clear·guardedNav 기존 경계. Drive 연결 요청은 기존 명시 버튼만 수행한다.
 - `CompanyInfoContractSection`→`CompanyInfoEditor`의 optional `defaultOpen`은 초기 열림만 지정(생략 시 hideSave 기존값). payment mobile inline은 false, optional `compactMobile`만 mobile compact 도구3/native2와 portal scope에 적용한다. 기본 공용 호출·저장·신원·초안 계약은 불변이다.
@@ -189,8 +195,8 @@
 일반 텍스트 입력 필드.
 
 ```html
-<input 
-  type="text" 
+<input
+  type="text"
   class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
   placeholder="업체명을 입력하세요"
 >
@@ -430,7 +436,7 @@ function getTimeValue(hourId, minuteId) {
 여러 줄 텍스트 입력.
 
 ```html
-<textarea 
+<textarea
   class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 resize-none"
   rows="3"
   placeholder="특이사항을 입력하세요"
@@ -513,8 +519,8 @@ function getTimeValue(hourId, minuteId) {
 
 **CSS 정의:**
 ```css
-.badge { 
-  font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 500; 
+.badge {
+  font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 500;
 }
 .badge-purchase { background: #dbeafe; color: #1d4ed8; }
 .badge-direct { background: #dcfce7; color: #16a34a; }
@@ -753,7 +759,7 @@ function getTimeValue(hourId, minuteId) {
 **CSS 정의:**
 ```css
 .toast {
-  position: fixed; bottom: 80px; left: 50%; 
+  position: fixed; bottom: 80px; left: 50%;
   transform: translateX(-50%);
   background: rgba(17, 24, 39, 0.95); color: white;
   padding: 10px 18px; border-radius: 10px;
@@ -807,8 +813,8 @@ function getTimeValue(hourId, minuteId) {
 
 **CSS 정의:**
 ```css
-.bottomsheet-overlay { 
-  position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 90; 
+.bottomsheet-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 90;
 }
 .bottomsheet {
   position: fixed; bottom: 0; left: 0; right: 0; background: white;
@@ -834,9 +840,9 @@ function getTimeValue(hourId, minuteId) {
 
 **CSS 정의:**
 ```css
-.metric-card { 
-  background: white; border-radius: 12px; padding: 16px; 
-  text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); 
+.metric-card {
+  background: white; border-radius: 12px; padding: 16px;
+  text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 }
 ```
 

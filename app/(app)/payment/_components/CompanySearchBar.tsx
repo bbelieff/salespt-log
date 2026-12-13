@@ -14,6 +14,7 @@ interface Props {
   /** 검색 중일 때 일치 업체 수 (빈 검색이면 표시 안 함). */
   matchCount: number;
   total: number;
+  countLabel?: string;
   placeholder?: string;
   unit?: string;
   matchUnit?: string;
@@ -21,11 +22,11 @@ interface Props {
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-export default function CompanySearchBar({ value, onChange, matchCount, total, placeholder = "업체명 검색", unit = "개 업체", matchUnit = "개 업체", compact = false, inputRef }: Props) {
+export default function CompanySearchBar({ value, onChange, matchCount, total, countLabel, placeholder = "업체명 검색", unit = "개 업체", matchUnit = "개 업체", compact = false, inputRef }: Props) {
   const active = value.trim() !== "";
   if (compact) return <div className="payment-mobile-search">
     <input ref={inputRef} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} aria-describedby="payment-mobile-search-count" />
-    <span id="payment-mobile-search-count" className="sr-only" role="status">{active ? `${matchCount}${matchUnit} 일치` : `${total}${unit}`}</span>
+    <span id="payment-mobile-search-count" className="sr-only" role="status">{countLabel ?? (active ? `${matchCount}${matchUnit} 일치` : `${total}${unit}`)}</span>
     {active && <button type="button" aria-label="검색 초기화" onClick={() => { onChange(""); inputRef?.current?.focus(); }}>✕</button>}
   </div>;
   return (
@@ -51,14 +52,15 @@ export default function CompanySearchBar({ value, onChange, matchCount, total, p
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
+            aria-describedby="payment-desktop-count"
             aria-label={placeholder}
             className="h-8 min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-300 focus:outline-none min-[1280px]:h-6"
           />
+          <span id="payment-desktop-count" role="status" aria-atomic="true">
+            {countLabel ?? (active ? matchCount+matchUnit+' 일치' : total+unit)}
+          </span>
           {active && (
             <>
-              <span className="shrink-0 text-xs font-semibold text-slate-500">
-                {matchCount}{matchUnit} 일치
-              </span>
               <button
                 type="button"
                 onClick={() => onChange("")}
@@ -68,9 +70,6 @@ export default function CompanySearchBar({ value, onChange, matchCount, total, p
                 ✕
               </button>
             </>
-          )}
-          {!active && total > 0 && (
-            <span className="shrink-0 text-xs text-slate-300">{total}{unit}</span>
           )}
         </div>
       </div>

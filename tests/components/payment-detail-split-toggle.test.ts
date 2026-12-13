@@ -46,7 +46,8 @@ describe("DetailSplitToggle", () => {
     act(() => btn().click());
     expect(btn().dataset.paymentDetailSplit).toBe("info");
     expect(seen).toEqual([DETAIL_SPLIT_MIN, DETAIL_SPLIT_MAX]);
-    expect(btn().textContent).toBe(""); // 글자 대신 그림
+    expect(btn().textContent).toBe("진행 넓게");
+    expect(btn().querySelector("svg")).not.toBeNull();
   });
 
   it("칸 안 입력칸을 누르면 그 칸을 넓힌다 — 이미 넓으면 그대로(2026-12-13)", () => {

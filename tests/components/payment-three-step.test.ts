@@ -19,16 +19,17 @@ import { meetingCardHref } from "@/app/(app)/payment/_components/PostDeleteNavMo
 import { contractMemo, withContractMemo } from "@/app/(app)/payment/_lib/contract-memo";
 import { buildCompanyWorkItems } from "@/app/(app)/payment/_lib/company-work-view";
 import { buildInstitutionWorkItems } from "@/app/(app)/payment/_lib/institution-view";
+import MobileRecord from "@/app/(app)/payment/MobileRecord";
 import PaymentSlotForm from "@/app/(app)/payment/_components/PaymentSlotForm";
 import TodoSection from "@/app/(app)/payment/_components/TodoSection";
 import TodoRow from "@/app/(app)/payment/_components/TodoRow";
 import { TODO_UNDO_MS } from "@/app/(app)/payment/_components/useUndoableTodoRemove";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
-const mocks = vi.hoisted(() => ({ remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({ remove: vi.fn(), create: vi.fn() }));
 vi.mock("@/query/todos-hooks", () => ({
   newTodoOperationId: () => "11111111-1111-4111-8111-111111111111",
-  useCreateTodo: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateTodo: () => ({ mutateAsync: mocks.create, isPending: false }),
   usePatchTodo: () => ({ mutate: vi.fn() }),
   useRemoveTodo: () => ({ mutate: mocks.remove }),
 }));
@@ -138,20 +139,27 @@ describe("⑤ 진행건 펼침 — 돈 칸이 맨 위, 진행률은 한 곳", ()
     mount(h(PaymentSlotForm, { index: 1, slot: slot(), onChange: vi.fn(), autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "", todos: [] }));
     expect([...el!.querySelectorAll("button")].some((b) => b.textContent === "진행 1 초기화")).toBe(false);
   });
-  it("돈이 나오기 전(100% 미만·돈 값 없음)엔 승인·수납 칸을 숨기고 「＋ 승인·수납 적기」로 연다(2026-12-12)", () => {
+  it("100% 미만에는 승인·수납 칸과 입력 버튼이 없다", () => {
     mount(h(PaymentSlotForm, { index: 1, slot: slot({ 진행기관: "합성재단", 진행률: "40%" }), onChange: vi.fn(), autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "합성재단", todos: [] }));
     const labels = () => [...el!.querySelectorAll("label")].map((l) => l.textContent?.trim());
     expect(labels()).not.toContain("승인금액 (원)");
-    const open = [...el!.querySelectorAll("button")].find((b) => b.textContent === "＋ 승인·수납 적기")!;
-    act(() => open.click());
-    expect(labels()).toContain("승인금액 (원)");
+    expect(el!.textContent).not.toContain("＋ 승인·수납 적기");
+    expect(el!.querySelector("[data-payment-slot-money]")).toBeNull();
   });
-  it("돈 값이 하나라도 있으면 100% 전이어도 승인·수납 칸이 보인다", () => {
-    mount(h(PaymentSlotForm, { index: 1, slot: slot({ 진행기관: "합성재단", 진행률: "60%", 승인금액: 30_000_000 }), onChange: vi.fn(), autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "합성재단", todos: [] }));
-    expect([...el!.querySelectorAll("label")].map((l) => l.textContent?.trim())).toContain("승인금액 (원)");
+  it("100% 미만인 과거 기록은 금액을 지우지 않고 편집만 잠근다", () => {
+    const onChange=vi.fn();
+    const old=slot({ 진행기관:"합성재단", 진행률:"60%", 승인금액:30_000_000,수납액:10_000 });
+    mount(h(PaymentSlotForm, {index:1,slot:old,onChange,autoOpen:true,contractRef:"2026-09-04|합성상사",companyName:"합성상사",savedInstitution:"합성재단",todos:[]}));
+    expect(el!.querySelector("[data-payment-slot-money]")).toBeNull();
+    expect(el!.textContent).not.toContain("＋ 승인·수납 적기");
+    expect(onChange).not.toHaveBeenCalled();
+    expect([old.승인금액,old.수납액]).toEqual([30_000_000,10_000]);
   });
   it("승인금액·수납일·수납액 → 진행률 → 진행기관 → 메모 → 할 일 순서, 진행도 막대 없음", () => {
     mount(h(PaymentSlotForm, { index: 1, slot: slot({ 진행기관: "합성재단", 진행률: "100%" }), onChange: vi.fn(), autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "합성재단", todos: [] }));
+    expect(el!.querySelector("[data-payment-slot-money]")).toBeNull();
+    const open = [...el!.querySelectorAll("button")].find((b) => b.textContent === "＋ 승인·수납 적기")!;
+    act(() => open.click());
     const labels = [...el!.querySelectorAll("label")].map((l) => l.textContent?.trim());
     const at = (text: string) => labels.findIndex((l) => l === text);
     expect(at("승인금액 (원)")).toBe(0);
@@ -217,5 +225,57 @@ describe("⑥ 할 일 지우기 — 44px 칸 + 5초 되돌리기", () => {
     act(() => { vi.advanceTimersByTime(TODO_UNDO_MS); });
     expect(el!.textContent).toContain("서류 받기");
     expect(el!.querySelector('[role="alert"]')?.textContent).toContain("지우지 못했어요");
+  });
+});
+
+describe("간편 기록 — 진행 목록·저장 대상·부분 실패", () => {
+  const save = vi.fn(async () => {});
+  const screen = (rows: ContractPayment[]) => h(MobileRecord, {
+    companies: buildCompanyWorkItems(rows, buildInstitutionWorkItems(rows)),
+    todos: [], save, full: vi.fn(), onEditing: vi.fn(), loading: false, summary: null,
+  });
+  const click = (selector: string) => act(() => el!.querySelector<HTMLButtonElement>(selector)!.click());
+  beforeEach(() => {
+    save.mockClear(); mocks.create.mockReset();
+    vi.stubGlobal("scrollTo", vi.fn());
+  });
+  it("해지·중도중지·장기 대기는 추천에서 빼고 단기 조건 대기는 유지한다", () => {
+    mount(screen([cp({수납2:slot({진행기관:"중지기관",진행률:"중도중지"}),
+      수납3:slot({진행기관:"장기기관",진행률:"조건 대기",대기기간:"장기"})}),
+      cp({row:4,업체명:"합성해지",해지일:"2026-09-05"}),
+      cp({row:5,업체명:"합성단기",수납1:slot({진행기관:"단기기관",진행률:"조건 대기",대기기간:"단기",수납액:50_000})})]));
+    expect(el!.querySelectorAll(".work")).toHaveLength(2);
+    expect(el!.textContent).toContain("단기기관");
+    expect(el!.textContent).not.toMatch(/중지기관|장기기관|합성해지/);
+  });
+  it("목록을 다시 읽어 같은 행에 다른 계약이 온 경우 원래 초안을 다른 업체에 쓰지 않는다", async () => {
+    mount(screen([cp()])); click(".work"); click('[name="finish"]');
+    expect(el!.querySelector<HTMLButtonElement>(".prime")!.disabled).toBe(false);
+    act(() => root!.render(screen([cp({업체명:"다른합성업체"})])));
+    expect(el!.querySelector("h1")!.textContent).toBe("합성상사");
+    expect(el!.querySelector<HTMLButtonElement>(".prime")!.disabled).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("100%에서만 수납을 제안하고 할 일 실패 시 같은 요청으로 할 일만 재시도한다", async () => {
+    mocks.create.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
+    mount(screen([cp()])); click(".work");
+    expect(el!.querySelector(".add-receipt")).toBeNull();
+    click('[name="finish"]');
+    expect(el!.querySelector(".add-receipt")).not.toBeNull();
+    click(".add-task");
+    const task=el!.querySelector<HTMLInputElement>('[name="todo"]')!;
+    act(()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(task,"추가 확인");
+      task.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    const submit=async()=>act(async()=>{el!.querySelector<HTMLButtonElement>(".prime")!.click();});
+    await submit();
+    expect(el!.querySelector('[role="alert"]')!.textContent).toContain("할 일만");
+    await submit();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(mocks.create.mock.calls[1]![0]).toEqual(mocks.create.mock.calls[0]![0]);
+    expect(el!.querySelector(".result")!.textContent).toContain("추가 확인");
   });
 });

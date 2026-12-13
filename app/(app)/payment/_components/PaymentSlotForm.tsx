@@ -133,7 +133,7 @@ export default function PaymentSlotForm({
   const [resetAsk, setResetAsk] = useState(false);
   // 진행건 초기화(belie 2026-12-12) — 칸만 비우고 진행건·할 일 기록은 남긴다. 적힌 게 없으면 버튼도 없다.
   const resettable = slotHasData(slot);
-  const showMoney = moneyOpen || pct >= 100 || slot.승인금액 > 0 || slot.수납액 > 0 || !!slot.수납일;
+  const showMoney = pct === 100 && (moneyOpen || slot.승인금액 > 0 || slot.수납액 > 0 || !!slot.수납일);
   useEffect(() => { if (autoOpen) setOpen(true); }, [autoOpen, focusRequestId]);
   const pctColor = pct === 0 ? "text-slate-400" : style.pctText;
   // 이 진행건의 기록(번호로, 옛 기록은 기관 이름으로) · 다음 할 일 배지 = 미완료 Todo 가장 이른 예정일(2026-10-31 belie, 접혀도 보이게).
@@ -229,7 +229,7 @@ export default function PaymentSlotForm({
               placeholder="2,000,000"
               onChange={(v) => set("수납액", v)}
             />
-          </div> : (
+          </div> : pct === 100 && (
             <div className="flex justify-end">
               <button type="button" onClick={() => setMoneyOpen(true)} className="hit-44-y rounded px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">＋ 승인·수납 적기</button>
             </div>
@@ -240,7 +240,7 @@ export default function PaymentSlotForm({
               label="진행률"
               value={slot.진행률}
               options={PROGRESS_OPTIONS}
-              onChange={(v) => onChange(v === WAITING_PROGRESS ? { ...slot, 진행률: v, 대기기간: slot.대기기간 ?? "단기" } : { ...slot, 진행률: v as Progress })}
+              onChange={(v) => {if(v!=="100%")setMoneyOpen(false);onChange(v === WAITING_PROGRESS ? { ...slot, 진행률: v, 대기기간: slot.대기기간 ?? "단기" } : { ...slot, 진행률: v as Progress })}}
             />
             <FieldText
               label="현황"

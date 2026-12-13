@@ -31,6 +31,7 @@ import PendingApprovalScreen from "@/components/auth/PendingApprovalScreen";
 import AnnouncementsGate from "@/components/announcements/AnnouncementsGate";
 import PullToRefresh from "@/components/PullToRefresh";
 import IdentityGuard from "@/components/auth/IdentityGuard";
+import "./record-flow.css";
 import FollowUpsLauncher from "@/components/dashboard/FollowUpsLauncher";
 import VersionUpdateBanner from "@/components/app-version/VersionUpdateBanner";
 

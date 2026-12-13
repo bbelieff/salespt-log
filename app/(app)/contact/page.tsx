@@ -434,7 +434,7 @@ function DailyRecordPage() {
 
         <div className="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
           <div className="mb-1 flex flex-wrap gap-x-3 text-xs text-slate-500">주차합계 · 생산 {weekFunnel.생산} · 유입 {weekFunnel.유입} · {contactLabel} {weekFunnel.컨택진행} · 미팅예약 {weekFunnel.미팅예약}</div>
-          <WeeklyGoalSummary compact date={date} metrics={["inflow", "contacts"]} />
+          <div className="hidden md:block"><WeeklyGoalSummary compact date={date} metrics={["inflow", "contacts"]} /></div>
         </div>
         <ContactSaveRow status={metrics.status} error={metrics.error} savedAt={metrics.savedAt}
           dirty={metrics.dirty} onSave={metrics.flush} onRetry={metrics.retry} />

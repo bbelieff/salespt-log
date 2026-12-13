@@ -64,11 +64,11 @@ it.each([['xlsx','change'],['biff8','drop']] as const)('%s %s reaches preview wi
     else Object.defineProperty(target,'files',{value:[file],configurable:true});
     target.dispatchEvent(event);
   });
-  await act(async()=>{await vi.waitFor(()=>expect(host.querySelector<HTMLInputElement>('input[aria-label="1번 company"]')?.value).toBe('합성 엑셀상사'));});
-  expect(host.textContent).toContain('목록 1건 · 일별 기록 유입 1건');
+  await act(async()=>{await vi.waitFor(()=>expect(host.querySelector<HTMLTextAreaElement>('textarea[aria-label="1번 사업자명"]')?.value).toBe('합성 엑셀상사'));});
+  expect(host.textContent).toContain('추가 대상 1건 · 일별 유입 1건');
   expect(apply).not.toHaveBeenCalled();
-  act(()=>host.querySelector<HTMLInputElement>('input[aria-label="유입 기록 전체 선택"]')!.click());
-  expect(host.textContent).toContain('목록 1건 · 일별 기록 유입 0건');
+  act(()=>host.querySelector<HTMLInputElement>('input[aria-label="1번 유입 기록"]')!.click());
+  expect(host.textContent).toContain('추가 대상 1건 · 일별 유입 0건');
   await act(async()=>button('선택한 1건 추가').click());
   expect(apply).toHaveBeenCalledWith([expect.objectContaining({company:'합성 엑셀상사',recording:{inflow:false,activities:true}})],[]);
 });

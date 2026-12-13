@@ -150,10 +150,10 @@ export default function BizplanTool() {
     <div className="pb-10">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 pt-2 wide:max-w-none">
         <div className="snap-start scroll-mt-20">
-          <BizplanShowcase />
+          <button className="plan-jump" onClick={()=>document.getElementById("plan-start")?.scrollIntoView({block:'start'})}>사업계획서 바로 작성 ↓</button><BizplanShowcase />
         </div>
         <div className="snap-start scroll-mt-20">
-        <BizplanKitPanel
+        <span id="plan-start" style={{display:"block",scrollMarginTop:112}}/><BizplanKitPanel
           kit={kit}
           kitError={kitError}
           missing={blank ? [] : missing}
