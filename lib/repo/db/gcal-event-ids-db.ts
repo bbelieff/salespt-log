@@ -157,3 +157,22 @@ export async function keepOnlyMarkersInDb(
     [spreadsheetId, kind, itemId, marker],
   );
 }
+
+/** 한 사용자가 이 번호에 올린 실제 이벤트 전부(tombstone·제외 마커 빼고) — 캘린더 옮기기용. */
+export async function listUserEventIdsInDb(
+  spreadsheetId: string,
+  email: string,
+): Promise<{ kind: GcalEventKindDb; itemId: string; eventId: string }[]> {
+  if (!dbEnabled()) throw new Error("[db] DATABASE_URL 미설정 — 호출부 게이트 오류");
+  await ensureSchema();
+  const res = await getDbPool().query(
+    `select kind, item_id, event_id from gcal_event_ids
+     where spreadsheet_id = $1 and email = $2 and event_id not in ('', '-')`,
+    [spreadsheetId, email],
+  );
+  return (res.rows as { kind: GcalEventKindDb; item_id: string; event_id: string }[]).map((r) => ({
+    kind: r.kind,
+    itemId: r.item_id,
+    eventId: r.event_id,
+  }));
+}

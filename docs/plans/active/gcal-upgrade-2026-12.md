@@ -15,7 +15,7 @@
 ## 단계
 1. 새는 곳 막기
    - [x] 1a 시트 없는 수강생·떼어 낸 기수도 구글 등록(시트 큐에서 분리) — `fix/gcal-sync-sheetless`
-   - [ ] 1b 캘린더를 바꾸면 이벤트 옮기기(events.move, 실패 시 지우고 새로)
+   - [x] 1b 캘린더를 바꾸면 이벤트 옮기기(events.move, 실패 시 지우고 새로) — `fix/gcal-calendar-move`
    - [ ] 1c 연동 상태 기록·표시(마지막 성공/실패, 토큰 풀림 배너, PostHog 계수) + 재시도 간격
 2. 쓸모 늘리기: 끝나는 시각(미팅 길이·가져올 때 end) · 「경영일지에서 열기」 링크 · 30분 전 알림 · 종류별 색·상태 머리말 · 이름을 직접 정하는 전용 캘린더(권한 범위 공식 문서 확인 먼저)
 3. 저절로 맞춰지기: 15분 배경 가져오기 · 구글에서 바꾼 앱 일정 자동 반영(나중 고친 쪽 우선)
@@ -24,3 +24,9 @@
 - 원인: `queueSheetSync`/`queueMeetingSheetSync` 가 `local:` 번호면 바로 return, 떼어 낸 기수는 `whenSheetAttached` 로 잡 전체를 건너뛰어 gcal reconcile(잡 안)이 같이 빠졌다. 지우기만 요청 경로에서 직접 불려 갔다.
 - 변경: 같은 직렬 큐에서 `isSheetDetached` 면 `syncTodoEventOnly`/`syncMeetingEventOnly`(최신 DB 상태로 이벤트만). `gcal-event-ids` 는 그런 번호면 시트 읽기·미러 없이 DB 만. `gcal-sync` 토글·[다시 올리기]도 그런 번호면 DB 에서 읽는다.
 - 검증: tests/service/todos.test.ts(local: 만들기→reconcile·시트 0 / 지우기), tests/repo/gcal-event-ids-db.test.ts(local: DB 전용 3건), 기존 sheet-detach pglite 하네스 통과.
+
+## 1b 기록
+- 원인: 기획(google-calendar-sync §2·QA #19)엔 「캘린더 바꾸면 옮긴다」였으나 코드는 설정만 저장. 옛 캘린더 이벤트가 남고, 다음 수정 때 새 캘린더 patch 가 404 → 새로 insert = 두 벌.
+- 변경: `updateGcalSettings` 가 바뀐 경우 `moveAllEvents`(DB 맵의 이 사용자 실제 이벤트 전부 events.move). 옮기기 실패 = 옛 이벤트 삭제 + 맵 비움 → 뒤에서 resyncAll 이 새 캘린더에 생성. 404 = 건너뜀(다음 동기화가 만듦). 카드 토스트 「일정 N개를 새 캘린더로 옮겼어요」.
+- 한계: 구글에서 가져온 일정(gcalSource)은 사용자 본인 일정이라 옮기지 않는다 — 옛 캘린더에서 가져온 것은 앱에 남는다. DB 없는 환경은 옮길 목록이 없어 다시 올리기에 맡긴다.
+- 검증: tests/service/gcal-calendar-move.test.ts 3건(전부 이동·맵 유지 / 실패=삭제+맵 비움, 404 건너뜀 / 같은 캘린더·미연결 no-op).

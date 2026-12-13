@@ -19,7 +19,7 @@ import {
   type GcalSettings,
 } from "@/repo/gcal-token";
 import { findUserByEmail } from "@/repo/users";
-import { resyncAll, toggleSchedule } from "@/service/gcal-sync";
+import { moveAllEvents, resyncAll, toggleSchedule } from "@/service/gcal-sync";
 import { readGcalStates, type GcalEventKind } from "@/repo/gcal-event-ids";
 
 async function resolveSheet(email: string): Promise<string> {
@@ -104,10 +104,18 @@ export async function loadGcalToggleStates(
   return { connected: true, states: { ...m, ...t } };
 }
 
-/** 설정 저장(대상 캘린더 변경). */
+/** 설정 저장(대상 캘린더 변경). 캘린더가 바뀌면 이미 올린 일정을 새 캘린더로 옮긴다(gcal 개선 1b). */
 export async function updateGcalSettings(
   email: string,
   patch: Partial<GcalSettings>,
-): Promise<GcalSettings> {
-  return saveGcalSettings(email, patch);
+): Promise<GcalSettings & { moved?: number }> {
+  const before = (await getGcalConnection(email)).settings.calendarId || "primary";
+  const saved = await saveGcalSettings(email, patch);
+  const after = saved.calendarId || "primary";
+  if (patch.calendarId === undefined || after === before) return saved;
+  const spreadsheetId = await resolveSheet(email);
+  const { moved, recreate } = await moveAllEvents(email, spreadsheetId, before, after);
+  // 옮기지 못해 지운 것은 새 캘린더에 다시 만든다 — 응답을 막지 않게 뒤에서.
+  if (recreate) void resyncAll(email, spreadsheetId).catch(() => {});
+  return { ...saved, moved };
 }

@@ -14,12 +14,14 @@ import {
   deleteEvent,
   findEventBySalesptId,
   insertEvent,
+  moveEvent,
   patchEvent,
   type GcalEventInput,
 } from "@/repo/gcal-client";
 import {
   clearGcalCell,
   keepOnlyMarkers,
+  listUserEventIds,
   readGcalMap,
   readGcalStates,
   setGcalEventId,
@@ -379,4 +381,35 @@ export async function resyncAll(
     }
   }
   return { connected: true, pushed };
+}
+
+/**
+ * 캘린더를 바꿨을 때(gcal 개선 1b) — 이 사용자가 올린 이벤트를 옛 캘린더에서 새 캘린더로 옮긴다.
+ * eventId 가 그대로라 맵은 손대지 않는다. 옮기기가 실패하면 옛 것을 지우고 맵을 비워 둔다 —
+ * 다음 [다시 올리기]·수정이 새 캘린더에 새로 만든다(옛 캘린더에 남아 두 벌이 되는 것을 막는다).
+ * 이미 구글에서 지워진 이벤트(404)는 건너뛴다(다음 동기화가 다시 만든다).
+ */
+export async function moveAllEvents(
+  email: string,
+  spreadsheetId: string,
+  fromCalendarId: string,
+  toCalendarId: string,
+): Promise<{ moved: number; recreate: number }> {
+  const conn = await getGcalConnection(email);
+  if (!conn.connected || !conn.refreshToken || fromCalendarId === toCalendarId) {
+    return { moved: 0, recreate: 0 };
+  }
+  let moved = 0;
+  let recreate = 0;
+  for (const { kind, itemId, eventId } of await listUserEventIds(spreadsheetId, email)) {
+    try {
+      if (await moveEvent(conn.refreshToken, fromCalendarId, eventId, toCalendarId)) moved++;
+    } catch (e) {
+      console.warn(`[gcal-sync] move ${kind} ${itemId} 실패 → 지우고 새로:`, e instanceof Error ? e.message : e);
+      await deleteEvent(conn.refreshToken, fromCalendarId, eventId).catch(() => {});
+      await setGcalEventId(spreadsheetId, kind, itemId, email, null);
+      recreate++;
+    }
+  }
+  return { moved, recreate };
 }
