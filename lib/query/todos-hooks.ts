@@ -74,6 +74,8 @@ export interface CreateTodoArgs {
   예정시각: string;
   장소: string;
   상세: string;
+  /** 끝나는 시각(일반 일정, gcal 개선 2b). */
+  종료시각?: string;
   showOnCalendar: boolean;
   기록종류?: TodoRecordKind;
   /** 몇 번째 진행건(1~3)의 기록인가. */

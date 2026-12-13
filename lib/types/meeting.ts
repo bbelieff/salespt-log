@@ -168,6 +168,8 @@ export const Meeting = z.object({
   // 마이그레이션만 기록(일반 쓰기 비접촉). 이월원본행id = 멱등 중복 가드.
   구분: z.string().optional(), // AO
   이월원본행id: z.string().optional(), // AP
+  /** 미팅 길이(분) — 없으면 60. DB payload 전용·시트 열 없음(gcal 개선 2b, 2026-12-13). 주간 판 높이·구글 끝 시각에 쓴다. */
+  미팅길이: z.number().int().min(15).max(480).optional(),
   발굴id: z.string().optional(), // 어느 03 발굴에서 왔나(DB payload 전용·시트 컬럼 0). optional 고정=R11. lead-chain §4-5
 });
 export type Meeting = z.infer<typeof Meeting>;

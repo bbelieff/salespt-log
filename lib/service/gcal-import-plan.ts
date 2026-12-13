@@ -24,6 +24,8 @@ export interface ImportedFields {
   예정시각: string;
   장소: string;
   상세: string;
+  /** 같은 날 끝나는 시각 일정이면 끝 시각, 아니면 ""(= 1시간으로 그림, gcal 개선 2b). */
+  종료시각: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -58,11 +60,14 @@ export function plainText(html: string): string {
 export function remoteToFields(ev: GcalRemoteEvent): ImportedFields | null {
   let 예정일자 = "";
   let 예정시각 = "";
+  let 종료시각 = "";
   if (ev.start.dateTime) {
     const s = toSeoulDateTime(ev.start.dateTime);
     if (!s) return null;
     예정일자 = s.date;
     예정시각 = s.time;
+    const e = ev.end?.dateTime ? toSeoulDateTime(ev.end.dateTime) : null;
+    if (e && e.date === s.date && e.time > s.time) 종료시각 = e.time; // 하루 넘는 일정은 시작 날 1시간으로
   } else if (ev.start.date && /^\d{4}-\d{2}-\d{2}$/.test(ev.start.date)) {
     예정일자 = ev.start.date;
   } else {
@@ -75,6 +80,7 @@ export function remoteToFields(ev: GcalRemoteEvent): ImportedFields | null {
     예정시각,
     장소: ev.location.trim().slice(0, TITLE_MAX),
     상세: plainText(ev.description).slice(0, DETAIL_MAX),
+    종료시각,
   };
 }
 

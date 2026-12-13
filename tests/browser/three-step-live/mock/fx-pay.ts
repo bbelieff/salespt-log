@@ -587,7 +587,7 @@ register("POST", "/api/todos", ({ body }) => {
     contractRef: str(b.contractRef), institutionRef: str(b.institutionRef), 업체명: str(b.업체명), type: b.type ?? "기타",
     제목: b.제목, 예정일자: b.예정일자, 예정시각: str(b.예정시각), 장소: str(b.장소), 상세: str(b.상세),
     showOnCalendar: b.showOnCalendar !== false, 완료여부: false, 생성시각: nowISO(), 분류: str(b.분류),
-    기록종류: b.기록종류 ?? "todo", slot: Number.isInteger(b.slot) ? b.slot : null, result: "", prevId: str(b.prevId),
+    기록종류: b.기록종류 ?? "todo", slot: Number.isInteger(b.slot) ? b.slot : null, result: "", prevId: str(b.prevId), 종료시각: str(b.종료시각),
   };
   const same = store.todos.find((t) => t?.id === todo.id);
   if (same) {
@@ -599,7 +599,7 @@ register("POST", "/api/todos", ({ body }) => {
   return { ok: true, todo };
 });
 
-const TODO_PATCH_KEYS = ["institutionRef", "slot", "업체명", "type", "제목", "예정일자", "예정시각", "장소", "상세", "showOnCalendar", "완료여부", "result"];
+const TODO_PATCH_KEYS = ["institutionRef", "slot", "업체명", "type", "제목", "예정일자", "예정시각", "장소", "상세", "showOnCalendar", "완료여부", "result", "종료시각"];
 register("PATCH", "/api/todos/:id", ({ parts, body }) => {
   const b = (body ?? {}) as Row;
   if (b.제목 !== undefined && !(typeof b.제목 === "string" && b.제목.length >= 1)) return json(400, { error: "제목 필수" });

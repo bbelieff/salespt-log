@@ -10,6 +10,7 @@
  */
 import type { Meeting, Todo } from "@/types";
 import { appBaseUrl } from "@/config";
+import { eventMinutes, meetingMinutes } from "@/util/schedule-length";
 import { getGcalConnection } from "@/repo/gcal-token";
 import { isGcalAuthError, noteGcalFailure, noteGcalSuccess } from "@/service/gcal-health";
 import {
@@ -67,10 +68,10 @@ async function loadAllTodos(sid: string): Promise<Todo[]> {
 
 // ── 도메인 → 이벤트 매핑 ─────────────────────────────────────────
 
-/** 시각 이벤트 시작·끝(기본 1시간). 자정 넘으면 end 날짜를 다음날로(end<start = 구글 400 방지). */
-function timedRange(dateISO: string, hhmm: string): { start: string; end: string } {
+/** 시각 이벤트 시작·끝(기본 1시간, 2b 부터 미팅 길이·일반 일정 끝 시각). 자정 넘으면 end 날짜를 다음날로(end<start = 구글 400 방지). */
+function timedRange(dateISO: string, hhmm: string, minutes = 60): { start: string; end: string } {
   const [h = 0, m = 0] = hhmm.split(":").map(Number);
-  const endTotal = h * 60 + m + 60;
+  const endTotal = h * 60 + m + minutes;
   const eh = String(Math.floor(endTotal / 60) % 24).padStart(2, "0");
   const em = String(endTotal % 60).padStart(2, "0");
   const endDate = endTotal >= 1440 ? nextDay(dateISO) : dateISO;
@@ -118,7 +119,7 @@ export function meetingToInput(m: Meeting): GcalEventInput | null {
     remindMinutes: MEETING_REMIND_MIN,
   };
   if (m.미팅시간) {
-    const { start, end } = timedRange(m.미팅날짜, m.미팅시간);
+    const { start, end } = timedRange(m.미팅날짜, m.미팅시간, meetingMinutes(m));
     return { ...base, start, end, allDay: false };
   }
   return { ...base, start: m.미팅날짜, end: nextDay(m.미팅날짜), allDay: true };
@@ -137,7 +138,7 @@ export function todoToInput(t: Todo): GcalEventInput | null {
     colorId: t.type === "일반" ? GCAL_COLOR.general : GCAL_COLOR.work,
   };
   if (t.예정시각) {
-    const { start, end } = timedRange(t.예정일자, t.예정시각);
+    const { start, end } = timedRange(t.예정일자, t.예정시각, eventMinutes(t.예정시각, t.종료시각));
     return { ...base, start, end, allDay: false };
   }
   return { ...base, start: t.예정일자, end: nextDay(t.예정일자), allDay: true };
