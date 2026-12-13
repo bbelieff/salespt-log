@@ -74,11 +74,12 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 - [x] 메타데이터 2종(경로 붙은 형태 포함), DCR·CIMD(https·이름 주소만·사설 IP 거절·리다이렉트 안 따라감·5초·16KB), authorize(PKCE S256 필수, plain 거절, RFC 9207 `iss`), token(코드 1회·10분, 갱신 회전·재사용 감지 → 연결 폐기, `resource` 일치, client_id 필수)
 - [x] 시험: 잘못된 verifier·만료 코드·다른 resource·다른 client·폐기·재사용 토큰 모두 거절, 토큰 원문 DB·로그 미노출, 남의 연결 못 끊음, 스위치에서 빠지면 토큰 무효(`tests/service/mcp-oauth.pglite.test.ts` 15)
 - [x] 동의 화면·연결 관리 화면은 목업 승인본 컴포넌트 그대로(`McpConsentForm`·`McpConnectionsPanel` 이 잇기만), 새 `McpAuthError` 카드(목업 `?s=denied`)
-- [ ] 운영 DB 0023 적용(DB Migrate) → 병합 · 배포 · 공개 주소 확인
+- [x] 운영 DB 0023 적용(DB Migrate run 49095849185) → 병합(#1533, f83948a1) · 배포(run 49097971143 success) · 공개 주소 확인(메타데이터 2종·등록 거절·가짜 코드 invalid_grant·로그인 없는 동의 307·연결 목록 401)
 
 ### PR-3 MCP 서버·읽기 도구 `feat/mcp-server`
-- [ ] `/api/mcp` 401 + `WWW-Authenticate: Bearer resource_metadata=…`, 스위치 밖 사용자 403
-- [ ] `find_company` — 자기 DB만, PGlite 시험
+- [x] `/api/mcp` 401 + `WWW-Authenticate: Bearer resource_metadata=…`, 스위치 밖 사용자 403 — 상태 없는 JSON 응답(세션·SSE 없음, GET·DELETE 405), JSON-RPC 한 건씩(일괄 거절), `MCP-Protocol-Version` 2025-11-25·06-18·03-26
+- [x] `find_company` — 자기 DB만, 민감 칸(신용·매출·연체·자금·사업자번호·메모) 미반환, 최대 10건, PGlite 시험(`tests/service/mcp-server.pglite.test.ts` 10)
+- [ ] 병합 · 배포 · 운영 `/api/mcp` 401 확인
 
 ### PR-4 쓰기 도구 `feat/mcp-write-tools`
 - [ ] `add_db`·`log_contact`·`add_todo` 바로 저장, `book_meeting`·`meeting_result`·`add_contract`·`add_payment` 미리보기 → `confirm` 1회 저장(같은 토큰 두 번 = 한 번)
@@ -94,6 +95,7 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 - 사고 시 스위치 비우기 = 모든 MCP 호출 403, 연결 표 비우기 = 모든 토큰 폐기.
 
 ## Log
+- 2026-12-13 PR-3 MCP 서버. 결정: SDK 없이 JSON-RPC 를 직접 처리(도구 몇 개·상태 없음이라 의존성보다 작다), 스위치 밖 = 403(토큰은 살아 있어 다시 켜면 그대로), `records:read` 없는 연결엔 읽기 도구를 목록에서 뺀다. Origin 검사는 하지 않는다 — 쿠키를 받지 않고 Bearer 토큰만 받아 DNS 리바인딩으로 얻을 것이 없다.
 - 2026-12-13 PR-2 OAuth 인가 서버. 결정: 갱신 토큰은 `offline_access` 요청과 무관하게 항상 발급(AI 앱이 1시간마다 다시 연결하지 않게), 공개 클라이언트(none)로만 등록하고 보낸 client_secret 은 쓰지 않는다(PKCE 가 보호). 동의 POST 는 같은 사이트 Origin 만. 연결 관리는 로그인한 본인 것만(대리 보기 무관).
 - 2026-12-13 목업 승인 → PR-1 계약 작성.
 - 2026-12-13 belie 결정 D1~D4. 스펙 확인: MCP 2025-11-25 인가(RFC 9728·8414·PKCE S256·CIMD SHOULD·DCR MAY·RFC 8707), claude.ai(CIMD/DCR/자체 클라이언트, 콜백 `claude.ai/api/mcp/auth_callback`, 443·공개), ChatGPT(CIMD 우선·DCR, `resource`→`aud`).

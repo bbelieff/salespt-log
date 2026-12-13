@@ -242,11 +242,20 @@ export async function exchangeToken(form: Record<string, string>): Promise<Token
 }
 
 /** MCP 요청의 Bearer 토큰 → 누구인지. aud(resource)·연결·스위치가 모두 맞아야 한다(PR-3 이 쓴다). */
-export async function verifyAccessToken(raw: string | null | undefined): Promise<{ email: string; grantId: string; scopes: McpScope[] } | null> {
-  if (!raw || raw.length > 200) return null;
+export type McpCaller = { email: string; grantId: string; scopes: McpScope[] };
+
+/** MCP 요청의 Bearer 토큰 확인 — invalid = 401(다시 연결), forbidden = 스위치 밖 403(연결은 살아 있음). */
+export async function authenticateMcp(raw: string | null | undefined): Promise<{ ok: true; caller: McpCaller } | { ok: false; reason: "invalid" | "forbidden" }> {
+  if (!raw || raw.length > 200) return { ok: false, reason: "invalid" };
   const t = await findLiveMcpAccessToken(sha256Hex(raw));
-  if (!t || !sameResource(t.resource) || !isMcpConnectorUser(t.email)) return null;
-  return { email: t.email, grantId: t.grantId, scopes: t.scopes };
+  if (!t || !sameResource(t.resource)) return { ok: false, reason: "invalid" };
+  if (!isMcpConnectorUser(t.email)) return { ok: false, reason: "forbidden" };
+  return { ok: true, caller: { email: t.email, grantId: t.grantId, scopes: t.scopes } };
+}
+
+export async function verifyAccessToken(raw: string | null | undefined): Promise<McpCaller | null> {
+  const r = await authenticateMcp(raw);
+  return r.ok ? r.caller : null;
 }
 
 /* ── 연결 관리 ─────────────────────────────────────────── */
