@@ -3,3 +3,4 @@
 - 변경: `app/api/mcp/route.ts`(Bearer 확인 → 401 `WWW-Authenticate resource_metadata` / 스위치 밖 403) · `lib/service/mcp-server.ts`(JSON-RPC: initialize·ping·tools/list·tools/call) · `lib/service/mcp-tools.ts`(`find_company` — 토큰 주인 DB 만, 민감 칸 빼고 10건) · `lib/service/mcp-oauth.ts` `authenticateMcp`(무효·스위치 밖 구분).
 - 사용자 화면 변화: 없음 — 스위치 `MCP_CONNECTOR_EMAILS` 미설정이라 모든 토큰이 없다. 쓰기 도구는 PR-4.
 - 검증: `tests/service/mcp-server.pglite.test.ts` 10 · `mcp-oauth.pglite.test.ts` 15, check.sh. 위험·복구: 스위치 비우기 = 모든 MCP 호출 403. [plan](../plans/active/mcp-connector.md)
+- 결과: #1534 squash a447276c · Deploy to VPS 49119393233 success · health 200 · 운영 토큰 없음 401(+WWW-Authenticate)·가짜 토큰 401·GET 405·OPTIONS 204 확인.
