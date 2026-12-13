@@ -12,6 +12,7 @@ import { guideUrl } from "@/config";
 import { useMe } from "@/query/me-hook";
 import { forgetPushOnThisDevice, usePushState } from "@/query/push-hooks";
 import { useInbox } from "@/query/inbox-hooks";
+import { useMcpConnections } from "@/query/mcp-hooks";
 import { useAnnouncements } from "@/query/announcements-hook";
 import { useBadges } from "@/query/badge-hooks";
 import { BADGES_SEEN_EVENT, newBadgeIds, readSeen } from "./badges/badge-seen";
@@ -19,7 +20,7 @@ import { BADGES } from "@/lib/analytics/badge-catalog";
 import { todayKST } from "@/util/week";
 import { hasRealSheet } from "@/util/tenant-key"; // ADR-0038: 시트 없는 수강생은 「시트 열기」 링크 없음
 import PageContainer from "./PageContainer";
-import { Menu } from "lucide-react";
+import { Link2, Menu } from "lucide-react";
 import InboxCount from "./desktop/InboxCount";
 import { MOBILE_NAV_ID, setMobileNavOpen, useMobileNavOpen } from "./desktop/mobile-nav";
 import { ACCOUNT_MENU_EVENT, setHeaderIdentity } from "./desktop/header-identity";
@@ -75,6 +76,7 @@ export default function TopHeader({
   const push = usePushState(!sessionIdentity);
   const ownPush = !!push.data?.available && !push.data.viewingOther;
   const inboxUnread = useInbox(ownPush).data?.unread ?? 0;
+  const mcpOn = !!useMcpConnections(!sessionIdentity).data?.enabled;
   const trainer = useTrainerState();
   const pathname = usePathname();
   // 머리의 「← 대시보드」 링크는 없다(2026-11-16 belie 「다른 화면에서도 없애줘」) — 대시보드 복귀는 사이드 메뉴·메뉴 서랍의
@@ -295,6 +297,17 @@ export default function TopHeader({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/>
                 </svg>
                 <span>알림 설정</span>
+              </Link>
+            )}
+            {/* AI 앱 연결 — 스위치(MCP_CONNECTOR_EMAILS)가 켜진 사람에게만 (mcp-connector PR-2) */}
+            {mcpOn && (
+              <Link
+                href="/settings/connections"
+                onClick={() => setPopupOpen(false)}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Link2 aria-hidden className="h-4 w-4" />
+                <span>AI 앱 연결</span>
               </Link>
             )}
             {/* 휴지통 — 지운 할 일·미팅·DB를 한 곳에서 되살리기(2026-10-28). */}

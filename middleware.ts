@@ -28,6 +28,7 @@ export default auth((req) => {
     pathname.startsWith("/db") ||
     pathname.startsWith("/admin") ||
     pathname.startsWith("/settings") ||
+    pathname === "/oauth/authorize" ||
     pathname.startsWith("/inbox") ||
     pathname.startsWith("/training-log") ||
     pathname.startsWith("/work-tools") ||
