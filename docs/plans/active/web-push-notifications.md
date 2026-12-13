@@ -309,7 +309,7 @@ VPS cron (salespt-log 영역만, 매 15분 07:00~21:00 KST)
 | 발송 | `lib/repo/push-sender.ts`(web-push 3.6.7, aes128gcm, TTL·Topic) |
 | 규칙(순수) | `lib/service/push-schedule.ts`(KST 15분 눈금·요일·다음 알림) · `lib/service/push-messages.ts`(문구·변형 돌려쓰기·업체명 숨김) |
 | 서비스 | `lib/service/push.ts`(시범 허용 목록·멱등 발송·410 정리·시험 알림 하루 3회) |
-| API | `app/api/push`(GET 상태·PUT 설정) · `/subscriptions`(POST·DELETE) · `/test` · `/opened` · `app/api/internal/push/dispatch`(비밀 헤더 + Caddy 경유 거절) |
+| API | `app/api/push`(GET 상태·PUT 설정) · `/subscriptions`(POST·DELETE) · `/test` · `/opened` · `app/api/internal/push/dispatch`(비밀 헤더 + Caddy 경유 거절 · 2026-12-13부터 구글 캘린더 자동 가져오기도 같은 시계, gcal-upgrade-2026-12 §3) |
 | 화면 | `/settings/notifications` · `components/push/*` · 대시보드 `PushPrompt` · 상단 메뉴 「알림 설정」(시범 대상만) |
 | 서비스워커 | `public/sw.js`(push·notificationclick·pushsubscriptionchange만, fetch 처리기 없음) · `next.config.mjs` no-cache 헤더 · middleware 제외 |
 

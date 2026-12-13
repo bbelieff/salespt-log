@@ -53,6 +53,14 @@ export async function upsertGcalToken(email: string, tokenEnc: string): Promise<
   );
 }
 
+/** 구글을 연결해 둔(토큰이 있는) 사용자 이메일 전부 — 서버 시계의 자동 가져오기용(gcal 개선 3). DB 꺼짐 = 빈 목록. */
+export async function listConnectedGcalEmails(): Promise<string[]> {
+  if (!dbEnabled()) return [];
+  await ensureSchema();
+  const res = await getDbPool().query(`select email from gcal_tokens where token_enc <> '' order by email`);
+  return (res.rows as { email: string }[]).map((r) => r.email);
+}
+
 /** 설정 JSON 만 upsert(토큰은 건드리지 않음 — 최초 삽입 시에만 기본값 ''). */
 export async function upsertGcalSettings(email: string, settings: string): Promise<void> {
   if (!dbEnabled()) throw new Error("[db] DATABASE_URL 미설정 — 호출부 게이트 오류");
