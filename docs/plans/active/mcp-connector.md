@@ -1,0 +1,97 @@
+---
+slug: mcp-connector
+status: active
+created: 2026-12-13
+worktree: .claude/worktrees/sweet-chatelet-ec0a47
+---
+
+# 경영일지 MCP 커넥터 — AI에게 말하면 STEP 1~3에 기록
+
+> 목적·읽는 대상: 수강생이 Claude·ChatGPT에 말로 시키면 경영일지 STEP 1~3에 기록되는 원격 MCP 커넥터의 실행 계약. 개발 세션·belie.
+> 관련: [ADR-0041](../../decisions/0041-mcp-connector-oauth.md) · [ADR-0040](../../decisions/0040-three-step-sales-flow.md) · [data-model](../../domains/data-model.md) · [architecture](../../architecture.md)
+
+## Intent (왜)
+영업 중에는 앱을 열어 칸을 찾아 적기 번거롭다. 수강생이 이미 쓰는 AI(claude.ai 웹·폰 앱, ChatGPT)에 「○○식당 내일 3시 미팅 잡았어」처럼 말하면, AI가 경영일지 도구를 불러 STEP 1 DB관리 · STEP 2 일정·계약 · STEP 3 실무/수납에 바로 적는다.
+
+## 결정 (belie 2026-12-13)
+- D1 대상 = **수강생 전체**, 각자 자기 기록만. 운영은 스위치(`MCP_CONNECTOR_EMAILS`)로 belie → 연습 기수 → 전체 순서로 켠다.
+- D2 연결 앱 = **claude.ai 웹·폰 앱 + ChatGPT 등**. 둘 다 OAuth 2.1 로그인 필요 → 경영일지가 OAuth 인가 서버를 겸한다(로그인은 기존 구글 로그인 재사용).
+- D3 방식 = **말로 시키면 기록**. 메일·캘린더를 AI가 읽어 옮기는 것은 이번 범위 밖(그건 AI 쪽 다른 커넥터의 일, 우리 도구는 받아 적기만).
+- D4 저장 확인 = **미팅·계약·수납만 확인 후 저장**. DB 추가·컨택 메모·할 일은 바로 저장한다. 확인은 도구 두 번(미리보기 → 확정 토큰)으로 서버가 강제한다 — AI 앱의 「허용」 버튼에만 기대지 않는다.
+
+## 목업 승인 (2026-12-13)
+- 승인본: `tests/browser/mcp-connector-live`(`node tests/browser/mcp-connector-live/server.mjs`, 장면 `?s=consent|consent-busy|consent-error|list|empty|off|chat`), 화면 컴포넌트 `components/mcp/McpConsent.tsx`·`McpConnections.tsx`·`AppTile.tsx`, 기준 SHA d2322ac6.
+- belie 피드백 반영: 「다른 서비스들처럼 예쁘게」 → 두 앱 타일 연결 헤더·STEP 색 배지·카드형 연결 목록·앱별 탭 안내 / 「클로드 챗지피티는 실제 로고」 → `public/brands/claude.svg`·`openai.svg`(Simple Icons, CC0 그림·상표는 각 회사), 토큰 `partner.claude`·`partner.openai`.
+- 승인: belie 2026-12-13 「승인, 시작해」. 수용 기준 = 위 장면들이 모바일 375·PC 에서 같은 모양으로 동작.
+- 미확인: ChatGPT 메뉴 이름(설정 › 앱 › 고급 설정 › 개발자 모드) — PR-5 실제 연결 때 고친다.
+
+## 설계
+### 주소
+| 주소 | 역할 | 표준 |
+|---|---|---|
+| `/api/mcp` | MCP 서버(Streamable HTTP, 상태 없음) | MCP 2025-11-25 |
+| `/.well-known/oauth-protected-resource` | 보호 자원 정보 → 인가 서버 위치 | RFC 9728 |
+| `/.well-known/oauth-authorization-server` | 인가 서버 정보(S256·등록 방식) | RFC 8414 |
+| `/api/oauth/register` | 동적 클라이언트 등록(DCR) | RFC 7591 |
+| `/oauth/authorize` | 구글 로그인 확인 → 동의 화면 → 코드 발급 | OAuth 2.1 + PKCE S256 |
+| `/api/oauth/token` | 코드·갱신 토큰 → 접근 토큰 | OAuth 2.1, `resource`(RFC 8707) |
+| `/settings/connections` | 연결된 AI 앱 목록·끊기 | — |
+
+- 클라이언트 등록은 **CIMD(주소형 client_id) + DCR** 둘 다 받는다. claude.ai·ChatGPT 모두 CIMD 를 우선하고 DCR 로 내려간다.
+- 허용 리다이렉트: `https://claude.ai/api/mcp/auth_callback`, `https://chatgpt.com/connector_platform_oauth_redirect`, `https://chatgpt.com/connector/oauth/*`. 그 밖은 등록 거절(로컬 개발만 `localhost` 허용).
+- 토큰: 불투명 랜덤 값, **DB에는 SHA-256 해시만** 저장. 접근 1시간 · 갱신 30일(회전, 재사용 감지 시 그 연결 전체 폐기). `aud` = `https://salesptlog.online/api/mcp` 확인.
+- 범위(scope): `records:read`, `records:write`, `offline_access`.
+- 미들웨어: `/api/mcp`·`/api/oauth/*`·`/.well-known/*` 는 쿠키 로그인 검사에서 빼고 각자 토큰을 검사한다. `/oauth/authorize` 는 구글 로그인 필요(없으면 로그인 후 돌아옴).
+
+### 도구(1차)
+| 도구 | 단계 | 저장 | 부르는 서비스 (2026-12-13 코드 실측) |
+|---|---|---|---|
+| `find_company` | 공통 | 읽기 | `loadDbSheet(ctx)`(`lib/service/db-sheet.ts:60`) + `isSameLead`(`lib/util/db-sheet-identity.ts:26`) 로 이름·전화·사업자번호 맞는 줄만. 서버 검색이 없어 service 에 얇은 필터 함수 추가 |
+| `add_db` | STEP 1 | 바로 | `executeDbSheet(ctx, {action:"save", lead, revision:null})` — 중복이면 `DbSheetDuplicate` 그대로 돌려주고 AI가 사람에게 묻는다 |
+| `log_contact` | STEP 1 | 바로 | `executeDbSheet` `contact`(결과·메모)·`absence`(부재)·`schedule`(다음 연락일). 매번 최신 `revision` 을 읽고 쓴다 |
+| `book_meeting` | STEP 2 | 미리보기→확정 | `confirmCall`(`lib/service/call-confirm.ts:36`)과 같은 순서: `save`(contact 초안) → `meeting` → `contact`(컨택진행). DB 목록에 없는 업체면 `appendNewMeeting`(`lib/service/contact.ts:309`) |
+| `meeting_result` | STEP 2 | 미리보기→확정 | `patchMeeting`(`contact.ts:318`) 상태·미팅사유·수임비 |
+| `add_contract` | STEP 2 | 미리보기→확정 | `addFromContract`(`lib/service/contract-payment-add.ts:23`) `{계약일, 업체명, 수임비}` — 같은 날·같은 업체 미팅에 자동 연결 |
+| `add_payment` | STEP 3 | 미리보기→확정 | `loadContractPayments` → 빈 수납 칸 하나만 채워 `patchContractPayment`(`contract-payment.ts:274`). 줄 전체 덮어쓰기라 읽은 줄과 다르면 거절(동시 수정 보호) |
+| `add_todo` | STEP 3 | 바로 | `createTodo`(`lib/service/todos.ts:256`), `operationId` 로 중복 방지 |
+| `confirm` | 공통 | 확정 | 미리보기 토큰(10분, 1회용)으로 저장 |
+
+- 화면 경로가 하던 검사 중 MCP가 따로 해야 하는 것: 토큰의 이메일 = 쓰기 대상(대리 보기·아레나 `sheetOverride` 없음), 스위치, DB 전환 기수(`usesDbStorage`).
+
+- 모든 쓰기는 **기존 service 함수**를 부른다(레이어 규칙: app → service). 저장 출처 선택(`chooseWriteSource`)·시트 미러·검증 규칙이 화면과 똑같이 적용된다.
+- 신원은 토큰 → 이메일 → 기존 학생 맥락. 관리자 「다른 수강생 보기」 같은 대리 쓰기는 MCP에서 막는다.
+- DB 전환 기수만 대상(시트 정본 기수는 `not_supported` 응답).
+- 도구 응답에는 저장한 칸·경영일지 바로가기 주소를 돌려준다. 다른 수강생 정보·민감 칸(신용점수 등)은 돌려주지 않는다.
+- 저장 이벤트 `source: "mcp"` 로 남겨 사용량을 본다.
+
+## Acceptance Criteria
+### PR-1 계약 `chore/mcp-connector-contract`
+- [x] `lib/types/mcp.ts`(도구 입력 Zod·OAuth 클라이언트/토큰 타입), `0023_mcp_oauth.sql`(clients·grants·codes·tokens·previews·writes, 해시만, 브라우저 역할 권한 회수·RLS), 스위치·리다이렉트 허용 목록(`lib/config`), ADR-0041, data-model 등재, 승인 목업
+- [x] 계약 시험: 토큰 원문이 타입·표에 없다, 리다이렉트 허용 목록 밖 거절(`tests/types/mcp-contract.test.ts` 12 · `tests/repo/mcp-oauth-migration.pglite.test.ts` 5)
+- [ ] check.sh · CI · 병합 · 배포 health. 운영 DB 적용은 PR-2 병합 전 DB Migrate
+
+### PR-2 OAuth 인가 서버 `feat/mcp-oauth`
+- [ ] 메타데이터 2종, DCR·CIMD, authorize(PKCE S256 필수, plain 거절), token(코드 1회·10분, 갱신 회전·재사용 감지, `resource` 일치)
+- [ ] 시험: 잘못된 verifier·만료 코드·다른 resource·폐기 토큰 모두 거절, 토큰 로그 미노출
+- [ ] 동의 화면·연결 관리 화면은 목업 승인본 기준(impeccable Operate)
+
+### PR-3 MCP 서버·읽기 도구 `feat/mcp-server`
+- [ ] `/api/mcp` 401 + `WWW-Authenticate: Bearer resource_metadata=…`, 스위치 밖 사용자 403
+- [ ] `find_company` — 자기 DB만, PGlite 시험
+
+### PR-4 쓰기 도구 `feat/mcp-write-tools`
+- [ ] `add_db`·`log_contact`·`add_todo` 바로 저장, `book_meeting`·`meeting_result`·`add_contract`·`add_payment` 미리보기 → `confirm` 1회 저장(같은 토큰 두 번 = 한 번)
+- [ ] 화면 경로와 같은 결과(같은 입력 → 같은 DB 행·미러 큐) 시험
+
+### PR-5 켜기
+- [ ] belie 계정으로 claude.ai·ChatGPT 실제 연결·도구 호출 확인(합성 업체), 연결 안내 새소식
+- [ ] 스위치에 연습 기수 → 전체
+
+## 위험·복구
+- 새 공개 인증 경로 → `security-review` 적용(리다이렉트·PKCE·토큰 저장·CSRF·속도 제한).
+- 잘못된 기록: 확인 대상 3종은 미리보기 강제, 나머지는 기존 화면에서 고치거나 지운다(휴지통).
+- 사고 시 스위치 비우기 = 모든 MCP 호출 403, 연결 표 비우기 = 모든 토큰 폐기.
+
+## Log
+- 2026-12-13 목업 승인 → PR-1 계약 작성.
+- 2026-12-13 belie 결정 D1~D4. 스펙 확인: MCP 2025-11-25 인가(RFC 9728·8414·PKCE S256·CIMD SHOULD·DCR MAY·RFC 8707), claude.ai(CIMD/DCR/자체 클라이언트, 콜백 `claude.ai/api/mcp/auth_callback`, 443·공개), ChatGPT(CIMD 우선·DCR, `resource`→`aud`).

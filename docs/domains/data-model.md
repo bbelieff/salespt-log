@@ -870,6 +870,14 @@ DB_SHEET_MEETING_STAGE와 DB_SHEET_MEETING_DELETED를 서비스·저장소에서
 - `SimpleAuthAction` = confirm · resend · cancel · delete · link{bizNo, to db/new/later} · apply{bizNo, patch}. apply 는 받은 서류에 있는 칸(+매출기준연도)만 연결한 DB 의 `contact.ci` 에 합친다. 미팅에 연결된 DB 는 거절(미팅 화면에서).
 - 표 `simple_auth_requests`(spreadsheet_id 테넌트, businesses jsonb, 90일 보관) · `simple_auth_originals`(원문 PDF base64 를 sealVault 로 봉인, 요청 삭제 시 cascade). 4대보험 가입자 성명·주민번호는 저장하지 않고 인원 수만. 흐름 `lib/service/simple-auth.ts`(진행 중 상태는 프로세스 메모리, 재시작으로 끊기면 failed), 파서 `lib/service/simple-auth-parse.ts`, CODEF `lib/repo/codef-client.ts`, API `/api/simple-auth`. 계획 [simple-auth-scraping](../plans/active/simple-auth-scraping.md).
 
+## MCP 커넥터 (2026-12-13, `lib/types/mcp.ts` · migration 0023)
+- 수강생이 Claude·ChatGPT 에 말로 시키면 STEP 1~3 에 기록. 경영일지가 OAuth 2.1 인가 서버를 겸한다([ADR-0041](../decisions/0041-mcp-connector-oauth.md)). 계획 [mcp-connector](../plans/active/mcp-connector.md).
+- `McpScope` = records:read(내 DB 찾기) · records:write(STEP 1~3 기록) · offline_access(갱신 토큰). `McpClientKind` = cimd(주소형 client_id) · dcr(동적 등록).
+- `McpClient`(clientId·kind·name·redirectUris·createdAt) · `McpGrant`(연결 = 한 사람 × 한 앱: id·email·clientId·scopes·lastUsedAt·revokedAt) · `TokenHash`(SHA-256 hex 64자) · `McpToken`(tokenHash·grantId·kind access|refresh·resource·expiresAt·revokedAt, **원문 칸 없음 — strict**). 수명: access 1시간 · refresh 30일 회전 · 코드 10분 · 미리보기 10분.
+- 도구 입력: `FindCompanyInput` · `AddDbInput`(date·channel·company 필수, allowDuplicate) · `LogContactInput`(leadId·date·result=`DbSheetResult`·absenceHours 8~21·next) · `BookMeetingInput`(leadId?·company·meetingDate·time·place) · `MeetingResultInput` · `AddContractInput`(contractDate·company·fee 원) · `AddPaymentInput`(contractRow≥3·amount≥1·paidAt) · `AddTodoInput` · `ConfirmInput`(previewId). `MCP_CONFIRM_TOOLS`(미팅·미팅결과·계약·수납) = 미리보기 → confirm, `MCP_DIRECT_TOOLS`(DB 추가·컨택·할 일) = 바로 저장, 둘을 합친 enum `McpWriteTool`. `MCP_TOOL_STEP` 도구 → 단계.
+- 표: `mcp_clients` · `mcp_grants`(→ clients cascade) · `mcp_auth_codes`(code_hash hex64·PKCE S256 challenge 43자) · `mcp_tokens`(token_hash hex64) · `mcp_previews`(미리보기 도구 4종만) · `mcp_writes`(저장 1건 = 1행, 도구·단계만 — 기록 내용 없음). 연결 삭제 시 아래 행 모두 cascade. 브라우저 역할 권한 회수·RLS.
+- 설정(`lib/config`): `isMcpConnectorUser`(env `MCP_CONNECTOR_EMAILS`, 미설정 = 아무도 안 됨, `*` = 모두) · `isAllowedMcpRedirect`(claude.ai·ChatGPT 공식 콜백만, localhost 는 개발에서만).
+
 ## 통화 정리 (2026-10-31, `lib/types/call.ts` · migration 0014)
 - `CallStatus` = dialed(DB관리시트 📞 버튼으로 전화 걸음, 녹음 전) · queued(녹음 올림) · processing(글자 변환+정리) · review(확인 대기) · confirmed(확정 저장) · failed(사유) · discarded(저장 안 하고 닫음).
 - `CallSource` = audio(녹음 파일 — 안드로이드 기본 녹음, 아이폰 에이닷·익시오 내보내기) · text(통화 녹음 앱이 만든 글자를 붙여 넣음, 녹음은 외부로 안 나감). dialed 단계에서는 null.

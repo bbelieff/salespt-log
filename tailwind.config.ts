@@ -88,6 +88,11 @@ export default {
           //   arbitrary [#d71617] 사용 금지 (CLAUDE.md 정책 일치)
           red: "#d71617",
         },
+        // 연결된 AI 앱 타일(mcp-connector) — 그 회사의 브랜드 색. 앱을 가리키는 데만 쓴다.
+        partner: {
+          claude: "#d97757", // Claude (Simple Icons 기준)
+          openai: "#000000", // ChatGPT/OpenAI
+        },
       },
     },
   },

@@ -79,6 +79,33 @@ export const isCallSummaryUser = (email: string): boolean => {
 };
 
 /**
+ * MCP 커넥터 스위치(mcp-connector, ADR-0041). env MCP_CONNECTOR_EMAILS 에 든 사람만 AI 앱 연결·도구 호출.
+ * 미설정 = 아무도 안 됨(모든 MCP 호출 403). "*" = 로그인한 모두. 켜는 순서: belie → 연습 기수 → 전체.
+ */
+export const isMcpConnectorUser = (email: string): boolean => {
+  const on = (process.env.MCP_CONNECTOR_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return on.includes("*") || on.includes(email.trim().toLowerCase());
+};
+
+/**
+ * AI 앱이 돌아갈 수 있는 주소(OAuth redirect_uri) — 공식 콜백만. 그 밖은 등록·인가 거절.
+ * claude.ai 커스텀 커넥터 · ChatGPT(RFC 9207 iss 지원 시 고정 주소, 아니면 /connector/oauth/{callback_id}).
+ * 개발에서만 localhost 를 허용한다(allowLocal).
+ */
+export const MCP_REDIRECT_EXACT = [
+  "https://claude.ai/api/mcp/auth_callback",
+  "https://chatgpt.com/connector_platform_oauth_redirect",
+] as const;
+export const isAllowedMcpRedirect = (uri: string, opts: { allowLocal?: boolean } = {}): boolean => {
+  let u: URL;
+  try { u = new URL(uri); } catch { return false; }
+  if (u.username || u.password || u.hash) return false;
+  if ((MCP_REDIRECT_EXACT as readonly string[]).includes(uri)) return true;
+  if (u.protocol === "https:" && u.host === "chatgpt.com" && /^\/connector\/oauth\/[A-Za-z0-9_-]{1,128}$/.test(u.pathname) && !u.search) return true;
+  return !!opts.allowLocal && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+};
+
+/**
  * 📞 없이 올린 통화(녹음 파일)의 통화 시각을 받는 기간 — 지난 90일(12주 과정을 넉넉히 덮음, 미래 금지).
  * 7일이던 것을 늘렸다(belie 2026-11-08): 지난 녹음으로 만든 새 DB 의 유입일과 통화·미팅 날짜가 어긋나지 않게.
  */

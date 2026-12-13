@@ -2089,3 +2089,9 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 | **WorkToolsDirectory** | 묶음 3개(미팅 전 준비 · 계약 후 실무 · 배우고 묻기) 제목 아래 카드. 카드 전체가 링크: 앱 안 도구는 같은 탭 「열기 ›」, 매뉴얼·카페·연결된 드라이브는 새 탭 「새 탭 ↗」, 드라이브 연결 전이면 「연결 필요」 + `/payment#drive-link`. PC 3열(1280px 미만 2열), 640px 미만은 묶음마다 한 장의 목록(줄 64px 이상, 오른쪽 화살표만, 설명은 줄바꿈). `work-tools.css`(색·글자 `--ui-*`). |
 | **WorkToolIcon** | 입체 아이콘(SVG, 파일·네트워크 없음). 묶음 색 블록(보라·빨강·주황 — 윗면 빛·두께·바닥 그림자) 위에 도구마다 색칠한 물건(문서+돋보기 · 신문 · 보라 방패 · 인증서+금빛 인장 · 서류 더미+막대 · 폴더 · 공책+연필 · 펼친 책 · 말풍선 둘), 빛은 왼쪽 위. 그라데이션 id 는 `useId` 로 카드마다 다르다. aria-hidden. |
 | 라이브 셸 목업 | `node tests/browser/work-tools-live/server.mjs` (NO_DRIVE=1 이면 드라이브 연결 전). |
+
+## AI 앱 연결 (2026-12-13 belie 승인, `components/mcp/`, plan mcp-connector)
+- `McpConsent` — `/oauth/authorize` 동의 화면(단독 페이지, 사이드바 없음). 위: AI 앱 타일 ─ 흐르는 점선(`.mcp-link`, `mcp.css`, 허용 중 빨라짐·움직임 줄이기면 멈춤) ─ 경영일지 앱 아이콘. 제목 「{앱}에서 경영일지를 쓸 수 있게 할까요?」 + 돌아갈 호스트, 계정 칩(이니셜·이메일·다른 계정), STEP 색 배지 묶음(STEP 1 DB관리 · 2 일정·계약 · 3 실무/수납 + 업체 찾기), 방패 한 줄(미팅·계약·수납 확인 · 남의 기록·삭제 없음), [연결 허용] 파랑 큰 버튼 + [취소] 글자 버튼. `break-keep`(한글 낱말 단위 줄바꿈).
+- `McpConnections` — 설정 › 연결된 AI 앱. 앱 카드(로고 타일 · 「연결됨」 · 호스트·연결일 · 마지막 사용 · 7일 STEP 별 기록 배지 · [끊기] → 카드 안 빨간 확인 줄), 빈 상태(점선 + 빈 자리), 스위치 꺼짐(「곧 열려요」), 「새 앱 연결」(주소 복사 버튼 + Claude/ChatGPT 탭 번호 순서).
+- `AppTile`·`StepBadge`·`STEP_TONE` — 앱 타일 lg 64 · md 44 · sm 20px. Claude·ChatGPT 는 실제 로고(`public/brands/`, 토큰 `bg-partner-claude`·`bg-partner-openai` 위 흰 로고), 그 밖은 이름 첫 글자. 클라이언트가 보낸 원격 logo_uri 는 쓰지 않는다. STEP 색은 TabBar NAV_STEPS 와 같다(emerald·violet·rose).
+- 목업: `node tests/browser/mcp-connector-live/server.mjs` `?s=consent|consent-busy|consent-error|list|empty|off|chat`.

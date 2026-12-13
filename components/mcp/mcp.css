@@ -1,0 +1,15 @@
+/* 연결 화면(mcp-connector) — 두 앱 사이 점선이 경영일지 쪽으로 흐른다. 이 화면의 움직임은 이것 하나. */
+.mcp-link {
+  background-image: radial-gradient(circle, rgb(148 163 184) 1.5px, transparent 2px);
+  background-size: 10px 4px;
+  background-repeat: repeat-x;
+  background-position: 0 center;
+  animation: mcp-flow 1.2s linear infinite;
+}
+@keyframes mcp-flow {
+  to { background-position: -10px center; }
+}
+.mcp-link.is-busy { animation-duration: 0.45s; }
+@media (prefers-reduced-motion: reduce) {
+  .mcp-link, .mcp-link.is-busy { animation: none; }
+}
