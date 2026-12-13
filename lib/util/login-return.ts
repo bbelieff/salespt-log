@@ -2,6 +2,8 @@
 const DESTINATIONS = [
   "/dashboard", "/contact", "/schedule", "/calendar", "/payment", "/db",
   "/admin", "/trainer", "/claim",
+  // AI 앱 연결 동의 화면(mcp-connector PR-2) — 로그인 뒤 OAuth 요청 값 그대로 돌아온다.
+  "/oauth/authorize",
 ];
 
 export function safeLoginReturn(value: unknown): string | null {

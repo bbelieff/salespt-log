@@ -1,6 +1,6 @@
 /**
  * MCP 커넥터 목업(2026-12-13). 동의 화면은 단독 페이지, 연결 관리는 실제 사이드바·헤더 안.
- * ?s=consent|consent-busy|consent-error|list|empty|off|chat — 모두 합성 데이터.
+ * ?s=consent|consent-busy|consent-error|denied|list|empty|off|chat — 모두 합성 데이터.
  */
 import { useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,6 +10,7 @@ import DesktopNav from "@/components/desktop/DesktopNav";
 import TopHeader from "@/components/TopHeader";
 import PageContainer from "@/components/PageContainer";
 import McpConsent from "@/components/mcp/McpConsent";
+import McpAuthError from "@/components/mcp/McpAuthError";
 import McpConnections, { type McpConnection } from "@/components/mcp/McpConnections";
 
 const s = new URLSearchParams(location.search).get("s") || "consent";
@@ -71,7 +72,7 @@ history.replaceState({}, "", `/settings/connections?s=${s}`);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <DirtyProvider>
-      {s.startsWith("consent") ? <Consent /> : s === "chat" ? <Chat /> : shell(<Settings />)}
+      {s === "denied" ? <McpAuthError title="아직 열리지 않았어요" message="이 계정은 AI 앱 연결을 아직 쓸 수 없어요. 열리면 새소식으로 알려 드릴게요." /> : s.startsWith("consent") ? <Consent /> : s === "chat" ? <Chat /> : shell(<Settings />)}
     </DirtyProvider>
   </QueryClientProvider>,
 );
