@@ -241,6 +241,8 @@ describe("G5: YYYY-MM-DD 리터럴 금지 (앱 코드)", () => {
     "app/providers.tsx",
     // Notion-Version 헤더 "YYYY-MM-DD" = 노션 API 버전 키 (날짜가 아니라 API 계약 고정)
     "lib/repo/notion-client.ts",
+    // MCP-Protocol-Version "YYYY-MM-DD" = MCP 스펙 버전 키 (날짜가 아니라 프로토콜 계약, mcp-connector PR-3)
+    "lib/service/mcp-server.ts",
   ]);
 
   it("날짜 리터럴은 테스트 fixture·ops 스크립트에서만", () => {
