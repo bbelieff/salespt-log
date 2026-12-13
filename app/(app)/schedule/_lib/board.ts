@@ -1,4 +1,5 @@
 /** 주간 보드(일정·계약 탭 PC 격자) 계산 — 화면과 떨어진 순수 함수. 시안: docs/design/prototypes/schedule-week-board.html */
+import { meetingMinutes } from "@/util/schedule-length";
 import type { Meeting, Todo } from "@/types";
 import { addDays, fmtISO, parseISO } from "./week";
 
@@ -37,11 +38,11 @@ export function resultCounts(meetings: readonly Meeting[]): Record<Meeting["상�
   return out;
 }
 
-/** 시간이 지났는데 아직 「예약」인 미팅 — 결과 입력 대기. 미팅 길이는 1시간으로 본다. */
+/** 시간이 지났는데 아직 「예약」인 미팅 — 결과 입력 대기. 끝 = 시작 + 미팅 길이(없으면 1시간). */
 export function needsResult(m: Meeting, now: Date): boolean {
   if (m.상태 !== "예약") return false;
   const end = parseISO(m.미팅날짜);
-  const h = toHours(m.미팅시간) + 1;
+  const h = toHours(m.미팅시간) + meetingMinutes(m) / 60;
   end.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
   return end < now;
 }

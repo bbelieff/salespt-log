@@ -33,6 +33,7 @@ const PatchBody = z.object({
     .optional(),
   장소: z.string().optional(),
   상세: z.string().optional(),
+  종료시각: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM").or(z.literal("")).optional(),
   showOnCalendar: z.boolean().optional(),
   완료여부: z.boolean().optional(),
   /** 완료한 할 일의 결과 한 줄(R 컬럼). 빈 문자열 = 결과 지우기. */

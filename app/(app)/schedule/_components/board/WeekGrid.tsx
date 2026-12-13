@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { Meeting, Todo } from "@/types";
+import { eventMinutes, meetingMinutes } from "@/util/schedule-length";
 import { BOARD_END_H, BOARD_START_H, groupTimedTodos, hourPct, layoutLanes, needsResult, toHours } from "../../_lib/board";
 import { dayLabelKO, parseISO } from "../../_lib/week";
 import { TodoTypeGlyph } from "./glyphs";
@@ -121,8 +122,8 @@ type Item = { kind: "m"; m: Meeting } | { kind: "e"; t: Todo } | { kind: "g"; g:
 
 function DayColumn({ date, p, sep, today }: { date: string; index: number; p: Props; sep: string; today: string }) {
   const items: { item: Item; start: number; end: number }[] = [
-    ...(p.layers.meet ? p.meetings.filter((m) => m.미팅날짜 === date).map((m) => ({ item: { kind: "m" as const, m }, start: toHours(m.미팅시간), end: toHours(m.미팅시간) + 1 })) : []),
-    ...(p.layers.event ? p.todos.filter((t) => t.예정일자 === date && t.type === "일반" && t.예정시각).map((t) => ({ item: { kind: "e" as const, t }, start: toHours(t.예정시각), end: toHours(t.예정시각) + 1 })) : []),
+    ...(p.layers.meet ? p.meetings.filter((m) => m.미팅날짜 === date).map((m) => ({ item: { kind: "m" as const, m }, start: toHours(m.미팅시간), end: toHours(m.미팅시간) + meetingMinutes(m) / 60 })) : []),
+    ...(p.layers.event ? p.todos.filter((t) => t.예정일자 === date && t.type === "일반" && t.예정시각).map((t) => ({ item: { kind: "e" as const, t }, start: toHours(t.예정시각), end: toHours(t.예정시각) + eventMinutes(t.예정시각, t.종료시각) / 60 })) : []),
     ...(p.layers.todo ? groupTimedTodos(p.todos.filter((t) => t.예정일자 === date && t.type !== "일반" && t.예정시각)).map((g) => ({ item: { kind: "g" as const, g: g.todos }, start: g.start, end: g.end })) : []),
   ];
   const nowH = p.now.getHours() + p.now.getMinutes() / 60;

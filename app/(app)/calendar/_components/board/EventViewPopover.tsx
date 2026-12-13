@@ -4,6 +4,7 @@
  * 2026-12-13 belie 「일반일정 수정삭제가 안 됨」: 「이 일정 고치기」 — 제목·날짜·시각(비우면 종일)·메모. 주간 캘린더도 이 창을 쓴다.
  * 구글 캘린더에서 가져온 일정은 고치지 않는다(가져온 원본과 어긋나므로) — 지우기만.
  */
+import { addMinutes, eventMinutes } from "@/util/schedule-length";
 import { useState } from "react";
 import type { Todo } from "@/types";
 import { usePatchTodo, useRemoveTodo } from "@/query/todos-hooks";
@@ -22,12 +23,15 @@ export default function EventViewPopover({ todo: t, anchor, onClose, onSaved, on
   const [date, setDate] = useState(t.예정일자);
   const [allDay, setAllDay] = useState(!t.예정시각);
   const [time, setTime] = useState(t.예정시각 || "09:00");
+  const [end, setEnd] = useState(t.예정시각 ? addMinutes(t.예정시각, eventMinutes(t.예정시각, t.종료시각)) : "10:00");
   const [memo, setMemo] = useState(t.상세 ?? "");
   const [editError, setEditError] = useState("");
   const saveEdit = () => {
     if (!title.trim()) return setEditError("제목을 적어 주세요.");
+    const s = time || "09:00";
+    if (!allDay && end <= s) return setEditError("끝나는 시각은 시작보다 늦게 골라 주세요.");
     setEditError("");
-    patch.mutate({ contractRef: t.contractRef, id: t.id, partial: { 제목: title.trim(), 예정일자: date, 예정시각: allDay ? "" : time || "09:00", 상세: memo.trim() } },
+    patch.mutate({ contractRef: t.contractRef, id: t.id, partial: { 제목: title.trim(), 예정일자: date, 예정시각: allDay ? "" : s, 종료시각: allDay ? "" : end, 상세: memo.trim() } },
       { onSuccess: () => { onSaved(`✓ 「${title.trim()}」 일정을 고쳤어요`); onClose(); }, onError: () => setEditError("고치지 못했어요. 입력은 그대로 있어요.") });
   };
   const d = parseISO(t.예정일자);
@@ -38,7 +42,7 @@ export default function EventViewPopover({ todo: t, anchor, onClose, onSaved, on
   return (
     <BoardPopover glass anchor={anchor} onClose={onClose} onBack={onBack} label={`${t.제목} 일정`} title={<>
       <h3 className="wb-pop-h">{t.제목}</h3>
-      <p className="wb-pop-meta">{d.getMonth() + 1}/{d.getDate()} ({dayLabelKO(d)}) {t.예정시각 || "종일"}{t.업체명 ? ` · ${t.업체명}` : ""}</p>
+      <p className="wb-pop-meta">{d.getMonth() + 1}/{d.getDate()} ({dayLabelKO(d)}) {t.예정시각 ? `${t.예정시각}–${addMinutes(t.예정시각, eventMinutes(t.예정시각, t.종료시각))}` : "종일"}{t.업체명 ? ` · ${t.업체명}` : ""}</p>
       <div className="wb-pmeta"><span><i className="bg-teal-600" />{t.gcalSource ? "구글 캘린더에서 가져온 일정" : "일반 일정"} · 점수에 안 들어가요</span></div>
     </>}>
       {t.상세 && <p className="wb-dsum whitespace-pre-wrap break-words text-px-13 text-slate-700">{t.상세}</p>}
@@ -48,8 +52,9 @@ export default function EventViewPopover({ todo: t, anchor, onClose, onSaved, on
           <div className="wb-fld">날짜<DateInputCustom ariaLabel="일정 날짜" value={date} onChange={setDate} compact className="h-9 !w-auto" /></div>
           <div className="wb-fld">시각
             <label className="!flex items-center gap-1.5 font-semibold"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="h-4 w-4 accent-teal-600" />종일</label>
-            {!allDay && <TimeSelectPair value={time} onChange={setTime} hourMin={7} hourMax={21} ariaLabel="일정 시작 시각" />}
+            {!allDay && <TimeSelectPair value={time} onChange={(v) => { if (v && time) setEnd(addMinutes(v, eventMinutes(time, end))); setTime(v); }} hourMin={7} hourMax={21} ariaLabel="일정 시작 시각" />}
           </div>
+          {!allDay && <div className="wb-fld">끝<TimeSelectPair value={end} onChange={setEnd} hourMin={7} hourMax={23} ariaLabel="일정 끝나는 시각" /></div>}
           <label>장소·메모<input className="wb-in" value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} placeholder="선택" /></label>
           {editError && <p role="alert" className="wb-warn">{editError}</p>}
           <div className="wb-row2">

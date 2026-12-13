@@ -244,6 +244,7 @@ export function sameTodoBusiness(a: CreateTodoInput, b: Todo): boolean {
     (a.예정시각 ?? "") === (b.예정시각 ?? "") &&
     (a.장소 ?? "") === (b.장소 ?? "") &&
     (a.상세 ?? "") === (b.상세 ?? "") &&
+    (a.종료시각 ?? "") === (b.종료시각 ?? "") &&
     (a.showOnCalendar ?? true) === (b.showOnCalendar ?? true)
     && (a.기록종류 ?? "todo") === (b.기록종류 ?? "todo")
   );

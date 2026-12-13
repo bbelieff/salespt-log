@@ -26,6 +26,7 @@ import { todayKST } from "@/util/week";
 import { dayLabelKO, parseISO } from "../../_lib/week";
 import AddMeetingForm from "../AddMeetingForm";
 import BasicEditDetails from "../BasicEditDetails";
+import { meetingMinutes } from "@/util/schedule-length";
 import BoardCompanyRoute from "./BoardCompanyRoute";
 import ResearchDrawer from "@/components/research/ResearchDrawer";
 import { queryFromRecord } from "@/lib/analytics/research";
@@ -260,7 +261,7 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
           {basic && (
             <div className="mt-2">
               <BasicEditDetails targetKey={m.id} pending={pending}
-                initial={{ 미팅날짜: m.미팅날짜, 미팅시간: m.미팅시간, 업체명: m.업체명, 장소: m.장소, 예약비고: m.예약비고 }}
+                initial={{ 미팅날짜: m.미팅날짜, 미팅시간: m.미팅시간, 업체명: m.업체명, 장소: m.장소, 예약비고: m.예약비고, 미팅길이: meetingMinutes(m) }}
                 onSave={(partial) => { const r = onPatch(withCi(partial), { quiet: true }); setCiTouched(false); return r; }} />
             </div>
           )}

@@ -53,7 +53,7 @@ function companyInfo(src: Record<string, any> = {}) {
 // ── 미팅 검사·정리(zod Meeting 과 같은 규칙) ───────────────────
 const MEETING_KEYS = [
   "id", "예약일", "예약시각", "미팅날짜", "미팅시간", "channel", "업체명", "장소", "예약비고", "상태", "계약여부", "수임비",
-  "미팅사유", "계약조건", "표시상세", "표시요약", "계약합성라인", "previousMeetingId", "주차", "업체정보", "구분", "이월원본행id", "발굴id",
+  "미팅사유", "계약조건", "표시상세", "표시요약", "계약합성라인", "previousMeetingId", "주차", "업체정보", "구분", "이월원본행id", "발굴id", "미팅길이",
 ];
 const REQUIRED = ["id", "예약일", "예약시각", "미팅날짜", "미팅시간", "channel", "업체명", "장소"];
 const STR_KEYS = ["미팅사유", "계약조건", "표시상세", "표시요약", "계약합성라인", "previousMeetingId", "구분", "이월원본행id", "발굴id"];

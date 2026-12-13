@@ -165,6 +165,8 @@ export interface GcalRemoteEvent {
   description: string;
   /** 종일 = "YYYY-MM-DD" · 시각 = ISO dateTime(오프셋 포함). */
   start: { date?: string; dateTime?: string };
+  /** 끝 — 시작과 같은 모양(gcal 개선 2b). */
+  end?: { date?: string; dateTime?: string };
   /** 앱이 올린 일정이면 그 앱 행 id(extendedProperties.private.salesptId). */
   salesptId: string;
 }
@@ -202,6 +204,7 @@ export async function listEventsInRange(
         location: e.location ?? "",
         description: e.description ?? "",
         start: { date: e.start?.date ?? undefined, dateTime: e.start?.dateTime ?? undefined },
+        end: { date: e.end?.date ?? undefined, dateTime: e.end?.dateTime ?? undefined },
         salesptId: e.extendedProperties?.private?.salesptId ?? "",
       });
     }

@@ -50,5 +50,7 @@ export const Todo = z.object({
   /** 구글 캘린더에서 가져온 일반 일정이면 그 구글 일정 id·마지막 수정시각(2026-11-21 gcal-import).
    *  DB 정본에만 저장(시트 열 없음). 있으면 이 일정은 구글이 원본 — 앱이 구글로 다시 올리지 않는다. */
   gcalSource: z.object({ eventId: z.string().min(1), updated: z.string() }).optional(),
+  /** 끝나는 시각(일반 일정, gcal 개선 2b) — 빈값·없음 = 시작 + 1시간. 예정시각보다 늦어야 쓴다(아니면 1시간). DB payload 전용·시트 열 없음. */
+  종료시각: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM").or(z.literal("")).optional(),
 });
 export type Todo = z.infer<typeof Todo>;

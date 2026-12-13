@@ -18,6 +18,7 @@ import DateInputCustom from "@/components/ui/DateInputCustom";
 import { useDirtyEntry } from "@/components/DirtyGuard";
 import { useAutosave } from "@/components/autosave/useAutosave";
 import AutosaveStatus from "@/components/autosave/AutosaveStatus";
+import { lengthLabel, MEETING_LENGTH_OPTIONS } from "@/util/schedule-length";
 
 interface Initial {
   미팅날짜: string;
@@ -25,6 +26,8 @@ interface Initial {
   업체명: string;
   장소: string;
   예약비고: string;
+  /** 미팅 길이(분, gcal 개선 2b) — 없던 미팅은 60. */
+  미팅길이: number;
 }
 
 interface Props {
@@ -80,7 +83,7 @@ export default function BasicEditDetails({
       const base = savedMirror.current;
       const partial: Partial<Initial> = {};
       (Object.keys(payload) as Array<keyof Initial>).forEach((k) => {
-        if (payload[k] !== base[k]) partial[k] = payload[k];
+        if (payload[k] !== base[k]) (partial as Record<string, unknown>)[k] = payload[k];
       });
       if (Object.keys(partial).length === 0) return;
       await onSaveRef.current(partial);
@@ -129,7 +132,7 @@ export default function BasicEditDetails({
   return (
     <details className="border-t border-slate-200/60 pt-2">
       <summary className="flex cursor-pointer select-none items-center gap-1 text-xs font-semibold text-slate-600">
-        ✏️ 일정 수정 <span className="font-normal text-slate-400">· 날짜·시간·업체·장소·비고</span>
+        ✏️ 일정 수정 <span className="font-normal text-slate-400">· 날짜·시간·길이·업체·장소·비고</span>
         {saving && (
           <span className="font-normal text-slate-400" aria-live="polite">· 저장중..</span>
         )}
@@ -173,6 +176,19 @@ export default function BasicEditDetails({
               onChange={(v) => setGroup((d) => ({ ...d, 미팅시간: v }))}
             />
           </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <label htmlFor={`len-${targetKey}`} className="text-xs text-slate-500">미팅 길이</label>
+          <select
+            id={`len-${targetKey}`}
+            value={draft.미팅길이}
+            onChange={(e) => setText((d) => ({ ...d, 미팅길이: Number(e.target.value) }))}
+            className="h-[34px] rounded-lg border border-slate-200 bg-white px-2 text-sm focus:border-blue-500 focus:outline-none"
+          >
+            {(MEETING_LENGTH_OPTIONS.includes(draft.미팅길이 as never) ? MEETING_LENGTH_OPTIONS : [...MEETING_LENGTH_OPTIONS, draft.미팅길이]).map((n) => (
+              <option key={n} value={n}>{lengthLabel(n)}</option>
+            ))}
+          </select>
         </div>
 
         <div>

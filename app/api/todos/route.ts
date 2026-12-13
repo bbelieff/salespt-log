@@ -31,6 +31,7 @@ const CreateBody = z.object({
     .default(""),
   장소: z.string().default(""),
   상세: z.string().default(""),
+  종료시각: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM").or(z.literal("")).optional(),
   showOnCalendar: z.boolean().default(true),
   기록종류: TodoRecordKind.default("todo"),
   /** 몇 번째 진행건(1~3)의 기록인가. 없으면 옛 방식(기관 이름으로만 연결). */
