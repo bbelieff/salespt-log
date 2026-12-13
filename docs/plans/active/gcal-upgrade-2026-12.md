@@ -20,9 +20,15 @@
 2. 쓸모 늘리기:
    - [x] 2a 「경영일지에서 열기」 링크 · 미팅 30분 전 알림(켜고 끔) · 종류별 색 · 계약/변경 머리말 — `feat/gcal-richer-events`
    - [x] 2b 끝나는 시각 — 미팅 길이(30·60·90·120분, 기본 60)·일반 일정 끝 시각·가져올 때 같은 날 끝 시각 — `feat/gcal-end-time`
-   - [ ] 이름을 직접 정하는 전용 캘린더 — 권한 `calendar.app.created` 추가가 필요(공식 문서 확인, 2026-12-13). 기존 연결자 재동의 필요 → belie 결정 대기
+   - [x] 이름을 직접 정하는 전용 캘린더 — 권한 `calendar.app.created` 추가(belie 「권한 넓혀서 전용 캘린더 만들어줘」, [ADR-0042](../../decisions/0042-gcal-app-calendar-scope.md)) — `feat/gcal-dedicated-calendar`
 3. 저절로 맞춰지기:
    - [x] 15분 배경 가져오기 · 구글에서 바꾼 앱 일정 자동 반영(나중 고친 쪽 우선) — `feat/gcal-auto-sync`
+
+## 전용 캘린더 기록
+- 변경: 동의 권한에 `calendar.app.created` 추가, 연결 때 구글이 돌려준 권한으로 `canCreateCalendar` 기록. 카드(연결됨)에 권한 있으면 「전용 캘린더 [이름] [만들기]」, 없으면(예전 연결) 「한 번 더 연결하면 만들 수 있어요 [다시 연결]」. 만들면 `appCalendarId`·`calendarId` 를 새 캘린더로 바꾸고 1b 로 일정을 옮긴다. `POST /api/gcal/calendar`.
+- 이름 기본값: 앱에 수강생 본인 업체명을 저장하는 칸이 없어 빈칸 + 「업체명 (예: 한빛상사)」 안내로 둔다(기본값 자동 채움은 업체명 칸이 생기면).
+- 예전 연결은 끊기지 않는다 — 다시 연결 전까지 지금처럼 고른 캘린더에 올라간다.
+- 검증: tests/service/gcal-dedicated-calendar.test.ts 6, check.sh.
 
 ## 1a 기록
 - 원인: `queueSheetSync`/`queueMeetingSheetSync` 가 `local:` 번호면 바로 return, 떼어 낸 기수는 `whenSheetAttached` 로 잡 전체를 건너뛰어 gcal reconcile(잡 안)이 같이 빠졌다. 지우기만 요청 경로에서 직접 불려 갔다.

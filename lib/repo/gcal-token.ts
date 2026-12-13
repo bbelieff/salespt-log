@@ -52,6 +52,10 @@ export const GcalSettings = z.object({
   brokenAt: z.string().optional(),
   /** 미팅 30분 전 구글 알림(gcal 개선 2a). 없으면 켬. */
   meetingReminder: z.boolean().optional(),
+  /** 연결 때 「보조 캘린더 관리」 권한까지 받았나(ADR-0042). 없으면 = 예전 연결 → 다시 연결해야 전용 캘린더 가능. */
+  canCreateCalendar: z.boolean().optional(),
+  /** 앱이 만든 전용 캘린더 id(ADR-0042). 있으면 카드에 「만들기」 대신 사용 중 표시. */
+  appCalendarId: z.string().optional(),
 });
 export type GcalSettings = z.infer<typeof GcalSettings>;
 

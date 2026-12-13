@@ -9,7 +9,7 @@ import DisclosureChevron from '@/components/ui/DisclosureChevron';
 import { useCallback, useEffect, useState } from "react";
 
 interface Cal { id: string; summary: string; primary: boolean }
-interface Settings { calendarId: string; meetingReminder?: boolean }
+interface Settings { calendarId: string; meetingReminder?: boolean; canCreateCalendar?: boolean; appCalendarId?: string }
 interface CardState { connected: boolean; settings: Settings; calendars: Cal[]; account: string; error: boolean; impersonated: boolean }
 
 /** 임퍼스네이션 안내(§4-1 톤) — 연결·해제·변경 버튼 대신 표시. */
@@ -40,6 +40,7 @@ export default function GcalConnectCard({ collapsed = false }: { collapsed?: boo
   const [expanded, setExpanded] = useState(!collapsed);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [calName, setCalName] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/gcal", { cache: "no-store" });
@@ -90,6 +91,24 @@ export default function GcalConnectCard({ collapsed = false }: { collapsed?: boo
     setToast("이미 등록된 일정은 구글에 남아요");
     await load();
     setTimeout(() => setToast(null), 3500);
+  };
+
+  // 전용 캘린더 만들기(ADR-0042) — 만든 뒤 목록을 다시 받아 드롭다운에 새 캘린더가 보이게.
+  const createCalendar = async () => {
+    const name = calName.trim();
+    if (!name) return;
+    setBusy(true);
+    const res = await fetch("/api/gcal/calendar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    if (res.ok) {
+      const d = (await res.json().catch(() => ({}))) as { moved?: number };
+      setCalName("");
+      await load();
+      setToast(d.moved ? `「${name}」 캘린더를 만들고 일정 ${d.moved}개를 옮겼어요` : `「${name}」 캘린더를 만들었어요`);
+    } else {
+      setToast("캘린더를 만들지 못했어요. 잠시 후 다시 시도해 주세요");
+    }
+    setBusy(false);
+    setTimeout(() => setToast(null), 4000);
   };
 
   const resync = async () => {
@@ -190,6 +209,36 @@ export default function GcalConnectCard({ collapsed = false }: { collapsed?: boo
               />
               미팅 30분 전 구글 알림
             </label>
+            {!state.impersonated && !(state.settings.appCalendarId && state.calendars.some((c) => c.id === state.settings.appCalendarId)) && (
+              state.settings.canCreateCalendar ? (
+                <form
+                  className="mt-2 flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => { e.preventDefault(); void createCalendar(); }}
+                >
+                  <span className="shrink-0 text-xs text-neutral-500">전용 캘린더</span>
+                  <input
+                    value={calName}
+                    onChange={(e) => setCalName(e.target.value)}
+                    maxLength={50}
+                    placeholder="업체명 (예: 한빛상사)"
+                    aria-label="전용 캘린더 이름"
+                    className="min-w-0 flex-[1_1_160px] rounded-lg border border-neutral-200 px-2 py-1.5 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy || !calName.trim()}
+                    className="shrink-0 rounded-lg bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+                  >
+                    만들기
+                  </button>
+                </form>
+              ) : (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 flex-1 text-xs text-neutral-500">영업 일정만 담는 전용 캘린더는 한 번 더 연결하면 만들 수 있어요</p>
+                  <a href="/api/gcal/auth" className="inline-flex h-8 shrink-0 items-center rounded-lg border border-neutral-200 px-2.5 text-xs text-neutral-700">다시 연결</a>
+                </div>
+              )
+            )}
             <p className="mt-2 text-xs text-neutral-500">구글 캘린더에 직접 넣은 일정은 캘린더를 열 때 일반 일정으로 들어와요</p>
             {state.impersonated && <p className="mt-2 text-xs text-neutral-400">{SELF_ONLY_MSG}</p>}
           </>
