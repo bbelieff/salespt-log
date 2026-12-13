@@ -135,12 +135,15 @@ describe("프로토콜", () => {
     expect((await call(t, rpc("ping"), { "mcp-protocol-version": "1999-01-01" })).status).toBe(400);
     expect((await call(t, rpc("ping"), { "mcp-protocol-version": "2025-11-25" })).status).toBe(200);
   });
-  it("tools/list 는 find_company(읽기 전용), records:read 없는 연결엔 빈 목록", async () => {
+  it("tools/list 는 권한별 — find_company(읽기 전용)는 records:read 없는 연결엔 없다(PR-4 쓰기 도구 포함)", async () => {
+    const WRITE = ["add_db", "log_contact", "book_meeting", "meeting_result", "add_contract", "add_payment", "add_todo", "confirm"];
     const r = await (await call(await tokenFor(me), rpc("tools/list"))).json();
-    expect(r.result.tools.map((x: { name: string }) => x.name)).toEqual(["find_company"]);
+    expect(r.result.tools.map((x: { name: string }) => x.name)).toEqual(["find_company", ...WRITE]);
     expect(r.result.tools[0].annotations.readOnlyHint).toBe(true);
+    const ro = await (await call(await tokenFor(me, "records:read"), rpc("tools/list"))).json();
+    expect(ro.result.tools.map((x: { name: string }) => x.name)).toEqual(["find_company"]);
     const w = await (await call(await tokenFor(me, "records:write"), rpc("tools/list"))).json();
-    expect(w.result.tools).toEqual([]);
+    expect(w.result.tools.map((x: { name: string }) => x.name)).toEqual(WRITE);
     const c = await find(await tokenFor(me, "records:write"), { query: "한빛" });
     expect(c.isError).toBe(true);
   });

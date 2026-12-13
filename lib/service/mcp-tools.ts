@@ -3,7 +3,7 @@
  * 민감 칸(신용점수·매출·연체·자금·사업자번호·메모)은 AI 에게 돌려주지 않는다.
  */
 import { appBaseUrl } from "@/config";
-import type { DbSheetLead } from "@/types/db-sheet";
+import type { DbSheetContext, DbSheetLead } from "@/types/db-sheet";
 import { bizKey, companyKey, domesticPhoneDigits } from "@/util/db-sheet-identity";
 import { DbSheetUnavailable, loadDbSheet, resolveDbSheetContext } from "./db-sheet";
 
@@ -32,15 +32,24 @@ export function matchCompanies(leads: readonly DbSheetLead[], query: string): Mc
     }));
 }
 
-export type McpToolResult = { ok: true; data: Record<string, unknown> } | { ok: false; code: "not_supported" | "unavailable"; message: string };
+export type McpFailCode = "not_supported" | "unavailable" | "invalid_input" | "not_found" | "conflict" | "duplicate" | "expired";
+export type McpFail = { ok: false; code: McpFailCode; message: string; data?: Record<string, unknown> };
+export type McpToolResult = { ok: true; data: Record<string, unknown> } | McpFail;
+export const mcpFail = (code: McpFailCode, message: string, data?: Record<string, unknown>): McpFail => ({ ok: false, code, message, ...(data ? { data } : {}) });
+
+/** 토큰 주인의 DB 목록 맥락 — DB 전환 전 기수는 not_supported(쓰기·읽기 모두). */
+export async function mcpDbContext(email: string): Promise<DbSheetContext | McpFail> {
+  try { return await resolveDbSheetContext(email); } catch (e) {
+    if (e instanceof DbSheetUnavailable) return mcpFail(e.code === "unsupported" ? "not_supported" : "unavailable", e.message);
+    throw e;
+  }
+}
+export const isMcpFail = (v: unknown): v is McpFail => !!v && typeof v === "object" && (v as { ok?: unknown }).ok === false;
 
 /** find_company — 내 DB 목록에서만 찾는다. DB 전환 전 기수는 not_supported. */
 export async function findCompany(email: string, query: string): Promise<McpToolResult> {
-  let ctx;
-  try { ctx = await resolveDbSheetContext(email); } catch (e) {
-    if (e instanceof DbSheetUnavailable) return { ok: false, code: e.code === "unsupported" ? "not_supported" : "unavailable", message: e.message };
-    throw e;
-  }
+  const ctx = await mcpDbContext(email);
+  if (isMcpFail(ctx)) return ctx;
   const matches = matchCompanies(await loadDbSheet(ctx), query);
-  return { ok: true, data: { query, count: matches.length, limit: FIND_COMPANY_LIMIT, matches, openUrl: `${appBaseUrl()}/db` } };
+  return { ok: true, data: { query, count: matches.length, limit: FIND_COMPANY_LIMIT, matches, openUrl: `${appBaseUrl()}/db-sheet` } };
 }
