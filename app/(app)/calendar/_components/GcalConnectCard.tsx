@@ -9,7 +9,7 @@ import DisclosureChevron from '@/components/ui/DisclosureChevron';
 import { useCallback, useEffect, useState } from "react";
 
 interface Cal { id: string; summary: string; primary: boolean }
-interface Settings { calendarId: string }
+interface Settings { calendarId: string; meetingReminder?: boolean }
 interface CardState { connected: boolean; settings: Settings; calendars: Cal[]; account: string; error: boolean; impersonated: boolean }
 
 /** 임퍼스네이션 안내(§4-1 톤) — 연결·해제·변경 버튼 대신 표시. */
@@ -180,7 +180,17 @@ export default function GcalConnectCard({ collapsed = false }: { collapsed?: boo
               </button>
               <button type="button" disabled={busy || state.impersonated} onClick={disconnect} className="shrink-0 px-1 text-xs text-neutral-400 underline disabled:opacity-50">연결 해제</button>
             </div>
-            <p className="mt-2 text-xs text-neutral-500">구글 캘린더에 직접 넣은 일정은 캘린더를 열 때 일반 일정으로 들어와요(점수에는 안 들어가요)</p>
+            <label className="mt-2 flex w-fit items-center gap-2 text-xs text-neutral-600">
+              <input
+                type="checkbox"
+                disabled={busy || state.impersonated}
+                checked={state.settings.meetingReminder !== false}
+                onChange={(e) => patch({ meetingReminder: e.target.checked })}
+                className="h-4 w-4 accent-neutral-900"
+              />
+              미팅 30분 전 구글 알림
+            </label>
+            <p className="mt-2 text-xs text-neutral-500">구글 캘린더에 직접 넣은 일정은 캘린더를 열 때 일반 일정으로 들어와요</p>
             {state.impersonated && <p className="mt-2 text-xs text-neutral-400">{SELF_ONLY_MSG}</p>}
           </>
         )}

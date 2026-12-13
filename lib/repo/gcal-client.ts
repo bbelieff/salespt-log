@@ -30,9 +30,14 @@ export interface GcalEventInput {
   allDay: boolean;
   /** extendedProperties.private.salesptId — 멱등·추적 키(앱 행 id). */
   salesptId: string;
+  /** 구글 일정 색 번호(1~11, gcal 개선 2a). 없으면 캘린더 기본색. */
+  colorId?: string;
+  /** N분 전 팝업 알림. 없으면 캘린더 기본 알림(useDefault). */
+  remindMinutes?: number;
 }
 
-function toEvent(input: GcalEventInput): calendar_v3.Schema$Event {
+/** 시험용 export — 앱 입력 → 구글 이벤트 본문. */
+export function toEvent(input: GcalEventInput): calendar_v3.Schema$Event {
   const when = input.allDay
     ? { start: { date: input.start }, end: { date: input.end } }
     : {
@@ -44,6 +49,11 @@ function toEvent(input: GcalEventInput): calendar_v3.Schema$Event {
     location: input.location || undefined,
     description: input.description || undefined,
     ...when,
+    colorId: input.colorId,
+    // patch 는 보낸 필드만 바꾼다 — 알림을 끈 경우도 useDefault 로 명시해야 예전 30분 알림이 지워진다.
+    reminders: input.remindMinutes
+      ? { useDefault: false, overrides: [{ method: "popup", minutes: input.remindMinutes }] }
+      : { useDefault: true },
     extendedProperties: { private: { salesptId: input.salesptId } },
   };
 }

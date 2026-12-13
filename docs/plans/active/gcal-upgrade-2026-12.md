@@ -17,7 +17,9 @@
    - [x] 1a 시트 없는 수강생·떼어 낸 기수도 구글 등록(시트 큐에서 분리) — `fix/gcal-sync-sheetless`
    - [x] 1b 캘린더를 바꾸면 이벤트 옮기기(events.move, 실패 시 지우고 새로) — `fix/gcal-calendar-move`
    - [x] 1c 연동 상태 기록·표시(토큰 풀림 표식·안내, PostHog 계수) + 재시도 간격 — `fix/gcal-sync-health`
-2. 쓸모 늘리기: 끝나는 시각(미팅 길이·가져올 때 end) · 「경영일지에서 열기」 링크 · 30분 전 알림 · 종류별 색·상태 머리말 · 이름을 직접 정하는 전용 캘린더(권한 범위 공식 문서 확인 먼저)
+2. 쓸모 늘리기:
+   - [x] 2a 「경영일지에서 열기」 링크 · 미팅 30분 전 알림(켜고 끔) · 종류별 색 · 계약/변경 머리말 — `feat/gcal-richer-events`
+   - [ ] 끝나는 시각(미팅 길이·가져올 때 end) · 「경영일지에서 열기」 링크 · 30분 전 알림 · 종류별 색·상태 머리말 · 이름을 직접 정하는 전용 캘린더(권한 범위 공식 문서 확인 먼저)
 3. 저절로 맞춰지기: 15분 배경 가져오기 · 구글에서 바꾼 앱 일정 자동 반영(나중 고친 쪽 우선)
 
 ## 1a 기록
@@ -40,3 +42,11 @@
   - 화면: `GcalBrokenNotice`(캘린더·일정 화면 왼쪽 아래 「구글 연결이 풀렸어요 [다시 연결]」).
 - 마지막 성공 시각은 기록하지 않는다 — 성공마다 DB 를 쓰게 돼서. 필요해지면 따로.
 - 검증: tests/service/gcal-health.test.ts 6건(판별·기록·재시도), tests/components/gcal-broken-notice.test.ts 2건, 목업 PC·375px 화면(떠 있는 버튼과 안 겹침).
+
+## 2a 기록
+- 변경: `meetingToInput`/`todoToInput` 에 색(`GCAL_COLOR` 미팅 6·실무 8·일반 7)·설명 끝 링크(미팅 `/schedule?date=&focus=`, 실무·일반 `/calendar?date=`)·미팅 `remindMinutes` 30·상태 머리말(✓계약·(변경)). `gcal-client.toEvent` 가 colorId·reminders(없으면 useDefault=true 로 되돌림) 전송.
+- 설정 `meetingReminder`(없으면 켬). 연동 카드 체크칸 「미팅 30분 전 구글 알림」. 바꾸면 뒤에서 [다시 올리기]로 이미 올린 일정에도 적용.
+- 이미 올라간 일정은 다음 수정이나 [다시 올리기] 때 새 모양이 된다(배포만으로 일괄 갱신하지 않음).
+- 사용자가 구글에서 직접 바꾼 색은 다음 동기화 때 앱 색으로 돌아간다.
+- 연동 카드 「(점수에는 안 들어가요)」 문구 삭제(아레나 중단).
+- 검증: tests/service/gcal-sync.test.ts(링크·색·알림·머리말), tests/repo/gcal-client-event.test.ts(reminders 본문), tests/service/gcal-health.test.ts(알림 끔 설정), 목업 연동 카드 화면.

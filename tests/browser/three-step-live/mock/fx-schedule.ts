@@ -436,7 +436,11 @@ register("PUT", "/api/schedule-notes", ({ body }) => {
 });
 
 // ── 구글 캘린더 — 연결 안 된 계정 ──────────────────────────────
-register("GET", "/api/gcal", () => ({ connected: false, settings: { calendarId: "" }, calendars: [], account: "", error: false, impersonated: false }));
+// localStorage mock.gcalConnected=1 이면 연결된 카드(화면 확인용).
+const gcalOn = () => { try { return localStorage.getItem("mock.gcalConnected") === "1"; } catch { return false; } };
+register("GET", "/api/gcal", () => gcalOn()
+  ? { connected: true, settings: { calendarId: "primary" }, calendars: [{ id: "primary", summary: "가상 캘린더", primary: true }], account: "", error: false, impersonated: false }
+  : { connected: false, settings: { calendarId: "" }, calendars: [], account: "", error: false, impersonated: false });
 register("POST", "/api/gcal/states", () => ({ connected: false, states: {} }));
 
 // 구글 캘린더 가져오기 — 목업에선 아무것도 안 가져온다. localStorage mock.gcalBroken=1 이면 「연결이 풀렸어요」 상태(gcal 개선 1c 화면 확인용).

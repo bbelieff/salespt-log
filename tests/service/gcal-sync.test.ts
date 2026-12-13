@@ -1,6 +1,7 @@
 /** gcal-2a 동기화 매핑 — 미팅/투두 → 구글 이벤트 shape·종일/시각·skip 조건 (google-calendar-sync §2). */
 import { describe, expect, it } from "vitest";
 import { meetingToInput, todoToInput } from "@/service/gcal-sync";
+import { appBaseUrl } from "@/config";
 import type { Meeting, Todo } from "@/types";
 
 const mkMeeting = (o: Partial<Meeting>): Meeting =>
@@ -57,9 +58,19 @@ describe("meetingToInput", () => {
     expect(meetingToInput(mkMeeting({ 미팅날짜: "" }))).toBeNull();
   });
 
-  it("설명 없으면 기본 문구", () => {
-    expect(meetingToInput(mkMeeting({}))!.description).toBe("세일즈PT 경영일지");
-    expect(meetingToInput(mkMeeting({ 미팅사유: "재방문" }))!.description).toBe("재방문");
+  it("설명 = 사유 + 맨 아래 「경영일지에서 열기」 링크(그 미팅으로), 사유 없으면 링크만 (gcal 개선 2a)", () => {
+    const link = `경영일지에서 열기: ${appBaseUrl()}/schedule?date=2026-07-15&focus=m1`;
+    expect(meetingToInput(mkMeeting({}))!.description).toBe(link);
+    expect(meetingToInput(mkMeeting({ 미팅사유: "재방문" }))!.description).toBe(`재방문\n\n${link}`);
+  });
+
+  it("색 주황·30분 전 알림, 계약·변경은 제목 앞 머리말 (gcal 개선 2a)", () => {
+    const e = meetingToInput(mkMeeting({}))!;
+    expect(e.colorId).toBe("6");
+    expect(e.remindMinutes).toBe(30);
+    expect(meetingToInput(mkMeeting({ 상태: "계약" }))!.summary).toBe("✓계약 가나상사 미팅");
+    expect(meetingToInput(mkMeeting({ 상태: "변경" }))!.summary).toBe("(변경) 가나상사 미팅");
+    expect(meetingToInput(mkMeeting({ 상태: "완료" }))!.summary).toBe("가나상사 미팅");
   });
 });
 
@@ -90,5 +101,12 @@ describe("todoToInput", () => {
 
   it("showOnCalendar=false 면 제외(null)", () => {
     expect(todoToInput(mkTodo({ showOnCalendar: false }))).toBeNull();
+  });
+  it("색 = 일반 청록·나머지 회색, 알림 없음, 설명 끝에 그 날짜 캘린더 링크 (gcal 개선 2a)", () => {
+    const work = todoToInput(mkTodo({ 상세: "등본" }))!;
+    expect(work.colorId).toBe("8");
+    expect(work.remindMinutes).toBeUndefined();
+    expect(work.description).toBe(`등본\n\n경영일지에서 열기: ${appBaseUrl()}/calendar?date=2026-07-15`);
+    expect(todoToInput(mkTodo({ type: "일반" }))!.colorId).toBe("7");
   });
 });

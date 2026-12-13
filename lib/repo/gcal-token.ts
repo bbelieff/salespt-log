@@ -50,6 +50,8 @@ export const GcalSettings = z.object({
   calendarId: z.string().default("primary"),
   /** 구글이 토큰을 거절한 시각(ISO) — 있으면 「연결이 풀렸어요」 안내. 다음 성공·재연결 때 지운다(gcal 개선 1c). */
   brokenAt: z.string().optional(),
+  /** 미팅 30분 전 구글 알림(gcal 개선 2a). 없으면 켬. */
+  meetingReminder: z.boolean().optional(),
 });
 export type GcalSettings = z.infer<typeof GcalSettings>;
 
