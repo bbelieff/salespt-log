@@ -6,6 +6,7 @@
  */
 import {
   buildConsentUrl,
+  createAppCalendar,
   exchangeCodeForToken,
   listWritableCalendars,
   revokeToken,
@@ -36,9 +37,10 @@ export function gcalConsentUrl(state: string): string {
 
 /** 콜백 완료 — code 교환 후 암호화 저장. 실패는 throw(라우트가 에러 리디렉션). */
 export async function completeGcalConnect(email: string, code: string): Promise<void> {
-  const refreshToken = await exchangeCodeForToken(code);
+  const { refreshToken, canCreateCalendar } = await exchangeCodeForToken(code);
   await saveGcalToken(email, refreshToken);
-  await saveGcalSettings(email, { brokenAt: undefined }); // 다시 연결했으니 「풀렸어요」 표식 지움
+  // 다시 연결했으니 「풀렸어요」 표식 지움 + 이번에 받은 권한으로 전용 캘린더 가능 여부 갱신(ADR-0042).
+  await saveGcalSettings(email, { brokenAt: undefined, canCreateCalendar });
 }
 
 /** 연결 해제 — 구글 revoke(best-effort) 후 레지스트리 토큰 비움. 기존 이벤트는 구글에 남음. */
@@ -127,6 +129,32 @@ export async function updateGcalSettings(
   // 옮기지 못해 지운 것은 새 캘린더에 다시 만든다 — 응답을 막지 않게 뒤에서.
   if (recreate) void resyncAll(email, spreadsheetId).catch(() => {});
   return { ...saved, moved };
+}
+
+/** 전용 캘린더 이름 — 앞뒤 공백 제거, 1~50자. */
+export function normalizeCalendarName(raw: string): string | null {
+  const name = raw.trim().replace(/\s+/g, " ");
+  return name.length >= 1 && name.length <= 50 ? name : null;
+}
+
+export type CreateCalendarResult =
+  | { ok: true; calendarId: string; moved: number }
+  | { ok: false; reason: "not_connected" | "need_reconnect" | "invalid_name" };
+
+/**
+ * 전용 캘린더 만들기(ADR-0042) — 구글에 새 캘린더를 만들고 대상 캘린더로 바꾼다.
+ * 이미 올린 일정은 updateGcalSettings 가 새 캘린더로 옮긴다(gcal 개선 1b).
+ * 예전 연결(권한 없음)은 만들지 않고 need_reconnect — 카드가 [다시 연결]을 보여 준다.
+ */
+export async function createDedicatedCalendar(email: string, rawName: string): Promise<CreateCalendarResult> {
+  const name = normalizeCalendarName(rawName);
+  if (!name) return { ok: false, reason: "invalid_name" };
+  const conn = await getGcalConnection(email);
+  if (!conn.connected || !conn.refreshToken) return { ok: false, reason: "not_connected" };
+  if (!conn.settings.canCreateCalendar) return { ok: false, reason: "need_reconnect" };
+  const calendarId = await createAppCalendar(conn.refreshToken, name);
+  const saved = await updateGcalSettings(email, { calendarId, appCalendarId: calendarId });
+  return { ok: true, calendarId, moved: saved.moved ?? 0 };
 }
 
 /** 화면 안내용 — 연결돼 있는데 구글이 토큰을 거절한 상태인가(gcal 개선 1c). 조회 실패는 false. */
