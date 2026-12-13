@@ -9,6 +9,7 @@
  * 일정별 개별 토글·[다시 올리기]는 gcal-2b. 기본 ON(맵에 키 없으면 자동 등록).
  */
 import type { Meeting, Todo } from "@/types";
+import { appBaseUrl } from "@/config";
 import { getGcalConnection } from "@/repo/gcal-token";
 import { isGcalAuthError, noteGcalFailure, noteGcalSuccess } from "@/service/gcal-health";
 import {
@@ -83,16 +84,38 @@ function nextDay(dateISO: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** 미팅 → 이벤트(대상 아니면 null). 제목=업체명 맨 앞(§2, prefix 금지). */
+/** 구글 일정 색 — 앱 캘린더와 같은 계열(미팅 주황·실무 회색·일반 청록, gcal 개선 2a). 구글 색 번호. */
+export const GCAL_COLOR = { meeting: "6", work: "8", general: "7" } as const;
+/** 미팅 알림(분 전). 설정 meetingReminder=false 면 upsert 가 뺀다. */
+export const MEETING_REMIND_MIN = 30;
+
+/** 설명 맨 아래 「경영일지에서 열기」 — 폰 구글 캘린더에서 눌러 그 일정으로 바로(gcal 개선 2a). */
+function withOpenLink(text: string | undefined, path: string): string {
+  const link = `경영일지에서 열기: ${appBaseUrl()}${path}`;
+  return text ? `${text}\n\n${link}` : link;
+}
+
+/** 상태 머리말 — 계약·변경만(예약·완료는 그대로, 취소는 이벤트를 지운다). */
+function statusPrefix(m: Meeting): string {
+  if (m.상태 === "계약") return "✓계약 ";
+  if (m.상태 === "변경") return "(변경) ";
+  return "";
+}
+
+/** 미팅 → 이벤트(대상 아니면 null). 제목=업체명 맨 앞(§2) — 상태 머리말만 예외(2a 기획 승인). */
 export function meetingToInput(m: Meeting): GcalEventInput | null {
   if (!m.미팅날짜) return null;
-  const description =
-    [m.미팅사유, m.예약비고].filter(Boolean).join(" / ") || "세일즈PT 경영일지";
+  const description = withOpenLink(
+    [m.미팅사유, m.예약비고].filter(Boolean).join(" / ") || undefined,
+    `/schedule?date=${m.미팅날짜}&focus=${encodeURIComponent(m.id)}`,
+  );
   const base = {
-    summary: `${m.업체명} 미팅`,
+    summary: `${statusPrefix(m)}${m.업체명} 미팅`,
     location: m.장소 || undefined,
     description,
     salesptId: m.id,
+    colorId: GCAL_COLOR.meeting,
+    remindMinutes: MEETING_REMIND_MIN,
   };
   if (m.미팅시간) {
     const { start, end } = timedRange(m.미팅날짜, m.미팅시간);
@@ -109,8 +132,9 @@ export function todoToInput(t: Todo): GcalEventInput | null {
   const base = {
     summary: t.제목,
     location: t.장소 || undefined,
-    description: t.상세 || undefined,
+    description: withOpenLink(t.상세 || undefined, `/calendar?date=${t.예정일자}`),
     salesptId: t.id,
+    colorId: t.type === "일반" ? GCAL_COLOR.general : GCAL_COLOR.work,
   };
   if (t.예정시각) {
     const { start, end } = timedRange(t.예정일자, t.예정시각);
@@ -134,6 +158,7 @@ async function upsert(
   const calendarId = conn.settings.calendarId || "primary";
   const map = await readGcalMap(spreadsheetId, kind, id);
   if (map[email] === EXCLUDE_MARKER) return false; // 일정별 토글로 뺌 → 자동 등록 안 함(gcal-2b)
+  if (conn.settings.meetingReminder === false) input = { ...input, remindMinutes: undefined }; // 미팅 알림 끔(2a)
   // 맵에 내 키가 있으면 그 이벤트, 없으면 salesptId 로 구글 조회(저장 실패로 유실됐어도
   // 재삽입 전 기존 이벤트를 찾아 **중복 생성 방지** — insert-then-save 비원자성 보완).
   let eventId: string | null = map[email] ?? null;

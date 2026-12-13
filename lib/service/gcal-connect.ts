@@ -112,10 +112,16 @@ export async function updateGcalSettings(
   email: string,
   patch: Partial<GcalSettings>,
 ): Promise<GcalSettings & { moved?: number }> {
-  const before = (await getGcalConnection(email)).settings.calendarId || "primary";
+  const prev = (await getGcalConnection(email)).settings;
+  const before = prev.calendarId || "primary";
   const saved = await saveGcalSettings(email, patch);
   const after = saved.calendarId || "primary";
-  if (patch.calendarId === undefined || after === before) return saved;
+  // 미팅 알림을 켜고 끄면 이미 올린 일정에도 적용 — 뒤에서 다시 올린다(gcal 개선 2a).
+  const remindChanged = patch.meetingReminder !== undefined && (prev.meetingReminder !== false) !== patch.meetingReminder;
+  if (patch.calendarId === undefined || after === before) {
+    if (remindChanged) void resolveSheet(email).then((sid) => resyncAll(email, sid)).catch(() => {});
+    return saved;
+  }
   const spreadsheetId = await resolveSheet(email);
   const { moved, recreate } = await moveAllEvents(email, spreadsheetId, before, after);
   // 옮기지 못해 지운 것은 새 캘린더에 다시 만든다 — 응답을 막지 않게 뒤에서.

@@ -37,6 +37,7 @@ export const GET = withApiTiming("api/gcal:GET", GET_handler);
 
 const SettingsPatch = z.object({
   calendarId: z.string().optional(),
+  meetingReminder: z.boolean().optional(),
 });
 
 async function POST_handler(req: NextRequest) {

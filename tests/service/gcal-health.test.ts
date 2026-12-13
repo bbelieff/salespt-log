@@ -33,7 +33,7 @@ vi.mock("@/repo/gcal-event-ids", () => ({
 vi.mock("@/repo/sheet-detach", () => ({ isSheetDetached: async () => false }));
 
 import { isGcalAuthError, noteGcalFailure, noteGcalSuccess } from "@/service/gcal-health";
-import { GUARD_DELAYS, reconcileTodoEvent } from "@/service/gcal-sync";
+import { GUARD_DELAYS, reconcileMeetingEvent, reconcileTodoEvent } from "@/service/gcal-sync";
 import type { Todo } from "@/types";
 
 const ME = "me@example.test";
@@ -92,5 +92,17 @@ describe("guard 재시도", () => {
     await reconcileTodoEvent(ME, "sheet-1", "t1", todo);
     expect(patchEvent).toHaveBeenCalledTimes(1);
     expect(saveGcalSettings).toHaveBeenCalledWith(ME, { brokenAt: expect.any(String) });
+  });
+});
+
+describe("미팅 알림 설정 (gcal 개선 2a)", () => {
+  const meeting = { id: "m1", 업체명: "가상상사", 미팅날짜: "2026-12-20", 미팅시간: "14:00", 장소: "가상 장소", 상태: "예약" } as never;
+  it("기본은 30분 전 알림, meetingReminder=false 면 뺀다", async () => {
+    patchEvent.mockResolvedValue(true);
+    await reconcileMeetingEvent(ME, "sheet-1", "m1", meeting);
+    expect(patchEvent.mock.calls[0]![3]).toMatchObject({ remindMinutes: 30 });
+    getGcalConnection.mockResolvedValue({ connected: true, refreshToken: "rt", settings: { calendarId: "primary", meetingReminder: false } });
+    await reconcileMeetingEvent(ME, "sheet-1", "m1", meeting);
+    expect(patchEvent.mock.calls[1]![3].remindMinutes).toBeUndefined();
   });
 });
