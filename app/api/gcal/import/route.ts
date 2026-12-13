@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { getActiveUserEmail, getSessionEmail } from "@/auth/identity";
 import { gcalActorFrom } from "@/service/gcal-guard";
 import { importGcalEvents } from "@/service/gcal-import";
+import { isGcalBroken } from "@/service/gcal-connect";
 import { withApiTiming } from "@/lib/analytics/api-timing";
 
 async function POST_handler() {
@@ -19,12 +20,12 @@ async function POST_handler() {
   }
   try {
     const result = await importGcalEvents(actor.email);
-    const res = NextResponse.json(result);
+    const res = NextResponse.json({ ...result, broken: await isGcalBroken(actor.email) });
     res.headers.set("Cache-Control", "private, no-store");
     return res;
   } catch (e) {
     console.warn("[api/gcal/import] 실패:", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "import_failed" }, { status: 502 });
+    return NextResponse.json({ error: "import_failed", broken: await isGcalBroken(actor.email) }, { status: 502 });
   }
 }
 export const POST = withApiTiming("api/gcal/import:POST", POST_handler);
