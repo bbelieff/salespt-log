@@ -10,7 +10,9 @@ import McpAuthError from "@/components/mcp/McpAuthError";
 import McpConsentForm from "@/components/mcp/McpConsentForm";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "AI 앱 연결", referrer: "no-referrer" };
+// same-origin: 밖으로는 주소(code·state)를 넘기지 않되, [연결 허용] 폼 POST 에는 Origin 이 실린다.
+// no-referrer 면 크롬이 Origin: null 을 보내 CSRF 검사(sameSite)에 403 으로 막힌다(2026-12-14 운영 첫 연결).
+export const metadata = { title: "AI 앱 연결", referrer: "same-origin" };
 
 const FIELDS = ["client_id", "redirect_uri", "response_type", "state", "code_challenge", "code_challenge_method", "scope", "resource"] as const;
 
