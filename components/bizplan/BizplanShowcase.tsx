@@ -5,8 +5,8 @@
  * 가상의 회사((주)예시정밀)로 만든 결과물 3종을 보여 주고 바로 받게 한다.
  * - 사업계획서 PPT: 실제 PPT 를 그림으로 뽑은 슬라이드가 3D 로 겹쳐 넘어간다(자동 넘김, 마우스 기울임).
  * - 슬라이드별 설명 워드 · 현장클리닉 보고서 워드: 실제 문서 첫 장 그림 + 받기.
- * 예시는 공식 빌더(v4.8)에 가상의 회사 자료·AI 로 만든 공장 사진을 넣고 「실행」해 만든 실제 결과물이다.
- * 목록 = lib/config/bizplan-sample.json, 파일·그림 = public/bizplan-samples/.
+ * 예시는 공식 빌더(v5.3)에 가상의 회사 자료·공장 사진을 넣고 「실행」해 만든 실제 결과물이다.
+ * 목록 = lib/config/bizplan-sample.ts, 파일·그림 = public/bizplan-samples/.
  * 움직임 줄이기 설정이면 자동 넘김·기울임·3D 를 끈다.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
