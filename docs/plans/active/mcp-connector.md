@@ -87,7 +87,7 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 - [x] 병합 · 배포 · 운영 `/api/mcp` 401 확인 — #1536 `f47d20a3`, Deploy 49133918460, health 200·토큰 없음/가짜 토큰 401
 
 ### PR-5 켜기
-- [ ] 스위치 주입 경로: `deploy.yml` 이 GitHub Variables `MCP_CONNECTOR_EMAILS` 를 VPS `.env` 에 넣는다(끄기 = 값 `off` + 재배포) → belie 계정
+- [x] 스위치 주입 경로(#1537 `631ab4d6`, Deploy 49224137728 · 주입 OK): `deploy.yml` 이 GitHub Variables `MCP_CONNECTOR_EMAILS` 를 VPS `.env` 에 넣는다(끄기 = 값 `off` + 재배포) → belie 계정
 - [ ] belie 계정으로 claude.ai·ChatGPT 실제 연결·도구 호출 확인(합성 업체), 연결 안내 새소식
 - [ ] 스위치에 연습 기수 → 전체
 
@@ -97,6 +97,7 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 - 사고 시 스위치 끄기(Variables `MCP_CONNECTOR_EMAILS` = `off` + 재배포) = 모든 MCP 호출 403, 연결 표 비우기 = 모든 토큰 폐기.
 
 ## Log
+- 2026-12-14 PR-5 첫 실제 연결에서 [연결 허용]이 403 `forbidden`. 원인: 동의 화면 `referrer: no-referrer` → 크롬이 폼 POST 에 `Origin: null` → 같은 사이트 검사 실패(운영에 `Origin: null` 로 재현 403). 고침: `same-origin`(밖으로 주소는 여전히 안 넘김). CSRF 검사는 그대로.
 - 2026-12-14 PR-5 시작. 결정: 스위치는 SSH 직접 편집 대신 기존 배포 주입 경로(Variables)로 — 값 변경 기록이 남고 재배포로 되돌린다. 이메일 목록이라 비밀값이 아니지만 `.env` 정본 원칙은 같다. 새소식은 연습 기수로 넓힐 때 낸다(belie 만 켠 동안엔 수강생에게 안 보이는 기능이라 알리지 않는다).
 - 2026-12-14 PR-4 쓰기 도구. 결정: ① `book_meeting` 은 DB 목록 업체(leadId)에만 — 업체가 없으면 AI 가 `add_db` 먼저(STEP 1→2 흐름·실적 집계가 화면과 같게, 단독 미팅 `appendNewMeeting` 은 쓰지 않음). ② `meeting_result` 는 예약 상태 미팅의 계약·완료·취소만 — 일정 변경(새 미팅 생성)과 이미 결과 있는 미팅 고치기는 앱에서. ③ `add_contract` 는 그날 그 업체 예약 미팅이 있으면 그 미팅을 계약으로(대시보드 계약 수와 장부가 어긋나지 않게), 없으면 `addStandaloneContract`(requestKey = previewId 로 멱등). ④ `add_payment` 는 기관이 맞는 빈 진행건 → 빈 칸 → 새 진행건, 기관이 여럿이면 되묻는다. ⑤ `log_contact` 메모는 기존 상담메모 뒤에 날짜와 이어 적고, 미팅예약 결과는 `book_meeting` 으로만. ⑥ `add_todo` 는 계약 업체 하나와 이름이 맞으면 그 계약 할 일, 아니면 캘린더 일반 일정. ⑦ 확정 중 오류면 미리보기를 풀어 다시 확정 가능, 미리보기 뒤 대상이 바뀌었으면 저장 안 함. 링크는 DB 목록 `/db-sheet`(PR-3 의 `/db` 고침).
 - 2026-12-13 PR-3 MCP 서버. 결정: SDK 없이 JSON-RPC 를 직접 처리(도구 몇 개·상태 없음이라 의존성보다 작다), 스위치 밖 = 403(토큰은 살아 있어 다시 켜면 그대로), `records:read` 없는 연결엔 읽기 도구를 목록에서 뺀다. Origin 검사는 하지 않는다 — 쿠키를 받지 않고 Bearer 토큰만 받아 DNS 리바인딩으로 얻을 것이 없다.
