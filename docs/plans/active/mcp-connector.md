@@ -17,7 +17,8 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 - D1 대상 = **수강생 전체**, 각자 자기 기록만. 운영은 스위치(`MCP_CONNECTOR_EMAILS`)로 belie → 연습 기수 → 전체 순서로 켠다.
 - D2 연결 앱 = **claude.ai 웹·폰 앱 + ChatGPT 등**. 둘 다 OAuth 2.1 로그인 필요 → 경영일지가 OAuth 인가 서버를 겸한다(로그인은 기존 구글 로그인 재사용).
 - D3 방식 = **말로 시키면 기록**. 메일·캘린더를 AI가 읽어 옮기는 것은 이번 범위 밖(그건 AI 쪽 다른 커넥터의 일, 우리 도구는 받아 적기만).
-- D4 저장 확인 = **미팅·계약·수납만 확인 후 저장**. DB 추가·컨택 메모·할 일은 바로 저장한다. 확인은 도구 두 번(미리보기 → 확정 토큰)으로 서버가 강제한다 — AI 앱의 「허용」 버튼에만 기대지 않는다.
+- D4 저장 확인 = ~~미팅·계약·수납만 확인 후 저장~~ → **2026-12-15 belie 「확인 단계 줄이기」: 모두 바로 저장, 지우기만 확인**. 잘못 넣으면 AI 가 고치기·일정 변경·지우기 도구로 바로잡는다. 지우기는 도구 두 번(지울 내용 → confirmRevision)으로 서버가 강제하고, 지운 것은 휴지통에서 되살린다.
+- D5 비서(2026-12-15 belie 「A~Z 까지 수강생을 도와주는 비서」) = 기록에 더해 조회(오늘 할 일·업체 요약·실적·미수납)와 바로가기 메뉴. MCP 는 사용자가 말을 걸 때만 움직인다(먼저 알림 못 함) — 알림은 기존 카톡·앱. 1차 = 수강생 본인, 2차 = 관리자 보기 전용, 3차 = 교안 기반 코치(자료 받으면).
 
 ## 목업 승인 (2026-12-13)
 - 승인본: `tests/browser/mcp-connector-live`(`node tests/browser/mcp-connector-live/server.mjs`, 장면 `?s=consent|consent-busy|consent-error|list|empty|off|chat`), 화면 컴포넌트 `components/mcp/McpConsent.tsx`·`McpConnections.tsx`·`AppTile.tsx`, 기준 SHA d2322ac6.
@@ -89,14 +90,26 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 ### PR-5 켜기
 - [x] 스위치 주입 경로(#1537 `631ab4d6`, Deploy 49224137728 · 주입 OK): `deploy.yml` 이 GitHub Variables `MCP_CONNECTOR_EMAILS` 를 VPS `.env` 에 넣는다(끄기 = 값 `off` + 재배포) → belie 계정
 - [ ] belie 계정으로 claude.ai·ChatGPT 실제 연결·도구 호출 확인(합성 업체), 연결 안내 새소식
+- [x] belie 계정으로 claude.ai 실제 연결(동의 403 고침 #1538 `3934762`, Deploy 49278862993) · `find_company`·`add_db`·`book_meeting` 미리보기 운영 호출 확인(합성 업체 「테스트업체(삭제예정)」 — 확정 안 함, belie 가 화면에서 지움)
+- [ ] ChatGPT 실제 연결, 연결 안내 메뉴 이름 대조, 연결 안내 새소식
 - [ ] 스위치에 연습 기수 → 전체
+
+### 비서 1차 `feat/mcp-assistant-tools` (D4 변경·D5)
+- [x] 조회 `today_brief`·`company_detail`·`my_stats`·`list_contracts` — `lib/service/mcp-assist.ts`. 상담 메모는 주고 사업자번호·신용·매출·연체·자금·DB 메모는 안 준다. 실적 정의는 화면과 같다(일별 기록·ADR-0034 매출).
+- [x] 고치기 `update_company`·지우기 `delete_company`(두 번)·`reschedule_meeting`(화면 일정 변경과 같은 새 미팅+「변경」)·`remove_todo` — `lib/service/mcp-edit.ts`
+- [x] 미팅·결과·계약·수납 바로 저장(`mcp-confirm.ts` → `mcp-records.ts`, `confirm` 도구·미리보기 저장 함수 제거, `mcp_previews` 표는 남김), summary 한 줄 반환
+- [x] 바로가기 메뉴(MCP prompts) 아침 브리핑·주간 회고·전화 전 준비 — `lib/service/mcp-prompts.ts`, 서버 지시문을 「비서」로
+- [x] 시험 `tests/service/mcp-assist.pglite.test.ts`(10) · `mcp-write`(바로 저장으로 바꿈) · `mcp-server`(도구 목록)
+- [ ] 병합 · 배포 · 운영 호출 확인
+- [ ] 2차 관리자 보기 전용(수강생별 실적·활동) — 남의 기록이 AI 로 가는 일이라 PR 을 나눈다
 
 ## 위험·복구
 - 새 공개 인증 경로 → `security-review` 적용(리다이렉트·PKCE·토큰 저장·CSRF·속도 제한).
-- 잘못된 기록: 확인 대상 3종은 미리보기 강제, 나머지는 기존 화면에서 고치거나 지운다(휴지통).
+- 잘못된 기록: 바로 저장 뒤 summary 를 사람에게 보여 주고, 틀리면 AI 가 고치기·일정 변경·지우기 도구로(지운 것은 휴지통). 지우기만 서버가 두 번 부르기를 강제.
 - 사고 시 스위치 끄기(Variables `MCP_CONNECTOR_EMAILS` = `off` + 재배포) = 모든 MCP 호출 403, 연결 표 비우기 = 모든 토큰 폐기.
 
 ## Log
+- 2026-12-15 비서 1차. 결정: ① 미팅·계약·수납도 바로 저장(belie) — 확인 대신 저장 뒤 summary 와 되돌리기 도구. ② 지우기는 새 표 없이 두 번 부르기(revision 이 같을 때만 지움) — migration·운영 적용이 필요 없다. ③ `company_detail` 은 상담 메모를 준다(전화 전 정리의 핵심, 본인이 쓴 통화 기록), DB 메모·재무 칸은 여전히 안 준다. ④ 실적의 컨택·유입·미팅예약은 일별 기록(sales) 합, 미팅은 미팅 날짜 기준 상태별, 매출은 `periodRevenue`. ⑤ 「한 번에 여러 건」은 AI 가 도구를 여러 번 부르는 것으로 이미 된다 — 지시문에만 적었다. ⑥ 관리자 접근은 2차로 나눈다(보기 전용 추천, belie 확인 대기).
 - 2026-12-14 PR-5 첫 실제 연결에서 [연결 허용]이 403 `forbidden`. 원인: 동의 화면 `referrer: no-referrer` → 크롬이 폼 POST 에 `Origin: null` → 같은 사이트 검사 실패(운영에 `Origin: null` 로 재현 403). 고침: `same-origin`(밖으로 주소는 여전히 안 넘김). CSRF 검사는 그대로.
 - 2026-12-14 PR-5 시작. 결정: 스위치는 SSH 직접 편집 대신 기존 배포 주입 경로(Variables)로 — 값 변경 기록이 남고 재배포로 되돌린다. 이메일 목록이라 비밀값이 아니지만 `.env` 정본 원칙은 같다. 새소식은 연습 기수로 넓힐 때 낸다(belie 만 켠 동안엔 수강생에게 안 보이는 기능이라 알리지 않는다).
 - 2026-12-14 PR-4 쓰기 도구. 결정: ① `book_meeting` 은 DB 목록 업체(leadId)에만 — 업체가 없으면 AI 가 `add_db` 먼저(STEP 1→2 흐름·실적 집계가 화면과 같게, 단독 미팅 `appendNewMeeting` 은 쓰지 않음). ② `meeting_result` 는 예약 상태 미팅의 계약·완료·취소만 — 일정 변경(새 미팅 생성)과 이미 결과 있는 미팅 고치기는 앱에서. ③ `add_contract` 는 그날 그 업체 예약 미팅이 있으면 그 미팅을 계약으로(대시보드 계약 수와 장부가 어긋나지 않게), 없으면 `addStandaloneContract`(requestKey = previewId 로 멱등). ④ `add_payment` 는 기관이 맞는 빈 진행건 → 빈 칸 → 새 진행건, 기관이 여럿이면 되묻는다. ⑤ `log_contact` 메모는 기존 상담메모 뒤에 날짜와 이어 적고, 미팅예약 결과는 `book_meeting` 으로만. ⑥ `add_todo` 는 계약 업체 하나와 이름이 맞으면 그 계약 할 일, 아니면 캘린더 일반 일정. ⑦ 확정 중 오류면 미리보기를 풀어 다시 확정 가능, 미리보기 뒤 대상이 바뀌었으면 저장 안 함. 링크는 DB 목록 `/db-sheet`(PR-3 의 `/db` 고침).

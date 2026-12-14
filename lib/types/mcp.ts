@@ -56,7 +56,6 @@ export type McpToken = z.infer<typeof McpToken>;
 export const MCP_ACCESS_TTL_SEC = 60 * 60;
 export const MCP_REFRESH_TTL_SEC = 30 * 24 * 60 * 60;
 export const MCP_CODE_TTL_SEC = 10 * 60;
-export const MCP_PREVIEW_TTL_SEC = 10 * 60;
 
 /* ── 도구 입력(PR-3·4 가 그대로 쓴다) ─────────────────────────── */
 
@@ -132,18 +131,63 @@ export const AddTodoInput = z.object({
   detail: z.string().max(2000).default(""),
 });
 
-/** 미리보기에서 받은 토큰(10분·1회용)으로 저장. */
-export const ConfirmInput = z.object({ previewId: z.string().uuid() });
+/* ── 비서 1차(belie 2026-12-15) — 조회 · 고치기·지우기 · 일정 변경 ─────── */
 
-/** 미리보기가 필요한 도구(D4 — 돈·일정이 걸린 기록). 나머지 쓰기는 바로 저장. */
-export const MCP_CONFIRM_TOOLS = ["book_meeting", "meeting_result", "add_contract", "add_payment"] as const;
-export const MCP_DIRECT_TOOLS = ["add_db", "log_contact", "add_todo"] as const;
+const optDay = z.union([day, z.literal("")]).default("");
+const leadId = z.string().uuid();
+
+/** 오늘(또는 그날) 할 일 한눈에 — 미팅 · 다시 연락할 곳 · 할 일. 날짜를 비우면 오늘(한국). */
+export const TodayBriefInput = z.object({ date: optDay });
+/** 업체 한 곳의 기록 요약(상담 메모·부재·미팅·계약·수납). */
+export const CompanyDetailInput = z.object({ leadId });
+/** 기간 실적 — 이번 주(월~일)·이번 달·직접(from~to). */
+export const MyStatsInput = z.object({
+  period: z.enum(["week", "month", "custom"]).default("week"),
+  from: optDay,
+  to: optDay,
+});
+/** 계약 목록 — unpaidOnly 면 수납이 덜 된 계약만. */
+export const ListContractsInput = z.object({ unpaidOnly: z.boolean().default(false) });
+
+/** DB 목록 업체 고치기 — 준 칸만 바꾼다. */
+export const UpdateCompanyInput = z.object({
+  leadId,
+  company: company.optional(),
+  owner: z.string().trim().max(50).optional(),
+  phone: z.string().trim().max(30).optional(),
+  supplier: z.string().trim().max(100).optional(),
+  memo: z.string().max(2000).optional(),
+  date: day.optional(),
+  channel: Channel.optional(),
+});
+/** DB 목록 업체 지우기(휴지통으로) — confirmRevision 없이 부르면 지울 내용만 보여 준다. */
+export const DeleteCompanyInput = z.object({ leadId, confirmRevision: z.number().int().min(0).optional() });
+/** 예약된 미팅을 다른 날·시각으로 옮기기(화면 「일정 변경」과 같다 — 새 미팅 + 원래 미팅은 「변경」). */
+export const RescheduleMeetingInput = z.object({
+  meetingId: z.string().min(1).max(100),
+  meetingDate: day,
+  time: hhmm,
+  place: z.string().trim().max(200).default(""),
+  reason: z.string().max(500).default(""),
+});
+/** 할 일 지우기(휴지통으로). */
+export const RemoveTodoInput = z.object({ todoId: z.string().min(1).max(100) });
+
+/**
+ * 확인이 필요한 쓰기 = 지우기뿐(2026-12-15 belie 「확인 단계 줄이기」 — D4 를 바꿈). 미팅·계약·수납도 바로 저장하고,
+ * 잘못 넣으면 고치기·지우기·일정 변경으로 되돌린다. 지우기는 두 번 부른다(내용 확인 → confirmRevision).
+ */
+export const MCP_CONFIRM_TOOLS = ["delete_company"] as const;
+export const MCP_DIRECT_TOOLS = [
+  "add_db", "log_contact", "add_todo", "book_meeting", "meeting_result", "add_contract", "add_payment",
+  "update_company", "reschedule_meeting", "remove_todo",
+] as const;
 export const McpWriteTool = z.enum([...MCP_CONFIRM_TOOLS, ...MCP_DIRECT_TOOLS]);
 export type McpWriteTool = z.infer<typeof McpWriteTool>;
 
 /** 연결 관리 화면의 STEP 별 기록 수 — 도구 → 단계. */
 export const MCP_TOOL_STEP: Record<McpWriteTool, 1 | 2 | 3> = {
-  add_db: 1, log_contact: 1,
-  book_meeting: 2, meeting_result: 2, add_contract: 2,
-  add_payment: 3, add_todo: 3,
+  add_db: 1, log_contact: 1, update_company: 1, delete_company: 1,
+  book_meeting: 2, meeting_result: 2, add_contract: 2, reschedule_meeting: 2,
+  add_payment: 3, add_todo: 3, remove_todo: 3,
 };
