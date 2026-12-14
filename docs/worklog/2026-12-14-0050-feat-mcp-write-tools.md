@@ -4,3 +4,4 @@
 - 모든 저장은 화면과 같은 service(executeDbSheet·patchMeeting·addFromContract·addStandaloneContract·patchContractPayment·createTodo). 결정 ①~⑦은 plan Log.
 - 사용자 화면 변화: 없음 — 스위치 `MCP_CONNECTOR_EMAILS` 미설정. 실제 AI 연결은 PR-5.
 - 검증: `tests/service/mcp-write.pglite.test.ts` 19 · `mcp-server.pglite.test.ts` 10(도구 목록 기대값 갱신) · `mcp-oauth.pglite.test.ts` 15, check.sh. 위험·복구: 스위치 비우기 = 모든 MCP 호출 403. [plan](../plans/active/mcp-connector.md)
+- 결과: #1536 squash `f47d20a3` · Deploy 49133918460 success · 운영 health 200 · `/api/mcp` 토큰 없음/가짜 토큰 401 · `/api/version` 2026.12.14-0126.
