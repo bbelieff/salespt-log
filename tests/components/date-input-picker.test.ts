@@ -89,6 +89,18 @@ describe("DateInputCustom — 달력이 실제로 뜬다", () => {
     expect(days()).toHaveLength(42);
   });
 
+  it("①-2 감싼 칸의 「자식 width:100%」 규칙에 안 늘어난다(2026-12-14 DB 추가 달력 잘림)", () => {
+    const style = document.createElement("style");
+    style.textContent = ".stretch-all > * { width: 100%; max-width: 100%; }";
+    document.head.appendChild(style);
+    const { host, wrapper, click, pop } = mount({ value: "2026-08-30", onChange: () => {} });
+    host.className = "stretch-all";
+    click(wrapper);
+    expect(pop()!.style.width).toBe("288px");
+    expect(pop()!.style.maxWidth).toBe("none");
+    style.remove();
+  });
+
   it("② 날짜를 고르면 onChange 가 그 날짜로 불리고 달력이 닫힌다", () => {
     const picked: string[] = [];
     const { wrapper, click, pop, dayByIso } = mount({

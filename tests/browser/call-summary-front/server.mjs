@@ -23,16 +23,16 @@ function fixturePdf() {
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(n => `${String(n).padStart(10, "0")} 00000 n \n`).join("");
   return out + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 }
-const sheetCss = ["db-sheet", "recording", "compact"].map(n => `<link rel="stylesheet" href="/css/${n}.css">`).join("");
+const sheetCss = ["db-sheet", "recording", "compact", "_components/adaptive-import"].map(n => `<link rel="stylesheet" href="/css/${n}.css">`).join("");
 const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>통화 정리 앞단 확인</title>${sheetCss}<link rel="stylesheet" href="/app.css"><style>
-*{box-sizing:border-box}html,body,p,h2,ol{margin:0}body{background:#f1f5f9;color:#0f172a;font-family:"Noto Sans KR",system-ui,sans-serif;font-size:14px}button{font:inherit;background:none;border:0;cursor:pointer;color:inherit}#root{max-width:1180px;margin:0 auto;padding:16px}.fixture-detail{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;display:grid;gap:12px;max-width:640px}.fixture-detail h2{margin:0;font-size:18px}@media(max-width:640px){#root{padding:0}}
+*{box-sizing:border-box}html,body,p,h2,ol{margin:0}body{background:#f1f5f9;color:#0f172a;font-family:"Noto Sans KR",system-ui,sans-serif;font-size:14px}button{font:inherit;background:none;border:0;cursor:pointer;color:inherit}#root{max-width:1180px;margin:0 auto;padding:16px}.fixture-detail{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;display:grid;gap:12px;max-width:640px}.fixture-detail h2{margin:0;font-size:18px}.date-pop{position:fixed;z-index:400;width:288px;padding:10px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}.date-pop-dow,.date-pop-grid{display:grid;grid-template-columns:repeat(7,1fr)}@media(max-width:640px){#root{padding:0}}
 </style></head><body><div id="root"></div><script src="/app.js"></script></body></html>`;
 createServer((req, res) => {
   const p = new URL(req.url, "http://localhost").pathname;
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Security-Policy", "default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'none'; object-src 'none'; base-uri 'none'");
   if (p === "/app.js" || p === "/app.css") { const f = join(output, p.slice(1)); res.setHeader("Content-Type", p.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8"); return res.end(existsSync(f) ? readFileSync(f) : ""); }
-  const css = p.match(/^\/css\/(db-sheet|recording|compact)\.css$/);
+  const css = p.match(/^\/css\/(db-sheet|recording|compact|_components\/adaptive-import)\.css$/);
   if (css) { res.setHeader("Content-Type", "text/css; charset=utf-8"); return res.end(readFileSync(`app/(app)/db-sheet/${css[1]}.css`)); }
   if (p === "/fixture.pdf") { res.setHeader("Content-Type", "application/pdf"); return res.end(fixturePdf()); }
   const ocr = p.match(/^\/document-ocr\/(pdf\.worker\.min\.mjs)$/);

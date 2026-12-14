@@ -1,4 +1,4 @@
-/** 통화 정리 화면 확인용(PR-5a·5b) — 가상 업체·번호, 서버 요청은 가짜 응답. ?s=list|pick|pick-ios|copied|upload|upload-ios|file-ok|file-warn|notice|bar|confirm|confirm-nomeet */
+/** 통화 정리 화면 확인용(PR-5a·5b) — 가상 업체·번호, 서버 요청은 가짜 응답. ?s=list|pick|pick-ios|copied|upload|upload-ios|file-ok|file-warn|notice|bar|confirm|confirm-nomeet|confirm-booked|datepop */
 import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Grid } from "@/app/(app)/db-sheet/_components/Grid";
@@ -9,6 +9,7 @@ import { CallUploadDialog } from "@/app/(app)/db-sheet/_components/CallUploadDia
 import { CallConfirmScreen } from "@/app/(app)/db-sheet/_components/CallConfirmScreen";
 import { CallExtraction } from "@/types/call";
 import { DbSheetContact, type DbSheetLead } from "@/types/db-sheet";
+import DateInputCustom from "@/components/ui/DateInputCustom";
 
 const scene = new URLSearchParams(location.search).get("s") || "list";
 if (scene.endsWith("-ios")) Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)" });
@@ -33,7 +34,10 @@ const extraction = CallExtraction.parse({
   evidence: { 신용점수: "상대: 신용점수 780점 정도일 거예요.", 과년도매출: "상대: 작년에 35억 정도요.", 개업일: "상대: 2019년 3월에 개업했어요.", meeting: "상대: 다음 주 화요일 두 시 어때요? 공장 사무실로 오세요.", "custom.필요자금": "상대: 3억 정도 필요해요." },
 });
 const calls = [call(1, "dialed"), call(2, "processing"), { ...call(3, "review"), extraction, transcript: "나: 대표님 안녕하세요.\n상대: 네, 말씀하세요.\n상대: 다음 주 화요일 두 시 어때요?" }, call(5, "failed")];
-const confirmLead = { ...rows[2]!, revision: 4, contact: DbSheetContact.parse({ note: "지난주 첫 통화 — 자료 요청함", ci: scene === "confirm-nomeet" ? { 소재지: "합성시 가상읍", 매출기준연도: "2025", 금년도매출: "3,100" } : { 소재지: "합성시 가상읍", 대표자이름: "김가상" } }) } as unknown as DbSheetLead;
+const confirmLead = { ...rows[2]!, revision: 4, contact: DbSheetContact.parse({ note: "지난주 첫 통화 — 자료 요청함", ci: scene === "confirm-nomeet" ? { 소재지: "합성시 가상읍", 매출기준연도: "2025", 금년도매출: "3,100" } : { 소재지: "합성시 가상읍", 대표자이름: "김가상" },
+  // 이미 미팅을 잡은 업체(2026-12-14 제보) — 새 미팅 카드 대신 잡힌 미팅을 보여 준다.
+  ...(scene === "confirm-booked" ? { meetingDate: "2026-11-10", time: "14:00", place: "합성시 가상읍" } : {}) }),
+  ...(scene === "confirm-booked" ? { meetingId: "00000000-0000-4000-8000-0000000000aa", stage: "미팅예약" } : {}) } as unknown as DbSheetLead;
 const realFetch = window.fetch.bind(window);
 /** 보낸 본문 기록 — 받아쓴 통화 내용 파일에서 뽑은 글이 그대로 가는지 본다. */
 (window as unknown as { __sent: unknown[] }).__sent = [];
@@ -69,6 +73,12 @@ function Fixture() {
     {(scene === "file-ok" || scene === "notice") && <PickFile name="통화 녹음 010-0000-1234_261103_140211.m4a" then={scene === "notice" ? "올리기" : undefined} />}
     {scene === "file-warn" && <PickFile name="통화 녹음 010-0000-5678_261103_135511.m4a" />}
   </>;
+  // DB 추가 공통 정보 줄의 유입일 달력(2026-12-14 제보 — 화면 너비로 늘어나 잘림).
+  if (scene === "datepop") return <div className="sheet-dialog adaptive-dialog" style={{ background: "#fff", padding: 16 }}><div className="ai-common"><div className="ai-common-fields">
+    <label><span>수집 경로</span><select className="sheet-input"><option>매입DB</option></select></label>
+    <label><span>공급처</span><input className="sheet-input" defaultValue="합성 공급처" /></label>
+    <label><span>유입일</span><DateInputCustom compact clearable defaultOpen ariaLabel="유입일" className="sheet-input" value="" onChange={() => {}} /></label>
+  </div></div></div>;
   if (scene.startsWith("confirm")) return <CallConfirmScreen lead={confirmLead} call={calls[2] as never} onSaved={() => {}} onClose={() => {}} />;
   if (scene === "bar") return <div className="fixture-detail"><h2>가상기계</h2><div className="db-contact-bottom">{ui.bar(r)}</div>{ui.bar(rows[3]!)}{ui.layer}</div>;
   return <section className="sheet-panel"><Grid rows={rows} visible={defaults} fail={false} onChange={() => {}} onDetail={() => {}} callSlot={ui.enabled ? ui.slot : undefined} />{ui.layer}</section>;
