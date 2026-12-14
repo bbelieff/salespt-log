@@ -84,18 +84,20 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 ### PR-4 쓰기 도구 `feat/mcp-write-tools`
 - [x] `add_db`·`log_contact`·`add_todo` 바로 저장, `book_meeting`·`meeting_result`·`add_contract`·`add_payment` 미리보기 → `confirm` 1회 저장(같은 토큰 두 번 = 한 번, 동시 두 번도 한 번) — `lib/service/mcp-write.ts`·`mcp-confirm.ts`
 - [x] 화면 경로와 같은 결과 시험 — 화면이 부르는 service 명령·인자와 같은지(DB 행·미러 큐는 그 service 가 만든다): add_db = DB 추가 save, book_meeting = 통화 정리 확정 순서, 계약 = 미팅 창 patch + `decideContractFanout` 장부 값, 수납 = 줄 덮어쓰기 전 재확인(`tests/service/mcp-write.pglite.test.ts` 19)
-- [ ] 병합 · 배포 · 운영 `/api/mcp` 401 확인
+- [x] 병합 · 배포 · 운영 `/api/mcp` 401 확인 — #1536 `f47d20a3`, Deploy 49133918460, health 200·토큰 없음/가짜 토큰 401
 
 ### PR-5 켜기
+- [ ] 스위치 주입 경로: `deploy.yml` 이 GitHub Variables `MCP_CONNECTOR_EMAILS` 를 VPS `.env` 에 넣는다(끄기 = 값 `off` + 재배포) → belie 계정
 - [ ] belie 계정으로 claude.ai·ChatGPT 실제 연결·도구 호출 확인(합성 업체), 연결 안내 새소식
 - [ ] 스위치에 연습 기수 → 전체
 
 ## 위험·복구
 - 새 공개 인증 경로 → `security-review` 적용(리다이렉트·PKCE·토큰 저장·CSRF·속도 제한).
 - 잘못된 기록: 확인 대상 3종은 미리보기 강제, 나머지는 기존 화면에서 고치거나 지운다(휴지통).
-- 사고 시 스위치 비우기 = 모든 MCP 호출 403, 연결 표 비우기 = 모든 토큰 폐기.
+- 사고 시 스위치 끄기(Variables `MCP_CONNECTOR_EMAILS` = `off` + 재배포) = 모든 MCP 호출 403, 연결 표 비우기 = 모든 토큰 폐기.
 
 ## Log
+- 2026-12-14 PR-5 시작. 결정: 스위치는 SSH 직접 편집 대신 기존 배포 주입 경로(Variables)로 — 값 변경 기록이 남고 재배포로 되돌린다. 이메일 목록이라 비밀값이 아니지만 `.env` 정본 원칙은 같다. 새소식은 연습 기수로 넓힐 때 낸다(belie 만 켠 동안엔 수강생에게 안 보이는 기능이라 알리지 않는다).
 - 2026-12-14 PR-4 쓰기 도구. 결정: ① `book_meeting` 은 DB 목록 업체(leadId)에만 — 업체가 없으면 AI 가 `add_db` 먼저(STEP 1→2 흐름·실적 집계가 화면과 같게, 단독 미팅 `appendNewMeeting` 은 쓰지 않음). ② `meeting_result` 는 예약 상태 미팅의 계약·완료·취소만 — 일정 변경(새 미팅 생성)과 이미 결과 있는 미팅 고치기는 앱에서. ③ `add_contract` 는 그날 그 업체 예약 미팅이 있으면 그 미팅을 계약으로(대시보드 계약 수와 장부가 어긋나지 않게), 없으면 `addStandaloneContract`(requestKey = previewId 로 멱등). ④ `add_payment` 는 기관이 맞는 빈 진행건 → 빈 칸 → 새 진행건, 기관이 여럿이면 되묻는다. ⑤ `log_contact` 메모는 기존 상담메모 뒤에 날짜와 이어 적고, 미팅예약 결과는 `book_meeting` 으로만. ⑥ `add_todo` 는 계약 업체 하나와 이름이 맞으면 그 계약 할 일, 아니면 캘린더 일반 일정. ⑦ 확정 중 오류면 미리보기를 풀어 다시 확정 가능, 미리보기 뒤 대상이 바뀌었으면 저장 안 함. 링크는 DB 목록 `/db-sheet`(PR-3 의 `/db` 고침).
 - 2026-12-13 PR-3 MCP 서버. 결정: SDK 없이 JSON-RPC 를 직접 처리(도구 몇 개·상태 없음이라 의존성보다 작다), 스위치 밖 = 403(토큰은 살아 있어 다시 켜면 그대로), `records:read` 없는 연결엔 읽기 도구를 목록에서 뺀다. Origin 검사는 하지 않는다 — 쿠키를 받지 않고 Bearer 토큰만 받아 DNS 리바인딩으로 얻을 것이 없다.
 - 2026-12-13 PR-2 OAuth 인가 서버. 결정: 갱신 토큰은 `offline_access` 요청과 무관하게 항상 발급(AI 앱이 1시간마다 다시 연결하지 않게), 공개 클라이언트(none)로만 등록하고 보낸 client_secret 은 쓰지 않는다(PKCE 가 보호). 동의 POST 는 같은 사이트 Origin 만. 연결 관리는 로그인한 본인 것만(대리 보기 무관).
