@@ -10,10 +10,11 @@ import { z } from "zod";
 import { isCallSummaryUser } from "@/config";
 import { CallCompanyInfo, CallMeetingDraft } from "@/types/call";
 import { CompanyInfo } from "@/types/meeting";
-import { DbSheetDate, DbSheetLeadInput, DbSheetResult, type DbSheetContext } from "@/types/db-sheet";
-import { DbSheetConflict } from "@/repo/db/db-sheet";
+import { DB_SHEET_MEETING_DELETED, DbSheetDate, DbSheetLeadInput, DbSheetResult, type DbSheetContext } from "@/types/db-sheet";
+import { DbSheetConflict, DbSheetOperationBlocked } from "@/repo/db/db-sheet";
 import * as calls from "@/repo/db/call-records";
 import { executeDbSheet, loadDbSheet } from "./db-sheet";
+import { patchMeeting } from "./contact";
 import { CallLeadMissing, CallSummaryError } from "./call-summary";
 
 /** API 가 repo 를 직접 부르지 않도록 DB관리시트 저장 오류를 여기서 내보낸다. */
@@ -38,7 +39,6 @@ export async function confirmCall(ctx: DbSheetContext, id: string, raw: unknown)
   const m = body.meeting;
   if (m && (!m.meetingDate || !m.time)) throw new CallSummaryError("미팅 날짜와 시간을 정해 주세요", 400);
   if (m && body.result !== "컨택진행") throw new CallSummaryError("미팅을 등록하면 컨택결과는 미팅예약이에요", 400);
-  if (!m && body.result === "컨택진행") throw new CallSummaryError("미팅예약은 미팅 날짜·시간을 넣어야 저장돼요", 400);
 
   const call = await calls.getCall(ctx.email, id);
   if (!call) throw new CallSummaryError("없는 통화예요", 404);
@@ -51,24 +51,33 @@ export async function confirmCall(ctx: DbSheetContext, id: string, raw: unknown)
     const lead = (await loadDbSheet(ctx)).find(row => row.id === call.leadId);
     if (!lead) throw new CallLeadMissing();
     if (lead.revision !== body.revision) throw new DbSheetConflict();
+    // 이미 미팅을 잡은 업체(2026-12-14 12기 제보 「미팅 잡고 녹음 올리니 저장 안 됨」): DB 줄의 업체정보·일정은 미팅이 정본이라
+    // 여기서 바꾸면 DbSheetLinkedMeetingReadOnly. 업체정보는 그 미팅에 넣고(DB정보 MeetingCompanyInfo 와 같은 PATCH), 일정은 그대로 둔다.
+    const linkedId = lead.meetingId ? lead.effectiveMeetingId ?? lead.meetingId : null;
+    if (!m && body.result === "컨택진행" && !linkedId) throw new CallSummaryError("미팅예약은 미팅 날짜·시간을 넣어야 저장돼요", 400);
     const ci = lead.contact.ci;
     const custom = Object.keys(body.custom).length
       ? { ...ci.커스텀, 업체: { ...ci.커스텀?.업체, ...body.custom } }
       : ci.커스텀;
+    const nextCi = CompanyInfo.parse({ ...ci, ...body.company, 커스텀: custom });
+    const ciChanged = JSON.stringify(nextCi) !== JSON.stringify(CompanyInfo.parse(ci));
+    if (linkedId && lead.stage === DB_SHEET_MEETING_DELETED && ciChanged)
+      throw new DbSheetOperationBlocked("삭제한 미팅이 연결돼 있어 업체정보를 넣을 수 없어요. 업체정보 체크를 풀고 저장해 주세요.");
     const input = DbSheetLeadInput.parse({
       ...lead,
       company: lead.company || body.lead.company || "",
       owner: lead.owner || body.lead.owner || "",
-      contact: {
+      contact: linkedId ? lead.contact : {
         ...lead.contact,
-        ci: CompanyInfo.parse({ ...ci, ...body.company, 커스텀: custom }),
+        ci: nextCi,
         // 미팅이 있으면 예약일 = 이 통화의 컨택 날짜(직접 [예약 등록] 과 같은 날로 집계).
         ...(m ? { date: body.date, meetingDate: m.meetingDate, time: m.time, place: m.place, reservationNote: m.reservationNote } : {}),
       },
     });
     let out = await executeDbSheet(ctx, { action: "save", lead: input, revision: lead.revision });
+    if (linkedId && ciChanged) await patchMeeting(ctx.email, linkedId, { 업체정보: nextCi });
     // 미팅 먼저 등록(STEP 3) → 그다음 컨택 기록. 미팅예약 결과는 미팅이 연결돼야만 저장된다(DbSheetMeetingRequired, 2026-11-08).
-    if (m) out = await executeDbSheet(ctx, { action: "meeting", id: lead.id, revision: out.leads[0]!.revision, place: m.place });
+    if (m && !linkedId) out = await executeDbSheet(ctx, { action: "meeting", id: lead.id, revision: out.leads[0]!.revision, place: m.place });
     out = await executeDbSheet(ctx, { action: "contact", id: lead.id, revision: out.leads[0]!.revision, date: body.date, result: body.result, note: body.note });
     return { lead: out.leads[0] };
   } catch (e) {

@@ -1,10 +1,12 @@
 /** 통화 정리 확정 — DB관리시트 명령(save → contact → meeting)을 순서대로, 두 번 눌러도 한 번, 실패하면 잠금을 푼다. 가상 값만. */
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ getCall: vi.fn(), lockConfirmCall: vi.fn(), unlockConfirmCall: vi.fn() }));
 const sheet = vi.hoisted(() => ({ loadDbSheet: vi.fn(), executeDbSheet: vi.fn() }));
 vi.mock("@/repo/db/call-records", async (orig) => ({ ...(await orig<typeof import("@/repo/db/call-records")>()), ...db }));
+const contact = vi.hoisted(() => ({ patchMeeting: vi.fn() }));
 vi.mock("@/service/db-sheet", () => sheet);
+vi.mock("@/service/contact", () => contact);
 vi.mock("@/repo/db/db-sheet", () => ({
   DbSheetConflict: class extends Error { constructor() { super("DB_SHEET_CONFLICT"); } },
   DbSheetDuplicate: class extends Error {}, DbSheetLinkedMeetingReadOnly: class extends Error {}, DbSheetOperationBlocked: class extends Error {},
@@ -97,4 +99,34 @@ it("스위치 밖·없는 통화·확인 대기가 아닌 통화", async () => {
   db.getCall.mockResolvedValue({ id: ID, leadId: LEAD, status: "processing" });
   db.lockConfirmCall.mockResolvedValue(false);
   await expect(confirmCall(ctx, ID, body)).rejects.toMatchObject({ status: 409 });
+});
+
+describe("이미 미팅을 잡은 업체(2026-12-14 12기 제보 — 저장 안 됨)", () => {
+  const MEET = "00000000-0000-4000-8000-0000000000aa", CHILD = "00000000-0000-4000-8000-0000000000bb";
+  const linked = { ...lead, meetingId: MEET, effectiveMeetingId: CHILD, stage: "미팅예약",
+    contact: { ...lead.contact, meetingDate: "2026-11-11", time: "10:00", place: "기존 장소" } };
+  beforeEach(() => { sheet.loadDbSheet.mockResolvedValue([linked]); });
+
+  it("DB 줄의 업체정보·일정은 그대로, 업체정보는 미팅에, 미팅을 새로 만들지 않고 컨택만 기록", async () => {
+    await confirmCall(ctx, ID, body);
+    const [save, contactCmd, extra] = sheet.executeDbSheet.mock.calls.map(c => c[1]);
+    expect(extra).toBeUndefined();
+    expect(save.lead.contact).toEqual(DbSheetLeadInput.parse(linked).contact);
+    expect(contactCmd).toMatchObject({ action: "contact", result: "컨택진행", revision: 5 });
+    expect(contact.patchMeeting).toHaveBeenCalledWith(ctx.email, CHILD, { 업체정보: expect.objectContaining({ 신용점수: "820", 커스텀: { 업체: { 기존칸: "x", 필요자금: "500백만" } } }) });
+  });
+
+  it("미팅 카드를 끄고 미팅예약을 골라도 저장된다", async () => {
+    await confirmCall(ctx, ID, { ...body, meeting: null, company: {}, custom: {} });
+    expect(sheet.executeDbSheet.mock.calls.map(c => c[1].action)).toEqual(["save", "contact"]);
+    expect(contact.patchMeeting).not.toHaveBeenCalled();
+  });
+
+  it("삭제한 미팅이 연결돼 있으면 업체정보만 막고 알려 준다", async () => {
+    sheet.loadDbSheet.mockResolvedValue([{ ...linked, stage: "미팅 삭제됨" }]);
+    await expect(confirmCall(ctx, ID, body)).rejects.toThrow();
+    expect(db.unlockConfirmCall).toHaveBeenCalledWith(ID);
+    await confirmCall(ctx, ID, { ...body, company: {}, custom: {} });
+    expect(sheet.executeDbSheet.mock.calls.map(c => c[1].action)).toEqual(["save", "contact"]);
+  });
 });

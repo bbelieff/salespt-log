@@ -116,6 +116,9 @@ export function trapsFixed(el: Element | null): boolean {
 
 /* ────────────────────────────────── 컴포넌트 ────────────────────────────────── */
 
+/** 달력 너비(px) — 위치 계산과 inline 너비가 같은 값을 쓴다. */
+const POP_W = 288;
+
 interface Props {
   value: string; // YYYY-MM-DD
   onChange: (next: string) => void;
@@ -185,7 +188,7 @@ export default function DateInputCustom({
     const el = wrapRef.current;
     if (!el || typeof window === "undefined") return;
     const r = el.getBoundingClientRect();
-    const W = 288;
+    const W = POP_W;
     const H = 340;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -316,7 +319,8 @@ export default function DateInputCustom({
           role="dialog"
           aria-modal="false"
           aria-label={`${ariaLabel ?? "날짜"} 선택`}
-          style={{ top: pos.top, left: pos.left }}
+          // 너비를 직접 박는다 — 감싼 칸의 「자식 width:100%」 규칙이 fixed 달력을 화면 너비로 늘려 잘리게 했다(2026-12-14 12기 DB 추가 제보).
+          style={{ top: pos.top, left: pos.left, width: POP_W, maxWidth: "none" }}
           // <label> 안에 놓이면 팝오버 빈 곳 클릭이 라벨을 거쳐 겉 칸을 다시 누른다(#654 류) — 막는다.
           onClick={(e) => e.preventDefault()}
           // 달력 안을 눌러도 포커스는 겉 칸에 남긴다 — 감싼 쪽의 blur(=저장/닫기)가 고르기 전에 돌지 않게.

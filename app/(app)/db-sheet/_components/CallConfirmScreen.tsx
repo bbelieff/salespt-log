@@ -12,7 +12,7 @@ import { useTopLayerDialog } from "@/components/ui/top-layer";
 import { ChevronLeft } from "lucide-react";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 import type { CallRecord } from "@/types/call";
-import { DB_SHEET_RESULTS, dbSheetResultLabel, type DbSheetLead } from "@/types/db-sheet";
+import { DB_SHEET_MEETING_DELETED, DB_SHEET_RESULTS, dbSheetResultLabel, type DbSheetLead } from "@/types/db-sheet";
 import { buildCiRows, confirmBlocker, confirmBody, missingQuestions, noteDraft, timeOptions, type CiRow, type ConfirmState, type DbSheetResult } from "./call-confirm-model";
 import { confirmCall, hhmm } from "./call-client";
 import { meetingPlace } from "@/util/call-place";
@@ -26,10 +26,12 @@ const dayLabel = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "
 export function CallConfirmScreen({ lead, call, onSaved, onClose }: { lead: DbSheetLead; call: CallRecord; onSaved: () => void; onClose: () => void }) {
   const x = call.extraction!;
   const built = useMemo(() => buildCiRows(call, x, lead.contact.ci), [call, x, lead.contact.ci]);
+  // 이미 미팅을 잡은 업체(2026-12-14 12기 제보): 새 미팅 카드 없이 잡힌 미팅을 보여 주고, 업체정보는 그 미팅에 넣는다(서버 confirmCall).
+  const booked = !!lead.meetingId && lead.stage !== DB_SHEET_MEETING_DELETED;
   const [s, setS] = useState<ConfirmState>(() => ({
-    revision: lead.revision, date: kstDate(call.calledAt), result: x.meeting ? "컨택진행" : "",
+    revision: lead.revision, date: kstDate(call.calledAt), result: x.meeting || booked ? "컨택진행" : "",
     note: noteDraft(lead.contact.note, x.memo), rows: built.rows, baseYear: built.baseYear, hasBaseYear: !!Number(lead.contact.ci.매출기준연도),
-    meetingOn: !!x.meeting, lead: x.lead,
+    meetingOn: !!x.meeting && !lead.meetingId, lead: x.lead,
     // 통화에서 주소를 못 들어 「업장」만 남았으면 업체에 저장된 소재지로(belie 2026-11-05).
     meeting: x.meeting ? { ...x.meeting, place: meetingPlace(x.meeting.place, x.company.소재지 || lead.contact.ci.소재지 || "") } : { meetingDate: "", time: "", place: "", reservationNote: "" },
   }));
@@ -84,7 +86,13 @@ export function CallConfirmScreen({ lead, call, onSaved, onClose }: { lead: DbSh
           {call.transcript && <details className="dbs-cc-raw"><summary>통화 원문 보기</summary><p>{call.transcript}</p></details>}
         </section>
 
-        <section className="dbs-cc-panel" aria-labelledby="dbs-cc-meet">
+        {lead.meetingId ? <section className="dbs-cc-panel" aria-labelledby="dbs-cc-meet">
+          <h2 id="dbs-cc-meet" className="dbs-cc-h2">미팅</h2>
+          {booked
+            ? <p className="dbs-cc-facts num">{lead.contact.meetingDate} {lead.contact.time}{lead.contact.place && ` · ${lead.contact.place}`} 잡혀 있음</p>
+            : <p className="dbs-cc-empty">삭제한 미팅이 연결돼 있어요.</p>}
+          <p className="dbs-cc-empty">날짜·시간을 바꾸려면 일정·계약에서 고쳐 주세요.</p>
+        </section> : <section className="dbs-cc-panel" aria-labelledby="dbs-cc-meet">
           <div className="dbs-cc-panel-h"><h2 id="dbs-cc-meet">미팅</h2>
             <label className="dbs-cc-switch"><input type="checkbox" checked={s.meetingOn} onChange={e => setS(v => ({ ...v, meetingOn: e.target.checked }))} />미팅 카드 만들기</label></div>
           {s.meetingOn ? <div className="dbs-cc-stack">
@@ -97,13 +105,13 @@ export function CallConfirmScreen({ lead, call, onSaved, onClose }: { lead: DbSh
             <label className="dbs-cc-field">장소<input className="sheet-input" value={s.meeting.place} onChange={e => setMeeting({ place: e.target.value })} /></label>
             <label className="dbs-cc-field">예약비고<textarea className="sheet-input" rows={2} maxLength={500} value={s.meeting.reservationNote} onChange={e => setMeeting({ reservationNote: e.target.value })} /></label>
           </div> : <p className="dbs-cc-empty">{x.meeting ? "미팅을 잡지 않아요." : "미팅 약속 없음"}</p>}
-        </section>
+        </section>}
 
         {/* 미팅 카드를 만들면 결과는 미팅예약으로 정해지므로 묻지 않는다. 고르는 방식은 DB정보 「컨택결과」 드롭다운과 같다. */}
         {!s.meetingOn && <section className="dbs-cc-panel" aria-labelledby="dbs-cc-result">
           <h2 id="dbs-cc-result" className="dbs-cc-h2">컨택결과</h2>
           <select className="sheet-input" aria-label="컨택결과" value={s.result} onChange={e => setS(v => ({ ...v, result: e.target.value as DbSheetResult }))}>
-            <option value="">고르기</option>{DB_SHEET_RESULTS.filter(r => r !== "미컨택" && r !== "컨택진행").map(r => <option key={r} value={r}>{dbSheetResultLabel(r)}</option>)}</select>
+            <option value="">고르기</option>{DB_SHEET_RESULTS.filter(r => r !== "미컨택" && (booked || r !== "컨택진행")).map(r => <option key={r} value={r}>{dbSheetResultLabel(r)}</option>)}</select>
         </section>}
       </div>
 
