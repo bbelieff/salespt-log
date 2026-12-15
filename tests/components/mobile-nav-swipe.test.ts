@@ -8,6 +8,7 @@ import { claimEdgeTouch, edgeTapTarget, getMobileNavOpen, setMobileNavOpen, swip
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/query/me-hook", () => ({ useMe: () => ({ data: {} }) }));
+vi.mock("@/query/mcp-hooks", () => ({ useMcpConnections: () => ({ data: undefined }) }));
 vi.mock("@/components/DirtyGuard", () => ({ useGuardedRouter: () => ({ push: vi.fn() }) }));
 
 describe("swipeIntent — 가로로 충분히·세로보다 확실히", () => {

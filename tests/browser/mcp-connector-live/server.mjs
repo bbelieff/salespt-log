@@ -50,7 +50,8 @@ if (nextDir) {
   for (const f of readdirSync(join(nextDir, "static/media"))) media.set("/media/" + f, join(nextDir, "static/media", f));
 }
 
-const api = path => (path === "/api/me" ? { name: "연습사용자", cohort: "12", email: "mock@example.invalid", sessionRole: "student", courseStartISO: "2026-09-01", feedbackFolderId: "mock-folder", driveLinkStatus: "ok" } : {});
+const api = path => (path === "/api/me" ? { name: "연습사용자", cohort: "12", email: "mock@example.invalid", sessionRole: "student", courseStartISO: "2026-09-01", feedbackFolderId: "mock-folder", driveLinkStatus: "ok" }
+  : path === "/api/oauth/connections" ? { enabled: true, serverUrl: "https://log.example.invalid/api/mcp", connections: [] } : {});
 const html = '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MCP 커넥터 — 목업</title><link rel="stylesheet" href="/font.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/app.css"><body class="bg-slate-100 font-sans antialiased"><div id="root"></div><script src="/app.js"></script></body></html>';
 createServer((req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
