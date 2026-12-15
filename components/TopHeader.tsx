@@ -307,7 +307,7 @@ export default function TopHeader({
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Link2 aria-hidden className="h-4 w-4" />
-                <span>AI 앱 연결</span>
+                <span>AI 비서</span>
               </Link>
             )}
             {/* 휴지통 — 지운 할 일·미팅·DB를 한 곳에서 되살리기(2026-10-28). */}

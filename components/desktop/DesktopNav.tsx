@@ -17,11 +17,12 @@ import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CalendarDays, ChevronRight, FileKey2, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
+import { Bot, BookOpen, CalendarDays, ChevronRight, FileKey2, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
 import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolGroupId, type WorkToolId } from "@/config/work-tools";
 import { useMe } from "@/query/me-hook";
+import { useMcpConnections } from "@/query/mcp-hooks";
 import StepBadge, { type StepId } from "@/components/ui/StepBadge";
 import SideIdentity from "./SideIdentity";
 import { MOBILE_NAV_ID, claimEdgeTouch, edgeTapTarget, getMobileNavOpen, setMobileNavOpen, swipeBlocked, swipeIntent, swipeSkipped, useMobileNavOpen, viewportWidth } from "./mobile-nav";
@@ -230,6 +231,8 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
 export default function DesktopNav() {
   const pathname = usePathname() ?? "";
   const me = useMe();
+  // AI 비서(MCP 커넥터) — 스위치(MCP_CONNECTOR_EMAILS)가 켜진 사람에게만. 계정 메뉴 안에만 있어 안 보였다(belie 2026-12-16).
+  const mcpOn = !!useMcpConnections().data?.enabled;
   const [collapsed, setCollapsed] = useState(false);
   const open = useMobileNavOpen();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -347,6 +350,12 @@ export default function DesktopNav() {
           <Target className="h-5 w-5 shrink-0" aria-hidden="true" />
           {!compact && "주간목표"}
         </SideLink>
+        {mcpOn && (
+          <SideLink href={"/settings/connections" as Route} active={pathname.startsWith("/settings/connections")} label="AI 비서" compact={compact}>
+            <Bot className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {!compact && "AI 비서"}
+          </SideLink>
+        )}
         {!compact && <p className="px-3 pb-1.5 pt-4 text-xs font-bold text-slate-500">영업 3단계</p>}
         {compact && <div className="mx-2 my-3 border-t border-slate-200" aria-hidden="true" />}
         {/* 영업 4단계 = 사이드탭의 주인공(belie 2026-12-04 「메인은 포스텝」) — 판 하나에 모아 큰 행·굵은 글자. */}

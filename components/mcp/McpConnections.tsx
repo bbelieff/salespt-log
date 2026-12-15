@@ -1,6 +1,6 @@
 "use client";
 /**
- * 설정 › 연결된 AI 앱(mcp-connector PR-2). 연결 카드·끊기, 새 연결은 주소 복사 + 앱별 순서.
+ * AI 비서(mcp-connector PR-2 · 사용법 2026-12-16). 연결 카드·끊기 · 이렇게 말해 보세요(예시 문장·바로가기 메뉴) · 새 연결은 주소 복사 + 앱별 순서.
  * 끊기 = 그 연결의 접근·갱신 토큰을 모두 폐기(ADR-0041).
  */
 import { useState } from "react";
@@ -66,6 +66,36 @@ function Guide() {
         ))}
       </ol>
     </div>
+  );
+}
+
+/** 이렇게 말해 보세요 — 도구(lib/service/mcp-server.ts)마다 한 문장. 바로가기 = MCP prompts(mcp-prompts.ts). */
+const SAYINGS: { title: string; lines: string[] }[] = [
+  { title: "물어보기", lines: ["오늘 뭐 해야 돼?", "이번 주 실적 알려줘", "아직 돈 안 들어온 곳 있어?", "한빛상사 전화 전에 정리해줘"] },
+  { title: "기록하기", lines: ["한빛상사 부재, 내일 다시 걸게", "한빛상사 금요일 3시 사무실에서 미팅 잡았어", "한빛상사 500만 원에 계약했어", "한빛상사 오늘 300만 원 입금됐어", "(명함 사진 올리고) DB에 넣어줘"] },
+  { title: "고치기", lines: ["한빛상사 미팅 다음 주 월요일로 미뤄", "한빛상사 전화번호 010-1234-5678로 고쳐", "방금 넣은 업체 지워 — 한 번 더 물어봐요"] },
+];
+const SHORTCUTS = ["아침 브리핑", "주간 회고", "전화 전 준비"];
+
+function Usage() {
+  return (
+    <section aria-labelledby="mcp-usage" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5">
+      <h2 id="mcp-usage" className="font-semibold text-slate-900">이렇게 말해 보세요</h2>
+      <div className="mt-3 grid gap-4 sm:grid-cols-3">
+        {SAYINGS.map((g) => (
+          <div key={g.title}>
+            <h3 className="text-xs font-bold text-slate-500">{g.title}</h3>
+            <ul className="mt-1.5 space-y-1.5">
+              {g.lines.map((l) => <li key={l} className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-sm text-slate-800">{l}</li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">
+        바로가기 메뉴: Claude 입력창 <b className="font-semibold text-slate-800">+</b> › 경영일지 ›{" "}
+        {SHORTCUTS.map((t, i) => <span key={t}>{i > 0 && " · "}<span className="font-semibold text-slate-800">{t}</span></span>)}
+      </p>
+    </section>
   );
 }
 
@@ -154,6 +184,8 @@ export default function McpConnections({ serverUrl, connections, enabled, onDisc
           <ul className="space-y-3">{connections.map((c) => <ConnectionCard key={c.id} c={c} onDisconnect={onDisconnect} />)}</ul>
         )}
       </section>
+
+      <Usage />
 
       <section aria-labelledby="mcp-add" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5">
         <h2 id="mcp-add" className="font-semibold text-slate-900">새 앱 연결</h2>
