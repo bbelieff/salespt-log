@@ -132,42 +132,9 @@ export async function listMcpGrants(email: string): Promise<McpGrantSummary[]> {
 }
 
 
-/* ── 미리보기 → 확정(PR-4) · 기록 수 ─────────────────────────── */
-
-export type McpPreviewTool = "book_meeting" | "meeting_result" | "add_contract" | "add_payment";
-
-export async function insertMcpPreview(p: { id: string; grantId: string; tool: McpPreviewTool; payload: unknown; expiresAt: Date }): Promise<void> {
-  await pool().query(`insert into public.mcp_previews (id, grant_id, tool, payload, expires_at) values ($1,$2,$3,$4,$5)`,
-    [p.id, p.grantId, p.tool, JSON.stringify(p.payload), p.expiresAt]);
-}
-
-export type ClaimedPreview =
-  | { status: "ok"; tool: McpPreviewTool; payload: unknown }
-  | { status: "done"; result: unknown }
-  | { status: "busy" | "expired" | "missing" };
-
-/** 확정 잡기 — `used_at is null` 인 한 건만 한 문장으로 가져간다(동시 확정도 한 번). 같은 연결의 것만. */
-export async function claimMcpPreview(id: string, grantId: string): Promise<ClaimedPreview> {
-  const r = await pool().query<{ tool: McpPreviewTool; payload: unknown }>(
-    `update public.mcp_previews set used_at=now() where id=$1 and grant_id=$2 and used_at is null and expires_at > now() returning tool, payload`,
-    [id, grantId]);
-  if (r.rows[0]) return { status: "ok", tool: r.rows[0].tool, payload: r.rows[0].payload };
-  const s = await pool().query<{ used_at: Date | null; result: unknown; expired: boolean }>(
-    `select used_at, result, expires_at <= now() as expired from public.mcp_previews where id=$1 and grant_id=$2`, [id, grantId]);
-  const row = s.rows[0];
-  if (!row) return { status: "missing" };
-  if (row.used_at && row.result != null) return { status: "done", result: row.result };
-  return { status: row.used_at ? "busy" : row.expired ? "expired" : "missing" };
-}
-
-export async function finishMcpPreview(id: string, result: unknown): Promise<void> {
-  await pool().query(`update public.mcp_previews set result=$2 where id=$1`, [id, JSON.stringify(result)]);
-}
-
-/** 저장 중 실패 — 다시 확정할 수 있게 풀어 준다(만료 시각은 그대로). */
-export async function releaseMcpPreview(id: string): Promise<void> {
-  await pool().query(`update public.mcp_previews set used_at=null where id=$1 and result is null`, [id]);
-}
+/* ── 기록 수 ─────────────────────────────────────────────────
+ * mcp_previews 표(0023)는 미리보기 → 확정을 쓰던 PR-4 때 것 — 2026-12-15 바로 저장으로 바꾼 뒤 쓰지 않는다(표는 그대로 둔다).
+ */
 
 /** 연결 관리 카드의 7일 STEP 별 기록 수 — 내용 없이 도구·단계만. */
 export async function recordMcpWrite(grantId: string, tool: string, step: 1 | 2 | 3): Promise<void> {

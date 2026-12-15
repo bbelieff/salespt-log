@@ -1,10 +1,10 @@
 /**
  * MCP 쓰기 도구(mcp-connector PR-4) — 토큰·미리보기·기록 수는 일회성 PGlite 위 실제 SQL(0023), 저장 service 는 가짜.
  * 「화면 경로와 같은 결과」 = 화면이 부르는 것과 같은 service 명령·인자로 부르는지 본다(그 뒤 DB 행·미러 큐는 service 가 같게 만든다).
- * 바로 저장 3종 · 미리보기 → confirm 1회 저장(두 번 = 한 번) · 그사이 바뀌면 저장 안 함 · 남의 미리보기 못 씀. 가상 값만 쓴다.
+ * 쓰기 도구 전부 바로 저장(2026-12-15 「확인 단계 줄이기」 — 미팅·결과·계약·수납도) · 남의 기록은 not_found. 가상 값만 쓴다.
  */
 import { readFileSync } from "node:fs";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DbSheetLeadInput, type DbSheetLead } from "@/types/db-sheet";
@@ -76,7 +76,7 @@ const other = "other@example.test";
 const legacy = "legacy@example.test";
 let route: typeof import("@/app/api/mcp/route");
 let oauth: typeof import("@/service/mcp-oauth");
-let confirmMod: typeof import("@/service/mcp-confirm");
+let records: typeof import("@/service/mcp-records");
 let myToken = "";
 let otherToken = "";
 
@@ -89,7 +89,7 @@ beforeAll(async () => {
   h.unsupported.add(legacy);
   vi.resetModules();
   oauth = await import("@/service/mcp-oauth");
-  confirmMod = await import("@/service/mcp-confirm");
+  records = await import("@/service/mcp-records");
   route = await import("@/app/api/mcp/route");
   myToken = await tokenFor(me);
   otherToken = await tokenFor(other);
@@ -106,7 +106,7 @@ const BOOKED = "00000000-0000-4000-8000-0000000000a2";
 const MEET = "meeting-synthetic-1";
 beforeEach(async () => {
   vi.clearAllMocks();
-  await h.db!.exec("delete from public.mcp_previews; delete from public.mcp_writes;");
+  await h.db!.exec("delete from public.mcp_writes;");
   // loadDbSheet 가짜는 memo 칸을 「주인 이메일」로 쓴다 — 남의 DB 가 안 보이는지 보려고.
   h.leads = [
     { ...DbSheetLeadInput.parse({ id: LEAD, date: "2026-12-01", channel: "매입DB", company: "합성 한빛식당", owner: "합성대표", phone: "010-1111-2222", memo: me, contact: { note: "옛 메모" } }), revision: 4, result: "재통화", first: "", stage: "DB컨택중", meetingId: null, next: "" },
@@ -160,11 +160,12 @@ async function writes(): Promise<{ tool: string; step: number }[]> {
 }
 
 describe("도구 목록", () => {
-  it("쓰기 권한이 있으면 9개, 읽기만 있으면 find_company 하나", async () => {
+  const READ_TOOLS = ["find_company", "today_brief", "company_detail", "my_stats", "list_contracts"];
+  it("쓰기 권한이 있으면 17개(confirm 없음), 읽기만 있으면 조회 5개", async () => {
     const names = (await rpc(myToken, "tools/list")).result.tools!.map((t) => t.name);
-    expect(names).toEqual(["find_company", "add_db", "log_contact", "book_meeting", "meeting_result", "add_contract", "add_payment", "add_todo", "confirm"]);
+    expect(names.sort()).toEqual([...READ_TOOLS, "add_db", "log_contact", "book_meeting", "meeting_result", "reschedule_meeting", "add_contract", "add_payment", "add_todo", "update_company", "delete_company", "remove_todo"].sort());
     const readOnly = await tokenFor(me, "records:read");
-    expect((await rpc(readOnly, "tools/list")).result.tools!.map((t) => t.name)).toEqual(["find_company"]);
+    expect((await rpc(readOnly, "tools/list")).result.tools!.map((t) => t.name).sort()).toEqual([...READ_TOOLS].sort());
     expect((await callTool("add_db", { date: "2026-12-14", channel: "매입DB", company: "x" }, readOnly)).isError).toBe(true);
     expect(svc.executeDbSheet).not.toHaveBeenCalled();
   });
@@ -235,19 +236,13 @@ describe("바로 저장 — add_db · log_contact · add_todo", () => {
   });
 });
 
-describe("미리보기 → confirm", () => {
+describe("바로 저장 — 미팅·결과·계약·수납(2026-12-15)", () => {
   const book = { leadId: LEAD, company: "합성 한빛식당", meetingDate: "2026-12-20", time: "14:00", place: "합성 장소", note: "대표 직접" };
 
-  it("book_meeting 미리보기는 아무것도 저장하지 않고, confirm 이 통화 정리 확정과 같은 save → meeting → contact", async () => {
-    const pv = await callTool("book_meeting", book);
-    expect(pv.isError).toBe(false);
-    expect(pv.structuredContent).toMatchObject({ saved: false, summary: expect.stringContaining("합성 한빛식당") });
-    expect(svc.executeDbSheet).not.toHaveBeenCalled();
-    expect(await writes()).toEqual([]);
-
-    const previewId = pv.structuredContent!.previewId as string;
-    const ok = await callTool("confirm", { previewId });
-    expect(ok.isError).toBe(false);
+  it("book_meeting 은 통화 정리 확정과 같은 save → meeting → contact 를 바로, summary 를 돌려준다", async () => {
+    const r = await callTool("book_meeting", book);
+    expect(r.isError).toBe(false);
+    expect(r.structuredContent!.summary).toContain("합성 한빛식당");
     const today = todayKST();
     const [save, meeting, contact] = commands();
     expect(save).toMatchObject({ action: "save", revision: 4 });
@@ -255,60 +250,27 @@ describe("미리보기 → confirm", () => {
     expect(meeting).toEqual({ action: "meeting", id: LEAD, revision: 5, place: "합성 장소" });
     expect(contact).toEqual({ action: "contact", id: LEAD, revision: 6, date: today, result: "컨택진행", note: "옛 메모" });
     expect(await writes()).toEqual([{ tool: "book_meeting", step: 2 }]);
-
-    // 같은 previewId 두 번 = 한 번(저장된 결과를 다시 돌려준다).
-    const again = await callTool("confirm", { previewId });
-    expect(again.structuredContent).toMatchObject({ already: true, tool: "book_meeting" });
-    expect(commands()).toHaveLength(3);
-    expect(await writes()).toHaveLength(1);
   });
 
-  it("동시에 두 번 확정해도 저장은 한 번", async () => {
-    const previewId = (await callTool("book_meeting", book)).structuredContent!.previewId as string;
-    const [a, b] = await Promise.all([callTool("confirm", { previewId }), callTool("confirm", { previewId })]);
-    expect([a.isError, b.isError].filter((x) => !x).length).toBeGreaterThanOrEqual(1);
-    expect(commands().filter((c) => c.action === "meeting")).toHaveLength(1);
-    expect(await writes()).toHaveLength(1);
-  });
-
-  it("미리보기 뒤에 업체 기록이 바뀌면 저장하지 않는다(conflict)", async () => {
-    const previewId = (await callTool("book_meeting", book)).structuredContent!.previewId as string;
-    h.leads[0]!.revision = 9;
-    const r = await callTool("confirm", { previewId });
-    expect(r.content[0]!.text).toMatch(/^conflict/);
+  it("미팅이 이미 있는 업체는 reschedule_meeting 으로 · leadId 없음·남의 업체는 저장 없이 거절", async () => {
+    expect((await callTool("book_meeting", { ...book, leadId: BOOKED })).content[0]!.text).toMatch(/^conflict.*reschedule_meeting/);
+    const { leadId: _omit, ...noLead } = book; void _omit;
+    expect((await callTool("book_meeting", noLead)).content[0]!.text).toContain("add_db");
+    expect((await callTool("book_meeting", book, otherToken)).content[0]!.text).toMatch(/^not_found/);
     expect(svc.executeDbSheet).not.toHaveBeenCalled();
     expect(await writes()).toEqual([]);
   });
 
-  it("미팅이 이미 있는 업체 · leadId 없음은 미리보기부터 거절", async () => {
-    expect((await callTool("book_meeting", { ...book, leadId: BOOKED })).content[0]!.text).toMatch(/^conflict/);
-    const { leadId: _omit, ...noLead } = book; void _omit;
-    expect((await callTool("book_meeting", noLead)).content[0]!.text).toContain("add_db");
-  });
-
-  it("남의 미리보기는 확정할 수 없고, 10분 지나면 만료", async () => {
-    const previewId = (await callTool("book_meeting", book)).structuredContent!.previewId as string;
-    expect((await callTool("confirm", { previewId }, otherToken)).content[0]!.text).toMatch(/^not_found/);
-    await h.db!.query("update public.mcp_previews set expires_at=now() - interval '1 second' where id=$1", [previewId]);
-    expect((await callTool("confirm", { previewId })).content[0]!.text).toMatch(/^expired/);
-    expect((await callTool("confirm", { previewId: randomUUID() })).content[0]!.text).toMatch(/^not_found/);
-    expect(svc.executeDbSheet).not.toHaveBeenCalled();
-  });
-
-  it("저장 중 오류가 나면 미리보기를 풀어 다시 확정할 수 있다", async () => {
-    const previewId = (await callTool("book_meeting", book)).structuredContent!.previewId as string;
+  it("저장 중 DB 목록 충돌은 conflict 로 돌려주고 기록 수를 올리지 않는다", async () => {
     const { DbSheetConflict } = await import("@/repo/db/db-sheet");
     svc.executeDbSheet.mockRejectedValueOnce(new DbSheetConflict());
-    expect((await callTool("confirm", { previewId })).content[0]!.text).toMatch(/^conflict/);
-    h.leads[0]!.revision = 4;
-    expect((await callTool("confirm", { previewId })).isError).toBe(false);
+    expect((await callTool("book_meeting", book)).content[0]!.text).toMatch(/^conflict/);
+    expect(await writes()).toEqual([]);
   });
 
   it("meeting_result 계약 = 미팅 창과 같은 patch + 장부 행(contract-fanout 과 같은 값, 「(변경)」 뗌)", async () => {
-    const pv = await callTool("meeting_result", { meetingId: MEET, status: "계약", fee: 2_200_000, reason: "착수금 50%" });
-    expect(pv.structuredContent!.summary).toContain("2,200,000원");
-    expect(svc.patchMeeting).not.toHaveBeenCalled();
-    await callTool("confirm", { previewId: pv.structuredContent!.previewId });
+    const r = await callTool("meeting_result", { meetingId: MEET, status: "계약", fee: 2_200_000, reason: "착수금 50%" });
+    expect(r.structuredContent!.summary).toContain("2,200,000원");
     expect(svc.patchMeeting).toHaveBeenCalledWith(me, MEET, { 상태: "계약", 계약여부: true, 수임비: 2_200_000, 계약조건: "착수금 50%" });
     const ui = decideContractFanout({ 상태: "계약", 수임비: 2_200_000 }, h.meetings[0]);
     expect(ui.kind).toBe("run");
@@ -317,58 +279,54 @@ describe("미리보기 → confirm", () => {
   });
 
   it("meeting_result 완료·취소는 사유를 회차로 쌓는다 · 변경·수임비 없는 계약·이미 결과 있는 미팅은 거절", async () => {
-    await callTool("confirm", { previewId: (await callTool("meeting_result", { meetingId: MEET, status: "완료", reason: "다음 주 서류" })).structuredContent!.previewId });
+    await callTool("meeting_result", { meetingId: MEET, status: "완료", reason: "다음 주 서류" });
     expect(svc.patchMeeting).toHaveBeenCalledWith(me, MEET, { 상태: "완료", 계약여부: false, 미팅사유: "1차 상담\n2회차: 다음 주 서류" });
     expect(svc.addFromContract).not.toHaveBeenCalled();
-    expect((await callTool("meeting_result", { meetingId: MEET, status: "변경" })).isError).toBe(true);
+    expect((await callTool("meeting_result", { meetingId: MEET, status: "변경" })).content[0]!.text).toContain("reschedule_meeting");
     expect((await callTool("meeting_result", { meetingId: MEET, status: "계약" })).content[0]!.text).toContain("수임비");
     h.meetings[0]!.상태 = "완료";
     expect((await callTool("meeting_result", { meetingId: MEET, status: "취소" })).content[0]!.text).toMatch(/^conflict/);
     expect((await callTool("meeting_result", { meetingId: MEET, status: "취소" }, otherToken)).content[0]!.text).toMatch(/^not_found/);
+    expect(svc.patchMeeting).toHaveBeenCalledTimes(1);
   });
 
-  it("add_contract: 그날 그 업체 예약 미팅이 있으면 그 미팅을 계약으로, 없으면 미팅 없는 장부 행(requestKey = previewId)", async () => {
-    await callTool("confirm", { previewId: (await callTool("add_contract", { contractDate: "2026-12-20", company: "합성 한빛식당", fee: 1_000_000 })).structuredContent!.previewId });
+  it("add_contract: 그날 그 업체 예약 미팅이 있으면 그 미팅을 계약으로, 없으면 미팅 없는 장부 행(requestKey 있음)", async () => {
+    await callTool("add_contract", { contractDate: "2026-12-20", company: "합성 한빛식당", fee: 1_000_000 });
     expect(svc.patchMeeting).toHaveBeenCalledWith(me, MEET, expect.objectContaining({ 상태: "계약", 수임비: 1_000_000 }));
     expect(svc.addFromContract).toHaveBeenCalledWith(me, { 계약일: "2026-12-20", 업체명: "합성 한빛식당", 수임비: 1_000_000 });
 
-    const pv = await callTool("add_contract", { contractDate: "2026-12-21", company: "합성 소개업체", fee: 500_000 });
-    expect(pv.structuredContent!.summary).toContain("미팅 기록 없이");
-    await callTool("confirm", { previewId: pv.structuredContent!.previewId });
-    expect(svc.addStandaloneContract).toHaveBeenCalledWith(me, { 계약일: "2026-12-21", 업체명: "합성 소개업체", 수임비: 500_000, requestKey: pv.structuredContent!.previewId });
+    const r = await callTool("add_contract", { contractDate: "2026-12-21", company: "합성 소개업체", fee: 500_000 });
+    expect(r.structuredContent!.summary).toContain("미팅 기록 없이");
+    expect(svc.addStandaloneContract).toHaveBeenCalledWith(me, { 계약일: "2026-12-21", 업체명: "합성 소개업체", 수임비: 500_000, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect((await writes()).map((w) => w.step)).toEqual([2, 2]);
   });
 
-  it("add_contract: 같은 날·같은 업체 계약이 이미 있으면 duplicate", async () => {
+  it("add_contract: 같은 날·같은 업체 계약이 이미 있으면 duplicate(저장 안 함)", async () => {
     const r = await callTool("add_contract", { contractDate: "2026-12-05", company: "합성계약상사", fee: 1 });
     expect(r.content[0]!.text).toMatch(/^duplicate/);
+    expect(svc.addStandaloneContract).not.toHaveBeenCalled();
   });
 
-  it("add_payment: 기관이 맞는 빈 진행건에 수납만 채우고 나머지 칸은 그대로 · 그사이 바뀌면 저장 안 함", async () => {
-    const pv = await callTool("add_payment", { contractRow: 7, amount: 1_500_000, paidAt: "2026-12-14", institution: "합성재단", note: "1차" });
-    expect(pv.structuredContent).toMatchObject({ preview: { slot: 2, institution: "합성재단", amount: 1_500_000 } });
-    await callTool("confirm", { previewId: pv.structuredContent!.previewId });
+  it("add_payment: 기관이 맞는 빈 진행건에 수납만 채우고 나머지 칸은 그대로 · 없는 계약은 not_found", async () => {
+    const r = await callTool("add_payment", { contractRow: 7, amount: 1_500_000, paidAt: "2026-12-14", institution: "합성재단", note: "1차" });
+    expect(r.structuredContent).toMatchObject({ saved: { slot: 2, institution: "합성재단", amount: 1_500_000 } });
     const [email, saved] = svc.patchContractPayment.mock.calls[0]!;
     expect(email).toBe(me);
     expect(saved.수납1).toEqual(h.contracts[0]!.수납1);
     expect(saved.수납2).toMatchObject({ 진행기관: "합성재단", 수납액: 1_500_000, 수납일: "2026-12-14", 메모: "1차" });
     expect(saved.수임비).toBe(3_000_000);
     expect(await writes()).toEqual([{ tool: "add_payment", step: 3 }]);
-
-    const pv2 = await callTool("add_payment", { contractRow: 7, amount: 1, paidAt: "2026-12-14" });
-    h.contracts[0]!.수납3 = { ...h.contracts[0]!.수납3, 현황: "누가 화면에서 고침" };
-    expect((await callTool("confirm", { previewId: pv2.structuredContent!.previewId })).content[0]!.text).toMatch(/^conflict/);
-    expect(svc.patchContractPayment).toHaveBeenCalledTimes(1);
     expect((await callTool("add_payment", { contractRow: 99, amount: 1, paidAt: "2026-12-14" })).content[0]!.text).toMatch(/^not_found/);
+    expect(svc.patchContractPayment).toHaveBeenCalledTimes(1);
   });
 
   it("수납 진행건 고르기 — 기관 하나면 그것, 여럿이면 묻기, 다 찼으면 새 진행건", () => {
     const cp = h.contracts[0]!;
-    expect(confirmMod.pickPaymentSlot(cp, "")).toEqual({ slot: 2 });
-    expect(confirmMod.pickPaymentSlot(cp, "모르는기관")).toEqual({ slot: 3 });
+    expect(records.pickPaymentSlot(cp, "")).toEqual({ slot: 2 });
+    expect(records.pickPaymentSlot(cp, "모르는기관")).toEqual({ slot: 3 });
     const two = { ...cp, 수납3: { ...cp.수납3, 진행기관: "합성은행" } };
-    expect(confirmMod.pickPaymentSlot(two, "")).toEqual({ ask: ["합성재단", "합성은행"] });
+    expect(records.pickPaymentSlot(two, "")).toEqual({ ask: ["합성재단", "합성은행"] });
     const full = { ...two, 수납2: { ...two.수납2, 수납액: 1 }, 수납3: { ...two.수납3, 수납일: "2026-12-01" } };
-    expect(confirmMod.pickPaymentSlot(full, "")).toEqual({ slot: 4 });
+    expect(records.pickPaymentSlot(full, "")).toEqual({ slot: 4 });
   });
 });
