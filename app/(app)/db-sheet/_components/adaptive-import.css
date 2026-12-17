@@ -233,3 +233,18 @@ body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-summary{margin-bottom:14px
 }
 
 body.db-sheet-route .sheet-dialog.adaptive-dialog .db-date .custom-date-wrapper{width:100%;min-width:0;justify-content:flex-start;padding-inline:6px;border-color:var(--ui-border-strong);background:var(--ui-surface)}
+/* v5.2 · DB 추가 검토 중, 공급처가 비어 있는 PC 화면에만 표시 */
+body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-recent-suppliers{display:none}
+@media (min-width:1024px){
+ body.db-sheet-route .sheet-dialog.adaptive-dialog .ai-recent-suppliers{
+  display:flex;grid-column:2;min-width:0;flex-wrap:wrap;gap:6px;margin-top:-6px;
+  padding:9px 10px;background:var(--ui-amber-50);border-radius:8px;
+  font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));line-height:1.4;
+  &>span{width:100%;color:var(--ui-amber-800)}
+  &>button{min-width:0;max-width:100%;min-height:34px;padding:5px 10px;white-space:normal;
+   word-break:keep-all;overflow-wrap:anywhere;text-align:left;background:white;border-radius:7px;
+   border:1px solid var(--ui-amber-200);font-weight:550;color:var(--ui-accent-strong)}
+  &>button:hover{background:var(--ui-accent-soft);border-color:var(--ui-blue-300)}
+  &>button:focus-visible{outline:2px solid var(--ui-accent-strong);outline-offset:2px}
+ }
+}
