@@ -1,0 +1,127 @@
+/* Company information – scope these overrides to the mobile payment editor. */
+.paymentSpace .profileTools{margin:0 0 9px;padding:0 12px 4px;background:var(--paper)}
+.paymentSpace .viewBar{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.paymentSpace .modeSwitch{display:flex;padding:3px;gap:2px;background:#e2e8f0;border-radius:10px}
+.paymentSpace .phoneApp .modeSwitch button{padding:5px 12px;min-width:49px;min-height:36px;color:#475569;font-size:13px;font-weight:550;white-space:nowrap}
+.paymentSpace .phoneApp .modeSwitch button[aria-pressed=true]{background:white;color:#194ab4;box-shadow:0 1px 3px #1e293b24;font-weight:700}
+.paymentSpace .phoneApp [data-font-scale-control]{display:inline-flex;align-items:center;border-radius:12px;background:white;border:1px solid #d7e0ef}
+.paymentSpace .phoneApp [data-font-scale-control] button{min-width:39px;min-height:40px;color:#30466a;font-size:20px;line-height:1}
+.paymentSpace .phoneApp [data-font-scale-control]>span{font-size:14px;padding-inline:3px;font-weight:650}
+.paymentSpace .phoneApp [data-font-scale-control] button:disabled{opacity:.32}
+.paymentSpace .phoneApp .profileTools .infoNav{margin:9px -12px -4px;border:1px solid #e2e8f0;border-width:1px 0;background:white;border-radius:0 0 12px 12px;padding-inline:20px}
+.paymentSpace .phoneApp .profileTools .infoNav button{padding:0 9px}
+.paymentSpace .phoneApp .inlineInfo{
+ --base-key:clamp(92px,25vw,100px);
+ --key-width:calc(var(--base-key) + 8px * var(--level));
+ --value-size:calc(12px + 2px * var(--level));
+ --label-size:calc(var(--value-size) - 1px);
+ --field-h:calc(34px + 4px * var(--level));
+ --field-pad:calc(5px + 1px * var(--level));
+ font-size:var(--value-size);
+ -webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+.paymentSpace .phoneApp .inlineInfo .ciGroup{row-gap:calc(9px + 1.5px * var(--level))}
+.paymentSpace .phoneApp .inlineInfo .ciGroup .grid{row-gap:calc(8px + var(--level) * 1px)}
+.paymentSpace .phoneApp .inlineInfo label[for]:not(.sr-only){min-height:calc(19px + var(--level) * 3px)}
+.paymentSpace .phoneApp .inlineInfo :is(input:not([type=checkbox]),select){
+ min-height:var(--field-h);height:var(--field-h);padding-block:var(--field-pad)
+}
+.paymentSpace .phoneApp .inlineInfo textarea{min-height:calc(54px + 7px * var(--level));padding-block:var(--field-pad)}
+.paymentSpace .phoneApp .inlineInfo .infoRow .copyInfo{min-height:var(--field-h);height:var(--field-h);top:auto;bottom:0}
+.paymentSpace .phoneApp .inlineInfo .infoRow[data-copy="이메일"] .copyInfo{top:auto;bottom:0}
+.paymentSpace .phoneApp .inlineInfo .filledCard label[for]:not(.sr-only){min-height:0}
+
+.paymentSpace .phoneApp .inlineInfo label:not(.sr-only){font-size:var(--label-size);line-height:1.45}
+.paymentSpace .phoneApp .inlineInfo :is(input:not([type=checkbox]),select,textarea){font-size:var(--value-size);line-height:1.4}
+.paymentSpace .phoneApp .inlineInfo h2{font-size:calc(var(--value-size) + 1px)}
+.paymentSpace .phoneApp .inlineInfo .sampleInfo{padding:10px 0 7px;color:#566882;font-size:12px}
+.paymentSpace .phoneApp .inlineInfo .filledCard{margin:0;padding:0;border:none}
+.paymentSpace .phoneApp .inlineInfo .filledCard+.filledCard{margin-top:calc(10px + 2px * var(--level));border-top:1px solid #dce5f1;padding-top:calc(4px + var(--level) * 1px)}
+.paymentSpace .phoneApp .filledCard h2{margin-bottom:1px}
+.paymentSpace .phoneApp .filledCard h2 button{display:flex;justify-content:space-between;width:100%;font-weight:700;color:#132744;font-size:inherit;min-height:max(38px,var(--field-h))}
+.paymentSpace .phoneApp .filledCard .moreFields{display:inline-flex;align-items:center;gap:2px;color:#305a97;font-size:calc(12px + var(--level) * 1px);font-weight:500}
+.paymentSpace .phoneApp .filledCard .moreFields svg{width:14px;height:14px}
+.paymentSpace .phoneApp .filledCard .kind-ownership>div,.paymentSpace .phoneApp .filledCard .kind-ownership .grid{display:contents}
+.paymentSpace .phoneApp .filledCard :is(.infoRow:not(.kind-ownership)>div,.kind-ownership .grid>div,.smallLine){
+ display:grid;grid-template-columns:minmax(0,var(--key-width)) minmax(0,1fr);align-items:center;gap:0 8px;min-height:calc(var(--field-h) + 6px);padding:3px 0;
+}
+.paymentSpace .phoneApp .filledCard .kind-ownership:not([data-has~="0"]) .grid:first-child>div:first-child,
+.paymentSpace .phoneApp .filledCard .kind-ownership:not([data-has~="1"]) .grid:first-child>div:nth-child(2),
+.paymentSpace .phoneApp .filledCard .kind-ownership:not([data-has~="2"]) .grid:nth-child(2)>div:first-child,
+.paymentSpace .phoneApp .filledCard .kind-ownership:not([data-has~="3"]) .grid:nth-child(2)>div:nth-child(2){display:none}
+.paymentSpace .phoneApp .filledCard .kind-ownership .grid+.grid{margin:0}
+.paymentSpace .phoneApp .filledCard button[aria-label$="설명 보기"]{display:none}
+.paymentSpace .phoneApp .filledCard label:not(.sr-only){font-size:var(--label-size);font-weight:500;color:#475f7b;min-height:0;word-break:keep-all;overflow-wrap:anywhere}
+.paymentSpace .phoneApp .filledCard :is(input:not([type=checkbox]),select,textarea){
+ font-size:var(--value-size);color:#142c48;min-height:var(--field-h);padding:var(--field-pad) 9px;font-weight:500;
+ background:#f5f8fc;border:1px solid transparent;border-radius:8px;width:100%;
+}
+.paymentSpace .phoneApp .filledCard :is(input:not([type=checkbox]),select,textarea):focus{
+ background:#fff;outline:2px solid #bdd5fc;outline-offset:0;border-color:#2966c3
+}
+.paymentSpace .phoneApp .filledCard input[readonly]{background:#edf2f8;color:#44546b}
+.paymentSpace .phoneApp .filledCard .infoRow .copyInfo{height:var(--field-h);min-height:var(--field-h);right:0;padding:0}
+.paymentSpace .phoneApp .filledCard .infoRow:has(.copyInfo) :is(#ci-연락처통신사,#ci-이메일,#ci-사업자등록번호){padding-right:39px}
+.paymentSpace .phoneApp .filledCard .infoRow [role=status],.paymentSpace .phoneApp .filledCard .infoRow [role=note],.paymentSpace .phoneApp .filledCard .infoRow [aria-label$="칸 높이 조절"]{grid-column:2}
+.paymentSpace .phoneApp .filledCard .infoRow textarea{min-height:calc(var(--field-h) + var(--value-size) * 1.45)}
+.paymentSpace .phoneApp .filledCard .annualLine input{padding-right:52px}
+.paymentSpace .phoneApp .filledCard .annualLine>.relative span{position:absolute;top:50%;transform:translateY(-50%);right:9px;font-size:calc(11px + var(--level) * 1px);color:#536683}
+.paymentSpace .phoneApp .filledCard .annualLine small{font-size:calc(11px + var(--level) * 1px);color:#2456aa;margin-left:4px}
+.paymentSpace .phoneApp .filledCard .annualLine [aria-hidden=true]{font-size:calc(11px + var(--level) * 1px)}
+.paymentSpace .phoneApp .inlineInfo .blankInfo{text-align:center;padding:28px 0;color:#465e79}
+.paymentSpace .phoneApp .inlineInfo .blankInfo .inline{color:#1d4ed8;margin-top:5px}
+.paymentSpace .phoneApp .inlineInfo:is([data-font="3"],[data-font="4"]) :is(.kind-pair,.kind-row,.kind-bizRow) :is(.grid>.grid,.company-biz-row-grid),
+.paymentSpace .phoneApp .inlineInfo[data-font="2"] :is(.kind-pair,.kind-row,.kind-bizRow) :is(.grid>.grid,.company-biz-row-grid){grid-template-columns:minmax(0,1fr)}
+.paymentSpace .phoneApp .inlineInfo[data-font]:not([data-font="0"]) .infoRow .copyInfo{top:auto;bottom:0}
+.paymentSpace .phoneApp .inlineInfo[data-font] .infoRow:has(p[role=status]) .copyInfo{display:none}
+.paymentSpace .phoneApp .inlineInfo[data-font]:not([data-font="0"]) .kind-sales table{grid-template-columns:61px repeat(3,minmax(0,1fr));column-gap:4px}
+.paymentSpace .phoneApp .inlineInfo .kind-sales table td input{font-size:var(--value-size);letter-spacing:-.035em;padding-inline:2px}
+.paymentSpace .phoneApp .inlineInfo .kind-sales table th input{font-size:var(--value-size);padding:3px 0}
+.paymentSpace .phoneApp .inlineInfo[data-font]:not([data-font="0"]) .kind-sales .grid{grid-template-columns:1fr}
+.paymentSpace .phoneApp .inlineInfo .kind-sales .grid label:not(.sr-only){font-size:var(--label-size)}
+.paymentSpace .phoneApp .inlineInfo .kind-sales .grid input{font-size:var(--value-size)}
+.paymentSpace .phoneApp .inlineInfo[data-font] #grant-editor [aria-pressed]{font-size:var(--label-size)}
+@media(max-width:370px){
+ .paymentSpace .profileTools{padding-inline:9px}
+ .paymentSpace .phoneApp .profileTools .infoNav{margin-inline:-9px;padding-inline:13px}
+ .paymentSpace .phoneApp .modeSwitch button{padding-inline:7px;min-width:44px}
+ .paymentSpace .phoneApp [data-font-scale-control] button{min-width:36px}
+ .paymentSpace .phoneApp .inlineInfo{--base-key:86px}
+ .paymentSpace .phoneApp .inlineInfo[data-font="1"] .kind-pair .grid>.grid{grid-template-columns:minmax(0,1fr)}
+ .paymentSpace .phoneApp .inlineInfo[data-font]:not([data-font="0"]) .kind-ownership .grid{grid-template-columns:minmax(0,1fr)}
+ .paymentSpace .phoneApp .inlineInfo[data-font]:not([data-font="0"]) .kind-sales table{grid-template-columns:53px repeat(3,minmax(0,1fr));column-gap:3px}
+ .paymentSpace .phoneApp .inlineInfo .kind-sales table td input:not(:focus){font-size:var(--value-size);padding-inline:1px}
+}
+
+.paymentSpace .phoneApp [data-font-scale-control]{padding-inline:4px}
+.paymentSpace .phoneApp .filledCard .infoRow .readMirror{display:none}
+.paymentSpace .phoneApp .filledCard :is(.infoRow[data-stack]>div,.kind-ownership .grid>div[data-stack],.smallLine[data-stack]){
+ grid-template-columns:minmax(0,1fr);row-gap:4px;padding:6px 0
+}
+.paymentSpace .phoneApp .filledCard .infoRow[data-stack] :is([role=status],[role=note],[aria-label$="칸 높이 조절"]){grid-column:1}
+.paymentSpace .phoneApp .filledCard .infoRow[data-stack] .copyInfo{bottom:6px!important;top:auto!important}
+.paymentSpace .phoneApp .filledCard .infoRow:not([data-stack]) .copyInfo{bottom:auto!important;top:50%!important;transform:translateY(-50%)}
+.paymentSpace .phoneApp .filledCard .infoRow[data-wrap]:not(:has(input:focus))>div>input{position:absolute;opacity:0;pointer-events:none;bottom:6px}
+.paymentSpace .phoneApp .filledCard .infoRow[data-wrap]:not(:has(input:focus)) .readMirror{
+ display:block;overflow-wrap:anywhere;white-space:pre-wrap;word-break:normal;
+ background:#f5f8fc;border-radius:8px;cursor:text;color:#142c48;
+ font-size:var(--value-size);font-weight:500;padding:var(--field-pad) 10px;
+ line-height:1.45;margin-top:-6px;margin-bottom:6px
+}
+.paymentSpace .phoneApp .filledCard .infoRow[data-wrap][data-copy] .readMirror{padding-right:39px}
+.paymentSpace .phoneApp .filledCard .infoRow[data-wrap] .copyInfo{bottom:9px!important}
+.paymentSpace .phoneApp .inlineInfo[data-font]:not([data-font="0"]) .kind-bizRow .company-biz-row-grid{grid-template-columns:1fr}
+.paymentSpace .phoneApp .inlineInfo[data-font]:not([data-font="0"]) .kind-pair :is(.col-span-2,.col-span-3){grid-column:auto}
+.paymentSpace .phoneApp .inlineInfo:is([data-font="3"],[data-font="4"]) .kind-ownership .grid,.paymentSpace .phoneApp .inlineInfo:is([data-font="3"],[data-font="4"]) [data-sales-totals]{grid-template-columns:1fr}
+.paymentSpace .phoneApp .inlineInfo:is([data-font="3"],[data-font="4"]) .kind-sales table th input{font-size:var(--value-size)}
+.paymentSpace .phoneApp .inlineInfo:is([data-font="3"],[data-font="4"]) .kind-sales table td input{padding-inline:1px}
+.paymentSpace .phoneApp .inlineInfo[data-font] .filledCard .kind-money input.pr-12{padding-right:59px!important}
+.paymentSpace .phoneApp .inlineInfo[data-font] .filledCard .kind-ownership input.pr-10{padding-right:43px!important}
+.paymentSpace .phoneApp .inlineInfo .sampleInfo{font-size:12px}
+.paymentSpace .phoneApp .inlineInfo .sampleInfo b{font-size:12px}
+.paymentSpace .phoneApp .inlineInfo .filledCard input[readonly]{padding-right:52px}
+
+/* Do not trigger iOS magnification when a compact field gets focus. */
+@supports (-webkit-touch-callout:none){
+ .paymentSpace .phoneApp .inlineInfo[data-font] :is(input:not([type=checkbox]),textarea,select):focus{font-size:max(16px,var(--value-size))}
+}

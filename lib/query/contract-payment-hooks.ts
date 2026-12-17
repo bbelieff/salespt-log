@@ -36,6 +36,8 @@ async function fetchJSON<T>(input: string, init?: RequestInit): Promise<T> {
 }
 
 interface ListResponse {
+  /** Sheets do not accept operation IDs for safely retrying linked writes. */
+  linkedRecords?: false;
   rows: ContractPayment[];
 }
 

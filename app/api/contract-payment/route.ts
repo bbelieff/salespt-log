@@ -51,8 +51,10 @@ const ContractMemoBody = z.object({
 async function GET_handler() {
   try {
     const { email } = await requireStudentViewContext();
-    const rows = await attachMeetingTerms(email, await loadContractPayments(email));
-    return NextResponse.json({ rows });
+    let linkedRecords = true;
+    const contracts = await loadContractPayments(email, () => { linkedRecords = false; });
+    const rows = await attachMeetingTerms(email, contracts);
+    return NextResponse.json(linkedRecords ? { rows } : { rows, linkedRecords: false });
   } catch (e) {
     const denied = studentContextFailure(e);
     if (denied) return denied;
