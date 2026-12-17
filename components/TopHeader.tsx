@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { signOut } from "next-auth/react";
 import { guideUrl } from "@/config";
+import { consumeSignIn } from "./ui/motion-once";
 import { useMe } from "@/query/me-hook";
 import { forgetPushOnThisDevice, usePushState } from "@/query/push-hooks";
 import { useInbox } from "@/query/inbox-hooks";
@@ -19,6 +20,9 @@ import { BADGES_SEEN_EVENT, newBadgeIds, readSeen } from "./badges/badge-seen";
 import { BADGES } from "@/lib/analytics/badge-catalog";
 import { todayKST } from "@/util/week";
 import { hasRealSheet } from "@/util/tenant-key"; // ADR-0038: 시트 없는 수강생은 「시트 열기」 링크 없음
+import { brandForCohort, orgNameFromLabel, type Brand } from "@/types";
+import { BRAND_ASSETS } from "@/config/brand";
+import { rememberBrand, useRememberedBrand } from "./ui/brand-memory";
 import PageContainer from "./PageContainer";
 import { Link2, Menu } from "lucide-react";
 import InboxCount from "./desktop/InboxCount";
@@ -31,6 +35,8 @@ import {
 } from "./announcements/AnnouncementsGate";
 
 interface Props {
+  /** 로고를 이 브랜드로 고정 — 아직 기수에 연결되지 않은 /claim 처럼 누가 들어올지 모르는 화면(ADR-0044 PRE_LOGIN_BRAND). */
+  brand?: Brand;
   pageEmoji: string;
   pageTitle: string;
   pageSubtitle?: string;
@@ -53,10 +59,12 @@ function formatCohort(cohort: string): string {
   return /기\s*$/.test(trimmed) ? trimmed : `${trimmed}기`;
 }
 
-/** "7기 김믿음 대표님" — 비어있으면 "—". */
+/** "7기 김믿음 대표님" — 비어있으면 "—". 상시형 조직은 기수·대표님 대신 "한빛영업 김하늘님"(ADR-0044). */
 function formatDisplay(cohort: string, name: string): string {
-  const c = formatCohort(cohort);
   const n = name.trim();
+  const org = orgNameFromLabel(cohort);
+  if (org) return n ? `${org} ${n}님` : org;
+  const c = formatCohort(cohort);
   if (!c && !n) return "—";
   if (!n) return c;
   if (!c) return `${n} 대표님`;
@@ -71,8 +79,15 @@ export default function TopHeader({
   roleMode,
   pageAction,
   sessionIdentity,
+  brand: brandOverride,
 }: Props) {
   const me = useMe();
+  // 로고(ADR-0044): 내 정보가 오면 그 기수 라벨로, 오기 전엔 이 기기에 기억한 브랜드(기억 없으면 세일즈PT).
+  const rememberedBrand = useRememberedBrand();
+  const brand = brandOverride ?? (me.data ? brandForCohort(me.data.cohort) : rememberedBrand);
+  useEffect(() => {
+    if (me.data && !me.data.impersonating) rememberBrand(brandForCohort(me.data.cohort));
+  }, [me.data]);
   const push = usePushState(!sessionIdentity);
   const ownPush = !!push.data?.available && !push.data.viewingOther;
   const inboxUnread = useInbox(ownPush).data?.unread ?? 0;
@@ -121,6 +136,10 @@ export default function TopHeader({
     : formatDisplay(me.data?.cohort ?? "", me.data?.name ?? "");
   const [popupOpen, setPopupOpen] = useState(false);
   const logoRef = useRef<HTMLButtonElement>(null);
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if ((me.data || sessionIdentity) && consumeSignIn()) setWelcome(true);
+  }, [me.data, sessionIdentity]);
   const [popupPosition, setPopupPosition] = useState({ left: 8, top: 56 });
   const positionPopup = () => {
     const rect = logoRef.current?.getBoundingClientRect();
@@ -183,7 +202,8 @@ export default function TopHeader({
   const inboxCount = ownPush ? inboxUnread : 0;
   const sheetHref = !sessionIdentity && me.data?.spreadsheetId && hasRealSheet(me.data.spreadsheetId) ? `https://docs.google.com/spreadsheets/d/${me.data.spreadsheetId}/edit` : null;
   const shownName = trainer.data?.name && display === "—" ? trainer.data.name : display;
-  useEffect(() => { setHeaderIdentity({ display: shownName, sheetHref, dotLabel }); }, [shownName, sheetHref, dotLabel]);
+  const identityBrand = me.data ? brand : undefined;
+  useEffect(() => { setHeaderIdentity({ display: shownName, sheetHref, dotLabel, brand: identityBrand }); }, [shownName, sheetHref, dotLabel, identityBrand]);
   useEffect(() => {
     const onOpen = (e: Event) => {
       const d = (e as CustomEvent<{ left: number; bottom: number }>).detail;
@@ -200,9 +220,12 @@ export default function TopHeader({
     <>
       <header className="desktop-glass-header sticky top-0 z-50 h-app-header border-b border-slate-100 bg-white">
         <PageContainer width="wide" className="flex h-full flex-nowrap items-center gap-x-1 px-2 sm:gap-x-2 sm:px-3">
-          <button ref={logoRef} type="button" onClick={()=>{ positionPopup(); setPopupOpen(v=>!v); }} className="order-1 flex h-14 shrink-0 items-center" aria-label="계정 메뉴 열기" aria-expanded={popupOpen}>
+          <button ref={logoRef} type="button" onClick={()=>{ positionPopup(); setPopupOpen(v=>!v); }} className="relative order-1 flex h-14 shrink-0 items-center" aria-label="계정 메뉴 열기" aria-expanded={popupOpen}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/salespt-logo.png" alt="세일즈PT" className="h-5 w-auto sm:h-6" />
+            {welcome && <span aria-hidden className="motion-lights" onAnimationEnd={() => setWelcome(false)}>
+              {Array.from({ length: 14 }, (_, i) => <i key={i} style={{ rotate: i * 360 / 14 + "deg" }} />)}
+            </span>}
+            <img src={BRAND_ASSETS[brand].logo} alt={BRAND_ASSETS[brand].alt} className="h-5 w-auto sm:h-6" />
             {dotLabel && <span className="h-2 w-2 rounded-full bg-brand-red" aria-label={dotLabel} />}
           </button>
           {/* 남은 폭은 이름에 배분하고 긴 이름만 말줄임 */}
@@ -422,7 +445,7 @@ export default function TopHeader({
               <span>로그아웃</span>
             </button>
             <div className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-px-10 text-slate-400">
-              © SalesPT · v1.0
+              {brand === "gyeongyeong" ? "© 경영일지 · v1.0" : "© SalesPT · v1.0"}
             </div>
           </div>
         </>

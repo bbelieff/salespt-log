@@ -670,7 +670,7 @@ H / O / W / AE: spacer (비움). A: 비움. (부가세여부는 매입DB F·현�
 | C | note | 자유 메모(optional) |
 | D | type | `cohort`(일반) / `arena`(아레나). 빈값=cohort (2026-06, ADR-0011) |
 | E | templateSheetId | 복제 원본(템플릿) 경영일지 시트 ID |
-| F | rootFolderId | 일반=기수 루트 폴더 / 아레나=아레나 N회 폴더 ID |
+| F | rootFolderId | 일반=기수 루트 폴더 / 아레나=아레나 N회 폴더 ID. 일반 기수를 루트 폴더 없이 만들면 앱이 `경영일지 운영폴더 › 조직 폴더 › N기` 를 만들어 이 칸에 저장(ADR-0043). 빈 칸으로 다시 만들어도 저장값은 유지 |
 | G | rosterSheetId | (구 아레나) 전체 참가자 시트 ID. 일반 기수는 빈값 |
 | H | sheetsFolderId | (아레나) 경영일지 시트 복제 대상 폴더 ID (2026-06, ADR-0012) |
 | I | companyParentFolderId | (아레나) 업체관리 폴더 생성 부모 폴더 ID (2026-06, ADR-0012) |

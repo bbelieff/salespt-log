@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Meeting, ScheduleIssue, Todo } from "@/types";
 import { useAllTodos } from "@/query/todos-hooks";
 import { useSaveScheduleNote, useScheduleNotes } from "@/query/schedule-notes-hooks";
+import { useStandingOrg } from "@/query/me-hook";
 import { isBoardTodo, isGeneralEvent, monthWeekLabel, needsResult, type DayOrder } from "../../_lib/board";
 import { addDays, dayLabelKO, fmtISO, parseISO, weekIndexOf } from "../../_lib/week";
 import BoardTitle from "./BoardTitle";
@@ -34,6 +35,12 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
   onMonth?: (date: string) => void;
 }) {
   const [layers, setLayers] = useState<Layers>({ meet: true, todo: true, event: true });
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!createdId) return;
+    const timer = window.setTimeout(() => setCreatedId(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [createdId]);
   const [opened, setOpened] = useState<Opened | null>(null);
   const focused = useRef(false);
   useEffect(() => {
@@ -57,10 +64,12 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
   const saveMemo = (date: string, text: string) => saveNote.mutate({ kind: "memo", date, text }, { onError: () => toast("메모를 저장하지 못했어요 — 잠시 뒤 다시 적어 주세요.") });
   const saveIssues = (issues: ScheduleIssue[]) => saveNote.mutate({ kind: "issues", weekStart: courseWeekFri, issues }, { onError: () => toast("이슈를 저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요.") });
 
+  // 상시형 조직(ADR-0044)은 수강 주가 없다 — 「수강 N주」·「수강 전」 없음(ADR-0045).
+  const standing = useStandingOrg();
   const cs = parseISO(courseStart);
-  const cw = (d: string) => weekIndexOf(parseISO(d), cs);
+  const cw = (d: string) => (standing ? 0 : weekIndexOf(parseISO(d), cs));
   const firstW = cw(days[0]!), lastW = cw(days[6]!);
-  const course = lastW < 1 ? "수강 전" : firstW === lastW ? `수강 ${firstW}주` : `수강 ${Math.max(firstW, 1)}·${lastW}주`;
+  const course = standing ? "" : lastW < 1 ? "수강 전" : firstW === lastW ? `수강 ${firstW}주` : `수강 ${Math.max(firstW, 1)}·${lastW}주`;
   // 월~일 보기: 수강 주차가 바뀌는 금요일 칸에 경계선과 「수강 N주」, 첫 칸에도 그 주 표시.
   const boundary = order === "mon" ? days.findIndex((d) => parseISO(d).getDay() === 5) : -1;
   const courseTag = (d: string, i: number) => (order === "mon" && (i === boundary || i === 0) && cw(d) >= 1 ? `수강 ${cw(d)}주` : null);
@@ -89,7 +98,7 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
         {extra}
       </div>
       <div className="wb-glass min-h-0 min-w-0 overflow-hidden">
-        <WeekGrid days={days} meetings={meetings} todos={todos} memos={notes.data?.memos ?? {}} memoReady={notesReady} layers={layers}
+        <WeekGrid createdId={createdId} days={days} meetings={meetings} todos={todos} memos={notes.data?.memos ?? {}} memoReady={notesReady} layers={layers}
           todayISO={todayISO} now={now} openKey={opened && opened.kind !== "new" ? `${opened.kind}:${opened.id}` : null}
           courseTag={courseTag} courseBoundary={boundary} weekSep={order === "fri" ? 3 : -1} onMemo={saveMemo}
           onMeeting={(m, rect) => setOpened({ kind: "m", id: m.id, rect })} onTodo={(t, rect) => setOpened({ kind: "t", id: t.id, rect })}
@@ -103,7 +112,7 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
       {openTodo && opened?.kind === "t" && (isGeneralEvent(openTodo)
         ? <EventViewPopover key={openTodo.id} todo={openTodo} anchor={opened.rect} onClose={close} onSaved={toast} />
         : <TodoPopover todo={openTodo} anchor={opened.rect} onClose={close} onSaved={toast} />)}
-      {opened?.kind === "new" && <EventPopover key={`${opened.date}${opened.time}`} date={opened.date} time={opened.time} anchor={opened.rect} onClose={close} onSaved={toast} />}
+      {opened?.kind === "new" && <EventPopover onCreated={setCreatedId} key={`${opened.date}${opened.time}`} date={opened.date} time={opened.time} anchor={opened.rect} onClose={close} onSaved={toast} />}
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { getArchivedCohortSet } from "@/repo/cohorts";
 import { trainerReadGrants } from "@/service/trainer-student-access";
 import { enrichUsersWithDates, enrichUsersWithStats } from "@/service";
 import TrainerCohortView from "@/components/auth/TrainerCohortView";
+import { isOrgCohortLabel } from "@/types";
 
 export const dynamic = "force-dynamic";
 
@@ -54,8 +55,9 @@ export default async function TrainerPage() {
     listDistinctUsers(),
     getArchivedCohortSet(),
   ]);
+  // 상시형 조직(ADR-0044) 사람은 세일즈PT 트레이너 화면에 넣지 않는다 — 조직 관리는 마스터 관리자·조직 관리자 몫.
   const activeApprovedTrainees = all.filter(
-    (u) => u.role === "trainee" && u.status === "active",
+    (u) => u.role === "trainee" && u.status === "active" && !isOrgCohortLabel(u.cohort),
   );
   const regularTrainees = activeApprovedTrainees.filter(
     (u) => !isReservedTrainee(u),

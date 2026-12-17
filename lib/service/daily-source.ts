@@ -9,6 +9,7 @@
 import { parseNumericCohort } from "@/config/cohort-dates";
 import { CHANNEL_ORDER, type Channel } from "@/types";
 import { isArenaCohortLabel } from "@/repo/user-priority";
+import { isOrgCohortLabel } from "@/types";
 import { dbEnabled } from "@/repo/db/client";
 
 /** R2 파일럿 기수 — backfill(#487·#488) 완료 + 9기(첫날부터 dual-write).
@@ -49,7 +50,8 @@ export function sourceCohort(u: { cohort: string; cohortLabel?: string }): strin
  * 라벨은 현재 그대로(A1-N) 판정·적재 — 라벨 통합(A1-N→N)은 R5 범위, 여기서 불변. */
 export function isDbReadPilot(cohort: string | null | undefined): boolean {
   const norm = String(cohort ?? "").replace(/기\s*$/, "").trim();
-  return DB_READ_COHORTS.has(norm) || isArenaCohortLabel(norm) || (parseNumericCohort(norm) ?? 0) >= 12;
+  // 상시형 조직(ADR-0044)은 시트 없이 처음부터 DB 정본.
+  return DB_READ_COHORTS.has(norm) || isArenaCohortLabel(norm) || isOrgCohortLabel(norm) || (parseNumericCohort(norm) ?? 0) >= 12;
 }
 
 /** 읽기 소스 결정 — DB 활성(env) && 파일럿 기수일 때만 "db". */

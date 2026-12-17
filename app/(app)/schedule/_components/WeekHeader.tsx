@@ -9,6 +9,7 @@
  */
 "use client";
 
+import { moveDayLine } from "@/components/ui/click-motion";
 import { addDays, fmtMD, parseISO } from "../_lib/week";
 import { DAY_KO as JS_DAY_KO } from "@/util/week";
 
@@ -26,6 +27,8 @@ interface Props {
   onClickDay: (dayIdx: number) => void;
   /** 2026-05-18 [2]: 슬라이드 방향 — 다음 주(right) / 이전 주(left) / null. */
   slideDir?: "right" | "left" | null;
+  /** 상시형 조직 사람(ADR-0044) — 「N주차」 없이 날짜 범위만(ADR-0045). */
+  standing?: boolean;
 }
 
 export default function WeekHeader({
@@ -38,6 +41,7 @@ export default function WeekHeader({
   onNextWeek,
   onClickDay,
   slideDir,
+  standing = false,
 }: Props) {
   const ws = parseISO(weekStart);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
@@ -52,7 +56,7 @@ export default function WeekHeader({
           type="button"
           onClick={onPrevWeek}
           className="flex h-11 w-11 items-center justify-center text-slate-400 transition-all hover:text-slate-600 active:scale-90"
-          aria-label="이전 주차"
+          aria-label={standing ? "이전 주" : "이전 주차"}
         >
           <svg
             className="h-5 w-5"
@@ -69,19 +73,27 @@ export default function WeekHeader({
           </svg>
         </button>
         <div className="flex flex-1 items-baseline justify-center gap-2">
-          <span className="text-base font-bold text-slate-900">
-            {cohortName ? `${cohortName} · ` : ""}
-            {weekIndex}주차
-          </span>
-          <span className="text-xs text-slate-400">
-            {fmtMD(ws)} ~ {fmtMD(addDays(ws, 6))}
-          </span>
+          {standing ? (
+            <span className="text-base font-bold text-slate-900" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {fmtMD(ws)} ~ {fmtMD(addDays(ws, 6))}
+            </span>
+          ) : (
+            <>
+              <span className="text-base font-bold text-slate-900">
+                {cohortName ? `${cohortName} · ` : ""}
+                {weekIndex}주차
+              </span>
+              <span className="text-xs text-slate-400">
+                {fmtMD(ws)} ~ {fmtMD(addDays(ws, 6))}
+              </span>
+            </>
+          )}
         </div>
         <button
           type="button"
           onClick={onNextWeek}
           className="flex h-11 w-11 items-center justify-center text-slate-400 transition-all hover:text-slate-600 active:scale-90"
-          aria-label="다음 주차"
+          aria-label={standing ? "다음 주" : "다음 주차"}
         >
           <svg
             className="h-5 w-5"
@@ -118,7 +130,8 @@ export default function WeekHeader({
             <button
               key={iso}
               type="button"
-              onClick={() => onClickDay(i)}
+              data-today={isToday || undefined}
+              onClick={(event) => { moveDayLine(event.currentTarget); onClickDay(i); }}
               /* 2026-05-18 [1]: 모든 cell pt-3.5 (TODAY strip 영역 reserve) → 주차 간 cell 높이 동일. */
               className={`relative flex flex-col items-center justify-center rounded-xl pb-1.5 pt-3.5 transition-all active:scale-95 ${
                 isToday
@@ -127,6 +140,7 @@ export default function WeekHeader({
               }`}
               aria-label={`${d.getDate()}일${isToday ? " · 오늘" : ""}${count > 0 ? ` · 미팅 ${count}건` : ""}`}
             >
+              <span aria-hidden data-day-line className="pointer-events-none absolute inset-x-1 bottom-0 h-1 rounded-full bg-violet-600 opacity-0" />
               {/* 2026-05-18: TODAY 라벨을 두꺼운 위 테두리 영역 내부에 — 검은 strip + 흰 글자. */}
               {isToday && (
                 /* 2026-05-18 fix: 뱃지에 안 가리도록 텍스트 왼쪽 정렬 + 우측 padding 으로 뱃지 영역 회피. */

@@ -34,6 +34,8 @@ interface Props {
   onSelectDay: (date: string) => void;
   /** 2026-05-18 [2]: 슬라이드 방향. */
   slideDir?: "right" | "left" | null;
+  /** 상시형 조직 사람(ADR-0044) — 「N주차」 없이 날짜 범위만(ADR-0045). */
+  standing?: boolean;
 }
 
 export default function WeekHeader({
@@ -49,13 +51,15 @@ export default function WeekHeader({
   onNextWeek,
   onSelectDay,
   slideDir,
+  standing = false,
 }: Props) {
   // v2: 한 주 = 금~목 (숙제검사 목요일 마감 기준).
   // weekStart는 courseStart 포함 첫 금요일 + (weekIndex-1)*7
   const cs = parseISO(courseStart);
   const csFri = friOf(cs); // courseStart의 금요일 정렬
   const startDow = csFri.getDay(); // 항상 5(금)
-  const weekStart = addDays(csFri, (weekIndex - 1) * 7);
+  // 상시형 조직은 주차가 없다 — 고른 날의 금~목 주 그대로(등록 전 날짜도 그 주로 보인다, ADR-0045).
+  const weekStart = standing ? friOf(parseISO(selectedDate)) : addDays(csFri, (weekIndex - 1) * 7);
 
   // 7일 슬롯: 첫 슬롯이 weekStart, 7번째까지 +6
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -82,26 +86,34 @@ export default function WeekHeader({
           type="button"
           onClick={onPrevWeek}
           className="flex h-11 w-11 items-center justify-center text-slate-400 transition-all hover:text-slate-600 active:scale-90"
-          aria-label="이전 주차"
+          aria-label={standing ? "이전 주" : "이전 주차"}
         >
           <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
           </svg>
         </button>
         <div className="flex flex-1 items-baseline justify-center gap-2">
-          <span className="text-base font-bold text-slate-900">
-            {cohortName ? `${cohortName} · ` : ""}
-            {weekIndex}주차
-          </span>
-          <span className="text-xs text-slate-400">
-            {fmtMD(weekStart)} ~ {fmtMD(addDays(weekStart, 6))}
-          </span>
+          {standing ? (
+            <span className="text-base font-bold text-slate-900" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {fmtMD(weekStart)} ~ {fmtMD(addDays(weekStart, 6))}
+            </span>
+          ) : (
+            <>
+              <span className="text-base font-bold text-slate-900">
+                {cohortName ? `${cohortName} · ` : ""}
+                {weekIndex}주차
+              </span>
+              <span className="text-xs text-slate-400">
+                {fmtMD(weekStart)} ~ {fmtMD(addDays(weekStart, 6))}
+              </span>
+            </>
+          )}
         </div>
         <button
           type="button"
           onClick={onNextWeek}
           className="flex h-11 w-11 items-center justify-center text-slate-400 transition-all hover:text-slate-600 active:scale-90"
-          aria-label="다음 주차"
+          aria-label={standing ? "다음 주" : "다음 주차"}
         >
           <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -188,7 +200,7 @@ export default function WeekHeader({
           </span>
           {weekFunnel && (
             <span className="flex flex-wrap items-center gap-x-2 text-xs font-medium">
-              <span className="text-blue-700/70">주차합계 :</span>
+              <span className="text-blue-700/70">{standing ? "이번 주 합계 :" : "주차합계 :"}</span>
               <span className="text-slate-800">
                 생산 <span className="font-bold">{weekFunnel.생산}</span>
               </span>

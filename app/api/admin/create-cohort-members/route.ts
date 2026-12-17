@@ -50,6 +50,12 @@ import {
 import { withApiTiming } from "@/lib/analytics/api-timing";
 import { extractDriveFolderId } from "@/util/drive-folder-id";
 import { createSheetlessMembers, sheetlessCreateBlocker } from "@/service/cohort-create-sheetless";
+import {
+  ensureCohortRootInOps,
+  ensureMemberFolder,
+  normalizeOrgFolderName,
+  type OpsCohortFolders,
+} from "@/service/ops-folders";
 
 interface MemberInput {
   name?: unknown;
@@ -176,16 +182,20 @@ async function POST_handler(req: Request) {
   // 기수 설정 조회. create 모드에서 body.config 가 오면 먼저 영속화(upsertCohortConfig)
   // 하고, 동일 요청 캐시 함정을 피하려 effective config 를 직접 구성한다.
   let cfg = (await listCohorts()).find((c) => c.label === parsed.label) ?? null;
+  let orgFolderName = "";
   if (mode === "create" && body.config && typeof body.config === "object") {
     const c = body.config as {
       templateSheetId?: unknown;
       rootFolderId?: unknown;
       rosterSheetId?: unknown;
+      orgFolderName?: unknown;
     };
+    orgFolderName = normalizeOrgFolderName(c.orgFolderName);
     // 주소를 통째로 붙여넣어도 ID 만 저장한다(12기 생성 전원 File not found 사고).
-    const templateSheetId = extractSpreadsheetId(String(c.templateSheetId ?? ""));
-    const rootFolderId = extractDriveFolderId(String(c.rootFolderId ?? ""));
-    const rosterSheetId = extractSpreadsheetId(String(c.rosterSheetId ?? ""));
+    // 빈 칸은 「저장된 값 그대로」 — 빈 문자열로 덮으면 저장된 루트 폴더가 지워진다.
+    const templateSheetId = extractSpreadsheetId(String(c.templateSheetId ?? "")) || cfg?.templateSheetId || "";
+    const rootFolderId = extractDriveFolderId(String(c.rootFolderId ?? "")) || cfg?.rootFolderId || "";
+    const rosterSheetId = extractSpreadsheetId(String(c.rosterSheetId ?? "")) || cfg?.rosterSheetId || "";
     if (templateSheetId || rootFolderId || rosterSheetId) {
       await upsertCohortConfig(parsed.label, {
         type: parsed.type,
@@ -210,6 +220,19 @@ async function POST_handler(req: Request) {
 
   // 템플릿은 cohorts E 가 비면 SSOT 마스터(0605) 로 폴백 → 루트 폴더만 필수.
   const templateId = cfg?.templateSheetId || DEFAULT_COHORT_TEMPLATE_ID;
+  // 운영폴더(ADR-0043): 입력·저장된 루트 폴더가 둘 다 없고 조직 폴더 이름이 오면
+  // 「운영폴더 › 조직 › N기」를 앱이 만들어 이 기수의 루트 폴더로 저장한다.
+  let opsFolders: OpsCohortFolders | null = null;
+  if (mode === "create" && parsed.type === "cohort" && !cfg?.rootFolderId && orgFolderName) {
+    opsFolders = await ensureCohortRootInOps(orgFolderName, parsed.display);
+    await upsertCohortConfig(parsed.label, { type: parsed.type, rootFolderId: opsFolders.cohortFolderId });
+    cfg = {
+      label: parsed.label, status: cfg?.status ?? "active", note: cfg?.note ?? "", type: parsed.type,
+      templateSheetId: cfg?.templateSheetId ?? "", rootFolderId: opsFolders.cohortFolderId,
+      rosterSheetId: cfg?.rosterSheetId ?? "", sheetsFolderId: cfg?.sheetsFolderId ?? "",
+      companyParentFolderId: cfg?.companyParentFolderId ?? "", seasonStartISO: cfg?.seasonStartISO ?? "",
+    };
+  }
   if (mode === "create") {
     if (!cfg?.rootFolderId) {
       return NextResponse.json(
@@ -246,7 +269,7 @@ async function POST_handler(req: Request) {
         ? await findExistingSheetIdByCohortName(parsed.label, name)
         : null;
 
-      // create 모드: 루트 폴더 안에서 이름 포함 폴더 매칭 (0=루트에 바로 만들기 / 1=사용 / 2+=명확화).
+      // create 모드: 루트 폴더 안에서 이름 포함 폴더 매칭 (0=만들기 / 1=사용 / 2+=명확화).
       let folderId: string | null = null;
       let folderError: string | undefined;
       if (mode === "create" && name && !existingSheetId) {
@@ -254,9 +277,11 @@ async function POST_handler(req: Request) {
         const fm = await findFolderContainingName(name, extractDriveFolderId(cfg!.rootFolderId));
         folderId = fm.id;
         if (!fm.id) {
-          // 이름 폴더가 없으면 루트 폴더에 바로 만든다.
+          // 일반 기수는 이름 폴더와 「01 피드백업체」를 앱이 만들고 그 안에 시트를 둔다(ADR-0043 —
+          // 손으로 만들던 일, 업체 폴더 자동 연결이 이 구조를 찾는다). 아레나는 예전처럼 루트에 바로.
           if (fm.matchedNames.length === 0) {
-            folderId = extractDriveFolderId(cfg!.rootFolderId);
+            const root = extractDriveFolderId(cfg!.rootFolderId);
+            folderId = parsed.type === "cohort" ? await ensureMemberFolder(name, root) : root;
           } else {
             folderError = `이름 폴더 여러 개 — 명확화 필요: ${fm.matchedNames.join(" / ")}`;
           }
@@ -424,6 +449,9 @@ async function POST_handler(req: Request) {
     failed,
     pending,
     dates,
+    folders: opsFolders
+      ? { cohortFolderUrl: folderUrlOf(opsFolders.cohortFolderId), orgFolderUrl: folderUrlOf(opsFolders.orgFolderId), created: opsFolders.created }
+      : undefined,
   });
 }
 

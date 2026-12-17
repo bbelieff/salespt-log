@@ -6,6 +6,7 @@
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { MeProfile } from "@/service";
+import { isOrgCohortLabel } from "@/types";
 
 /** /api/me 확장 — admin 메타 포함. */
 export interface MeView extends MeProfile {
@@ -39,4 +40,10 @@ export function useMe(): UseQueryResult<MeView> {
     refetchOnMount: false,
     refetchOnReconnect: false,
   });
+}
+
+/** 상시형 조직 사람인가(ADR-0044) — 수강 기간이 없어 주차 번호·수료·D-day 를 보이지 않는다(ADR-0045). */
+export function useStandingOrg(): boolean {
+  const me = useMe();
+  return isOrgCohortLabel(me.data?.cohort ?? "");
 }

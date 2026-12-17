@@ -43,4 +43,8 @@ describe("화면 모드·복귀 링크·트레이너 신청", () => {
     expect(headerEntitlements({ me: { isAdmin: true }, trainer: { canTrainer: false }, pathname: "/dashboard" }).showTrainerApply).toBe(false);
     expect(headerEntitlements({ me: undefined, trainer: undefined, pathname: "/dashboard" }).showTrainerApply).toBe(false);
   });
+  it("상시형 조직 사람에게는 세일즈PT 트레이너 신청이 없다(ADR-0045)", () => {
+    expect(headerEntitlements({ me: { cohort: "합성영업(조직)" }, trainer: { canTrainer: false }, pathname: "/dashboard" }).showTrainerApply).toBe(false);
+    expect(headerEntitlements({ me: { cohort: "15" }, trainer: { canTrainer: false }, pathname: "/dashboard" }).showTrainerApply).toBe(true);
+  });
 });

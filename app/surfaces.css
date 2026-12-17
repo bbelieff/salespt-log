@@ -1,3 +1,5 @@
+@import "./approved-motion.css";
+
 /*
  * 화면 마감 v2 (2026-11-10 belie 승인 — 대시보드 시안 v2, 「밝은 그라데이션 + 상자 줄이기」).
  * 정본: docs/design/tokens.md 「화면 마감 v2」. 적용: 대시보드 · STEP 1 DB생산 · STEP 3 일정·계약.

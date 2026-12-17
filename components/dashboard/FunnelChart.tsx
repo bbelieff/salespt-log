@@ -23,6 +23,8 @@ import { useCountUp } from "@/components/motion/CountUp";
 
 interface Props {
   weeks?: number;
+  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 「최근 8주」(ADR-0045). */
+  windowLabel?: string;
   matrix: DashboardChannelMatrix[]; // 4 채널
 }
 
@@ -47,7 +49,7 @@ const BAR_MAX_W = 220;
 const BAR_H = 22;
 const TRAP_H = 15;
 
-export default function FunnelChart({ matrix, weeks = STATS_WEEKS }: Props) {
+export default function FunnelChart({ matrix, weeks = STATS_WEEKS, windowLabel }: Props) {
   // 채널별 lookup (CH_ORDER 순서 보장)
   const ordered: Record<DashboardChannelMatrix["채널"], DashboardChannelMatrix> =
     Object.fromEntries(
@@ -86,7 +88,7 @@ export default function FunnelChart({ matrix, weeks = STATS_WEEKS }: Props) {
       {/* 섹션 제목 */}
       <div className="section-head mb-3">
         <h2>영업 퍼널</h2>
-        <span className="ml-auto text-xs text-slate-400">{weeks}주 누적</span>
+        <span className="ml-auto text-xs text-slate-400">{windowLabel ?? `${weeks}주 누적`}</span>
       </div>
 
       {/* chart-fill: 데스크탑(.desktop-shell, globals.css ④)에서는 카드의 남은 높이를 차트가

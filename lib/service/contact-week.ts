@@ -16,7 +16,7 @@ import {
   type DailyMetricRow,
   usesDbStorage,
 } from "./daily-source";
-import { CHANNEL_ORDER, Meeting } from "@/types";
+import { CHANNEL_ORDER, Meeting, isOrgCohortLabel } from "@/types";
 import { parseISO } from "@/util/week";
 
 function toISO(d: Date): string {
@@ -113,8 +113,10 @@ export async function loadWeekMeetings(
       // R4 W1-1: DB 정본은 **상한을 걸지 않는다**(11주+ 도 정본 보유 — 화면이 0 이면 저장분이
       // 사라진 것처럼 보이고 재저장이 정본을 덮는다). 하한(주차 0=수강 시작 전)만 0 처리 —
       // 그 주 블록은 애초에 존재하지 않는다. 시트 폴백 경로(아래)는 기존 1~MAX_SHEET_WEEK 유지.
-      if (week >= 1) {
-        const blockDates = sevenDays(
+      // 상시형 조직(ADR-0044)은 수강 시작이 없다 — 보이는 7일 그대로 합한다(등록 전 주도, ADR-0045).
+      const org = isOrgCohortLabel(user.cohort);
+      if (week >= 1 || org) {
+        const blockDates = org ? dates : sevenDays(
           (() => { const d = new Date(courseStart); d.setDate(d.getDate() + (week - 1) * 7); return d; })(),
         );
         const valid = salesRows.filter((r): r is DailyMetricRow =>

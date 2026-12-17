@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContractPayment, Meeting } from "@/types";
 import { parseISO } from "@/util/week";
-import { buildRecentTrend, readRecentSheetTrend, readRecentTrendForSource, recentTrendPeriod, unavailableRecentTrend } from "@/service/dashboard-recent-trend";
+import { buildRecentTrend, readRecentSheetTrend, readRecentTrendForSource, recentTrendPeriod, recentWindowStartISO, statsAnchorISO, unavailableRecentTrend } from "@/service/dashboard-recent-trend";
 
 const mocks = vi.hoisted(() => ({ readWeek: vi.fn(), readSalesRowsFromDb: vi.fn(), readMeetingsFromDb: vi.fn(), readContractsFromDb: vi.fn(), dbEnabled: vi.fn(), findByDateRange: vi.fn() }));
 vi.mock("@/repo/db/read-daily", async original => ({ ...await original<typeof import("@/repo/db/read-daily")>(), readMeetingsFromDb: mocks.readMeetingsFromDb, readContractsFromDb: mocks.readContractsFromDb }));
@@ -82,5 +82,21 @@ describe("graduated recent trend", () => {
     mocks.dbEnabled.mockReturnValue(false);
     await expect(readRecentSheetTrend("synthetic", parseISO("2025-10-03"), period(), [])).rejects.toThrow("recent_trend_db_unavailable");
     expect(unavailableRecentTrend(period())).toMatchObject({ weeklyTrend: [], weeklyTrendPeriod: { status: "unavailable" } });
+  });
+});
+
+describe("상시형 조직의 통계 창 — 최근 8주(ADR-0045)", () => {
+  it("최근 8주의 첫날은 이번 주(금~목) 금요일에서 7주 전 금요일", () => {
+    expect(recentWindowStartISO("2026-11-10")).toBe("2026-09-18"); // 화 → 11/06 금 − 49일
+    expect(recentWindowStartISO("2026-11-13")).toBe("2026-09-25"); // 금 당일이 새 주
+  });
+  it("조직은 수료일이 없어도 늘 recent, 기수는 수료 전이면 없다", () => {
+    expect(recentTrendPeriod("2026-07-31", "", "합성영업(조직)", "2026-11-10")).toEqual({ kind: "recent", startISO: "2026-09-18", endISO: "2026-11-10", status: "available" });
+    expect(recentTrendPeriod("2026-11-06", "2027-01-29", "15", "2026-11-10")).toBeUndefined();
+  });
+  it("통계 기준일 — 조직은 최근 8주 첫날, 기수는 수강 시작일", () => {
+    expect(statsAnchorISO("합성영업(조직)", "2026-07-31", "2026-11-10")).toBe("2026-09-18");
+    expect(statsAnchorISO("15", "2026-11-06", "2026-11-10")).toBe("2026-11-06");
+    expect(statsAnchorISO(undefined, "2026-11-06", "2026-11-10")).toBe("2026-11-06");
   });
 });

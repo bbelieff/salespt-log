@@ -13,6 +13,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CohortStatus, CohortType } from "@/repo/cohorts";
 import CohortCreateModal from "./CohortCreateModal";
+import OrgCreateModal from "./OrgCreateModal";
+import { orgNameFromLabel } from "@/types";
 import ArenaCreateModal from "./ArenaCreateModal";
 import CohortPendingRetryButton from "./CohortPendingRetryButton";
 import SeasonStartInput from "./SeasonStartInput";
@@ -29,8 +31,10 @@ interface Cohort {
   seasonStartISO?: string;
 }
 
-/** 표시 라벨: 아레나 "A1회" / 일반 "8기". */
+/** 표시 라벨: 아레나 "A1회" / 일반 "8기" / 상시형 조직 "한빛영업 · 조직"(ADR-0044). */
 function displayLabel(c: { label: string; type?: CohortType }): string {
+  const org = orgNameFromLabel(c.label);
+  if (org) return `${org} · 조직`;
   return c.type === "arena" ? `${c.label}회` : `${c.label}기`;
 }
 
@@ -90,6 +94,7 @@ export default function CohortMgmtPanel({
               <CohortPendingRetryButton pendingCount={pendingCreateCount} />
             )}
             {!viewOnly && <CohortCreateModal />}
+            {!viewOnly && <OrgCreateModal />}
             {!viewOnly && <ArenaCreateModal />}
             <Link
               href="/admin"

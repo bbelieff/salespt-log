@@ -29,4 +29,7 @@ describe("isGraduatedOn", () => {
     expect(isGraduatedOn("2026-03-06", "연습", "", "2030-01-01")).toBe(false);
     expect(isGraduatedOn("2026-03-06", "연습", undefined, "2030-01-01")).toBe(false);
   });
+  it("상시형 조직은 늘 PT과제가 없다(ADR-0045)", () => {
+    expect(isGraduatedOn("2026-12-14", "합성영업(조직)", "", "2026-12-17")).toBe(true);
+  });
 });

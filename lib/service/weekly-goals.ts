@@ -14,7 +14,7 @@ import { activeAssigned, activeTrainerEmails } from "./trainer-pool";
 import { adminEmails, adminNames } from "@/config";
 import { ceremonyISO } from "@/config/cohort-dates";
 import type { TrainerAccessOperation, TrainerStudentTarget } from "@/types/trainer-access";
-import type { User } from "@/types";
+import { isOrgCohortLabel, type User } from "@/types";
 
 /** Exact enrollment key. Email alone is insufficient when a person has several registrations. */
 function targetOf(u: User): TrainerStudentTarget {
@@ -143,8 +143,10 @@ async function context(params: URLSearchParams, operation: TrainerAccessOperatio
   return { a: checkedActor, u, key, week };
 }
 
-/** 대시보드 진행 줄과 같은 끝 날짜(총회일, 없으면 수료일) — 그 다음 날부터 수료 후. 끝 날짜를 모르면 수료 전으로 본다. */
+/** 대시보드 진행 줄과 같은 끝 날짜(총회일, 없으면 수료일) — 그 다음 날부터 수료 후. 끝 날짜를 모르면 수료 전으로 본다.
+ *  상시형 조직(ADR-0044)은 PT과제가 없어 수료생과 같은 화면이다(ADR-0045). */
 export function isGraduatedOn(courseStart: string, cohort: string | undefined, graduationISO: string | undefined, today: string): boolean {
+  if (isOrgCohortLabel(cohort ?? "")) return true;
   const end = ceremonyISO(courseStart, cohort) || graduationISO || "";
   return isValidISODate(end) && today > end;
 }

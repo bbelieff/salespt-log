@@ -1,4 +1,5 @@
 "use client";
+import { stretchFilter } from "@/components/ui/click-motion";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import PeriodPicker from "@/components/ui/PeriodPicker";
@@ -31,7 +32,7 @@ export function InflowPeriod({ period, from, to, onPeriod, onFrom, onTo }: Props
     document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [open]);
-  return <div ref={group} className="sheet-inflow-period" role="group" aria-label="유입일 기간" aria-controls={open && period === "custom" ? id : undefined}>
+  return <div ref={group} className="sheet-inflow-period" onClickCapture={stretchFilter} role="group" aria-label="유입일 기간" aria-controls={open && period === "custom" ? id : undefined}>
     <span>유입일</span>
     <button type="button" aria-pressed={period === "today"} onClick={() => { setOpen(false); onPeriod("today"); }} className="h-7 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500">오늘</button>
     <PeriodPicker period={period} from={from} to={to} onPeriod={value => { onPeriod(value); setOpen(value === "custom" && (period !== "custom" || !open)); }} onFrom={onFrom} onTo={onTo} labels={{ custom: "범위 지정" }} showRangeInputs={false}/>

@@ -1,6 +1,6 @@
 /** 실무/수납 — 모바일 간편 기록과 전체 상세 작업판. */
 "use client";
-
+import QueryDots from "@/components/ui/QueryDots";
 import AppToast from "@/components/ui/AppToast";
 import PageContainer from "@/components/PageContainer";
 import usePcBreakpoint from "./_components/usePcBreakpoint";
@@ -9,7 +9,7 @@ import MobileRecord, {useRecordView, pair, countCompanyWorks} from "./MobileReco
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useGuardedNav } from "@/components/DirtyGuard";
 import { useRouter } from "next/navigation";
-import { type ContractPayment } from "@/types";
+import { isOrgCohortLabel, type ContractPayment } from "@/types";
 import { paymentFocusedSlot } from "@/util/payment-focus";
 import { activeWorkContracts } from "@/lib/analytics/payment-work-status";
 import { companyStage, isLongTermContract, movedToLongTerm, stagePatch, type CompanyStage } from "@/lib/analytics/long-term";
@@ -39,6 +39,7 @@ import PaymentSortControl, { usePaymentSort } from "./_components/PaymentSortCon
 import PaymentListModeTabs from "./_components/PaymentListModeTabs";
 import useMasterPaneWidth, { MASTER_PANE_MIN_WIDTH } from "./_components/useMasterPaneWidth";
 import DetailSplitToggle, { widenForColumn } from "./_components/DetailSplitToggle";
+import { useCompanyTransfer } from "./_components/useCompanyTransfer";
 import usePaymentFocus, { paymentCompanyDetailLabel, usePaymentFocusSelection } from "./_components/usePaymentFocus";
 import { buildCompanyWorkItems, companyKeyOfRow, sortCompanyWorkItems, type CompanyWorkItem } from "./_lib/company-work-view";
 import TopHeader from "@/components/TopHeader";
@@ -68,9 +69,9 @@ export default function PaymentPage() {
   const patch = usePatchContractPayment({ silent: !isPc }); // Mobile routine autosave only; PC and explicit actions retain foreground loading.
   const remove = useRemoveContractPayment();
   const terminate = useTerminateContract();
-  // 시작일(courseStart=O1 SSOT) — 매출 아레나/이월 분리·이월 뱃지 판정용(동적).
-  const me = useMe();
-  const courseStartISO = me.data?.courseStartISO ?? "";
+  // 시작일(courseStart=O1 SSOT) — 이월 뱃지 판정용. 상시형 조직은 지난 과정이 없어 이월도 없다(ADR-0045).
+  const me = useMe(), standing = isOrgCohortLabel(me.data?.cohort ?? "");
+  const courseStartISO = standing ? "" : me.data?.courseStartISO ?? "";
 
   const [pendingRow, setPendingRow] = useState<number | null>(null);
   const [detailStatusTarget, setDetailStatusTarget] = useState<HTMLSpanElement | null>(null);
@@ -83,7 +84,7 @@ export default function PaymentPage() {
   const [sortKey, setSortKey] = usePaymentSort();
   /** 장기관리 업체는 목록 맨 아래 접힌 묶음(2026-10-31) — 펼침은 기기에 기억. */
   const [longTermPref, setLongTermPref] = usePaymentLongTermOpen();
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<{ text: string; quiet: boolean } | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
   /** 계약해지 모달 대상 (contract-termination). */
   const [terminateTarget, setTerminateTarget] = useState<ContractPayment | null>(null);
@@ -116,10 +117,10 @@ export default function PaymentPage() {
   usePaymentFocusSelection(focusPayment, (target) => {
     dispatch({ type: "focusTarget", row: target.row, companyKey: companyKeyOfRow(list.data?.rows, target.row) });
   });
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(""), 2500);
+  const showToast = (msg: string, quiet = false) => {
+    const notice = { text: msg, quiet };
+    setToast(notice);
+    setTimeout(() => setToast(current => current === notice ? null : current), 2500);
   };
 
   const handleSave = async (next: ContractPayment, opts?: { quiet?: boolean }) => {
@@ -134,7 +135,7 @@ export default function PaymentPage() {
       if (saved && movedToLongTerm(saved, data)) { setLongTermPref(true); showToast("진행건이 모두 끝나 아래 「장기관리」로 옮겼어요"); }
       else if (!opts?.quiet) showToast("✓ 저장 완료");
     } catch (e) {
-      if (!opts?.quiet) showToast(`저장하지 못했어요: ${(e as Error).message}`);
+      if (!opts?.quiet) showToast(`저장하지 못했어요: ${(e as Error).message}`, true);
       throw e; // 재전파: 미저장 가드·자동 저장 큐가 붙잡도록
     } finally {
       setPendingRow(null);
@@ -179,16 +180,16 @@ export default function PaymentPage() {
           업체명: target.label,
           meetingId: res.meetingId,
         });
-        showToast(`삭제 + ${res.cascade ?? "cascade"} ✓`);
+        showToast(`삭제 + ${res.cascade ?? "cascade"} ✓`, true);
       } else {
         showToast(
           cascade
             ? `삭제 ✓ — ${res.cascade ?? "cascade 결과 없음"}`
-            : "삭제되었습니다 🗑",
+            : "삭제되었습니다 🗑", true,
         );
       }
     } catch (e) {
-      showToast(`삭제하지 못했어요: ${(e as Error).message}`);
+      showToast(`삭제하지 못했어요: ${(e as Error).message}`, true);
     } finally {
       setPendingRow(null);
     }
@@ -255,6 +256,7 @@ export default function PaymentPage() {
   const toggleLongTerm = () => setLongTermPref(!longTermOpen);
   const companyDetailLabel = paymentCompanyDetailLabel(focusPayment, selectedCp, selectedCompany?.hasProgress ? selectedCompany.work.slot : null);
   // 선택 행이 스크롤 밖으로 나가면 연결부도 숨겨 상세 위에 잔상을 남기지 않는다.
+  const transfer = useCompanyTransfer(workspaceRef, isPc && listMode === "company" ? selectedCompany?.key : undefined);
   const syncBridge = () => syncPaymentSelectionBridge(workspaceRef.current, listPaneRef.current, bridgeRef.current);
   useLayoutEffect(() => {
     if (!isPc) return;
@@ -285,6 +287,7 @@ export default function PaymentPage() {
   });
   const selectCompany = (item: CompanyWorkItem) => guardedNav(() => {
     clearPaymentFocus();
+    transfer(item.key);
     dispatch({ type: "selectCompany", key: item.key, row: item.cp.row ?? null });
     if (isPc && item.hasProgress) scrollToPaymentSlot(item.cp.row, item.work.slot);
   });
@@ -324,7 +327,7 @@ export default function PaymentPage() {
                   focusRequestId={focusRequestId}
                 />
               </> : null;
-  const standaloneAdd = <StandaloneCompanyAdd listMode={listMode} className={isPc ? "px-2 pt-2" : "mb-3"} onCreated={(row) => guardedNav(() => { clearPaymentFocus(); dispatch({ type: "created", row }); window.setTimeout(() => { const b = document.querySelector<HTMLElement>(`[data-row="${row}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); }, 80); })} />;
+  const standaloneAdd = <StandaloneCompanyAdd listMode={listMode} standing={standing} className={isPc ? "px-2 pt-2" : "mb-3"} onCreated={(row) => guardedNav(() => { clearPaymentFocus(); dispatch({ type: "created", row }); window.setTimeout(() => { const b = document.querySelector<HTMLElement>(`[data-row="${row}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); }, 80); })} />;
   // 검색 칸 — 폰(MobileTools)·PC(CompanySearchBar)가 같은 값, 정렬 칩도 한 벌.
   const byCompany = listMode === "company";
   const countInstitutions=(groups:typeof institutionGroups)=>new Set(groups.map(group=>group.institution)).size
@@ -379,9 +382,8 @@ export default function PaymentPage() {
             <div className="col-start-3 min-w-0">{sortControl}</div>
           </div>
         ) : <div className="mb-3">{sortControl}</div>)}
-
         {/* 리스트 */}
-        {list.isLoading ? null : list.isError ? (
+        {list.isLoading ? <QueryDots /> : list.isError ? (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             불러오지 못했어요. 잠시 후 다시 시도해 주세요.
           </div>
@@ -421,7 +423,7 @@ export default function PaymentPage() {
             {selectedCp && (
               <div data-payment-mode={listMode} className={`payment-detail-shell flex h-full min-h-0 min-w-0 flex-col overflow-y-auto overflow-x-hidden rounded-2xl border bg-white shadow-sm ${listMode === "institution" ? "border-red-200" : "border-blue-200"}`}>
                 <div data-payment-detail-banner={selectedLong ? "long-term" : "active"} className={`sticky top-0 z-20 flex shrink-0 items-center justify-between border-b bg-gradient-to-r px-4 py-2.5 backdrop-blur-xl ${selectedLong ? "border-amber-200 from-amber-100/95 via-amber-50/95 to-white/95" : listMode === "institution" ? "border-red-100 from-red-100/95 via-red-50/95 to-white/95" : "border-blue-100 from-blue-100/95 via-indigo-50/95 to-white/95"}`}>
-                  <div className="relative min-w-0"><div className="flex min-w-0 items-center gap-1"><h2 className={`truncate text-base font-black ${selectedLong ? "text-amber-950" : listMode === "institution" ? "text-red-950" : "text-blue-950"}`}>{selectedCp.업체명}</h2><CompanyNameEdit key={selectedCp.row} cp={selectedCp} /></div>{selectedLong ? <p className="truncate text-px-11 text-amber-800">장기관리 · {listMode === "institution" && selectedWork ? `${selectedWork.institution || "기관 미입력"} · 진행 ${selectedWork.slot}` : companyDetailLabel}</p> : listMode === "institution" && selectedWork ? <p className="truncate text-px-11 text-red-700">{selectedWork.institution || "기관 미입력"} · 진행 {selectedWork.slot}{selectedWork.product ? ` · ${selectedWork.product}` : ""}</p> : selectedCompany && <p className="truncate text-px-11 text-blue-700">{companyDetailLabel}</p>}</div>
+                  <div className="relative min-w-0"><div className="flex min-w-0 items-center gap-1">{listMode === "company" && selectedCompany && <span data-detail-number aria-hidden className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-blue-700 px-1 text-px-11 font-bold text-white">{companyItems.indexOf(selectedCompany) + 1}</span>}<h2 className={`truncate text-base font-black ${selectedLong ? "text-amber-950" : listMode === "institution" ? "text-red-950" : "text-blue-950"}`}>{selectedCp.업체명}</h2><CompanyNameEdit key={selectedCp.row} cp={selectedCp} /></div>{selectedLong ? <p className="truncate text-px-11 text-amber-800">장기관리 · {listMode === "institution" && selectedWork ? `${selectedWork.institution || "기관 미입력"} · 진행 ${selectedWork.slot}` : companyDetailLabel}</p> : listMode === "institution" && selectedWork ? <p className="truncate text-px-11 text-red-700">{selectedWork.institution || "기관 미입력"} · 진행 {selectedWork.slot}{selectedWork.product ? ` · ${selectedWork.product}` : ""}</p> : selectedCompany && <p className="truncate text-px-11 text-blue-700">{companyDetailLabel}</p>}</div>
                   <div className="flex shrink-0 items-center gap-2"><span ref={setDetailStatusTarget} data-payment-pc-status-slot /><DetailSplitToggle pct={detailLeftPct} onToggle={(next) => { setMasterWidth(MASTER_PANE_MIN_WIDTH); setDetailLeftPct(next); }} />{stageToggle(selectedCp)}</div>
                 </div>
                 {focusPayment?.row === selectedCp.row && focusNotice}
@@ -480,9 +482,7 @@ export default function PaymentPage() {
         </PageContainer>
         </div>
       </div>
-
-      {toast && <AppToast>{toast}</AppToast>}
-
+      {toast && <AppToast staticNotice={toast.quiet}>{toast.text}</AppToast>}
       {terminateTarget && (  /* 계약해지 모달 (contract-termination) */
         <TerminationModal cp={terminateTarget} pending={pendingRow === terminateTarget.row} onClose={() => setTerminateTarget(null)} onConfirm={handleTerminate} />
       )}

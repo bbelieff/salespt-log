@@ -13,14 +13,14 @@ import DashboardWorkStatus from "./DashboardWorkStatus";
  * 수료생(graduated)은 목표 카드를 접을 수 있고, 폰에선 이 자리 대신 대시보드 맨 아래에
  * 접힌 채로 나온다(대시보드 page · CollapsibleGoalCard, belie 2026-11-05).
  */
-export default function DashboardActionOverview({ matrix, weeks, todayISO, graduated = false }: {
-  matrix: DashboardChannelMatrix[]; weeks: number; todayISO: string; courseStartISO?: string; graduated?: boolean;
+export default function DashboardActionOverview({ matrix, weeks, windowLabel, todayISO, graduated = false }: {
+  matrix: DashboardChannelMatrix[]; weeks: number; windowLabel?: string; todayISO: string; courseStartISO?: string; graduated?: boolean;
 }) {
   return <div className="dashboard-action-overview grid gap-4">
     <div className={"dashboard-action-goals surface-panel min-w-0" + (graduated ? " dashboard-action-goals--graduated" : "")}>
       {graduated ? <CollapsibleGoalCard layout="pc" className="h-full min-w-0" /> : <WeeklyGoalSummary className="h-full min-w-0" />}
     </div>
     <div className="dashboard-work-status-slot surface-panel min-w-0"><DashboardWorkStatus todayISO={todayISO} /></div>
-    <ProductivityIndicators weeks={weeks} matrix={matrix} className="dashboard-action-productivity surface-panel min-w-0" />
+    <ProductivityIndicators weeks={weeks} windowLabel={windowLabel} matrix={matrix} className="dashboard-action-productivity surface-panel min-w-0" />
   </div>;
 }

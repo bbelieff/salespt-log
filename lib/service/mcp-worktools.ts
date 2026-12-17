@@ -6,7 +6,8 @@
  */
 import type { z } from "zod";
 import { appBaseUrl } from "@/config";
-import { DRIVE_CONNECT_HREF, feedbackDriveUrl, WORK_TOOL_GROUPS } from "@/config/work-tools";
+import { DRIVE_CONNECT_HREF, feedbackDriveUrl, workToolGroupsFor } from "@/config/work-tools";
+import { isOrgCohortLabel } from "@/types";
 import type { GrantMatchesInput, PolicyNewsInput, ResearchCompanyInput, TrainingLogInput } from "@/types/mcp";
 import type { LogBlock, LogText } from "@/types/training-log";
 import type { ResearchBusiness, ResearchFetch, ResearchGrantItem, ResearchGrants, ResearchNews, ResearchQuery } from "@/types/research";
@@ -163,7 +164,7 @@ export async function trainingLog(email: string, input: z.output<typeof Training
   return { ok: true, data: { logId: log.id, title: log.title, week: log.week, text: truncated ? text.slice(0, TRAINING_LOG_CHARS) : text, truncated, openUrl } };
 }
 
-/** work_tools — 업무도구 9개 이름·설명·주소. 구글드라이브는 내 피드백 폴더(없으면 연결 화면). */
+/** work_tools — 업무도구 이름·설명·주소(사이드바와 같은 목록 — 상시형 조직은 세일즈PT 전용 도구 빼고). 구글드라이브는 내 피드백 폴더(없으면 연결 화면). */
 export async function workTools(email: string): Promise<McpToolResult> {
   const base = appBaseUrl();
   const user = await findUserByEmail(email);
@@ -174,7 +175,7 @@ export async function workTools(email: string): Promise<McpToolResult> {
   return {
     ok: true,
     data: {
-      groups: WORK_TOOL_GROUPS.map((g) => ({
+      groups: workToolGroupsFor(isOrgCohortLabel(user?.cohort ?? "")).map((g) => ({
         group: g.label,
         tools: g.tools.map((t) => ({
           name: t.label, description: t.description,

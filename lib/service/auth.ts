@@ -25,6 +25,7 @@
  *   목표의 두 번째 단계. 실패 시 빈값으로 진행 (B-3 sync 버튼이 backfill).
  */
 import { isSheetlessTenantKey } from "@/util/tenant-key";
+import { isOrgCohortLabel } from "@/types";
 import { readSheetlessProfileFromDb } from "@/repo/db/course-dates";
 import {
   findSheetByCohortName,
@@ -178,8 +179,9 @@ export async function claimAccount(
   // 그 spreadsheetId 재사용 (Drive 매칭 우회 — 시트 이름이 prep 패턴과
   // 달라도 추가 계정 OK). 신규는 Drive 검색 fallback.
   const existingSheetId = await findExistingSheetIdByCohortName(cohortTrim, name);
+  // 상시형 조직(ADR-0044)은 시트가 없다 — 관리자가 사전등록한 명단 행만 매칭, Drive 시트 검색 안 함.
   const spreadsheetId =
-    existingSheetId ?? (await findSheetByCohortName(cohortTrim, name));
+    existingSheetId ?? (isOrgCohortLabel(cohortTrim) ? null : await findSheetByCohortName(cohortTrim, name));
   if (!spreadsheetId) throw new ClaimError("not_found");
 
   // 가드: 이 시트가 이미 아레나(A\d+-) 행으로 등록돼 있으면, 숫자 기수로 클레임해도

@@ -9,6 +9,8 @@ const users: Record<string, { email: string; role: string; cohort: string; name:
   "b@example.com": { email: "b@example.com", role: "trainee", cohort: "11", name: "가상이" },
   "c@example.com": { email: "c@example.com", role: "trainee", cohort: "12", name: "가상일" },
   "t@example.com": { email: "t@example.com", role: "trainer", cohort: "T", name: "가상트" },
+  // 상시형 조직 — 이름에 숫자가 있어도 세일즈PT 11기 일지로 읽지 않는다(ADR-0045).
+  "o@example.com": { email: "o@example.com", role: "trainee", cohort: "영업11팀(조직)", name: "가상일" },
 };
 const DB11 = "11111111-1111-1111-1111-111111111111";
 const DB12 = "22222222-2222-2222-2222-222222222222";
@@ -131,5 +133,10 @@ describe("training log — 노션 시각 효과를 그대로 옮긴다", () => {
     expect(toLogBlock({ type: "column", has_children: true, column: { width_ratio: 0.25 } })).toEqual({ type: "column", text: [], ratio: 0.25 });
     expect(toLogBlock({ type: "column", has_children: true, column: {} })).toEqual({ type: "column", text: [] });
     expect(toLogBlock({ type: "table", has_children: true, table: { has_column_header: true, has_row_header: false } })).toEqual({ type: "table", text: [], rows: [], headRow: true });
+  });
+  it("상시형 조직 사람은 같은 이름의 기수 일지를 보지 못한다(ADR-0045)", async () => {
+    const { listMyTrainingLogs, getMyTrainingLog } = await load();
+    expect(await listMyTrainingLogs("o@example.com")).toEqual({ status: "no_cohort", items: [] });
+    expect(await getMyTrainingLog("o@example.com", "aaaaaaaa-0000-0000-0000-000000000001")).toBeNull();
   });
 });

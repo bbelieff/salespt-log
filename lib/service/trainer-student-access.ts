@@ -5,6 +5,7 @@ import type { TrainerAccessOperation, TrainerStudentTarget } from "@/types/train
 import { canTrainerAccessStudent, defaultTrainerGrants } from "@/util/trainer-access-policy";
 import { listTrainerAccessRows } from "@/repo/db/trainer-access-settings";
 import { arenaCohortLabelParts, parseCohortToken } from "@/service/cohort-token";
+import { isOrgCohortLabel } from "@/types";
 
 const Facts = z.object({
   qualifications: z.array(z.object({ email: TrainerAccountKey, status: z.literal("active") }).strict()).length(1),
@@ -42,6 +43,8 @@ export async function canAccessManagedStudent(actor: string, target: string | Tr
       metadata.set(label, row);
     }
     const labels = [student.cohort, student.cohort_label].map(s => s.trim()).filter(Boolean);
+    // 상시형 조직(ADR-0044) 사람은 세일즈PT 트레이너가 열 수 없다 — 등급·권한부여와 무관하게 막는다.
+    if (labels.some(isOrgCohortLabel)) return false;
     const resolved = new Set<(typeof facts.cohorts)[number]>();
     let arena = false;
     for (const label of labels) {

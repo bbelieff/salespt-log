@@ -1,8 +1,9 @@
 /** 채널 탭(4) + 채널별 4지표 입력 패널(6:4 그리드). 정본: prototypes/contact-daily-input.html v7 §2-2·§2-3. */
 "use client";
+import { snapDrop } from "@/components/ui/click-motion";
 import { useLeadCandidates } from "@/query/db-hooks";
 import { countUnmatchedLeads } from "../_lib/lead-backlog";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useGuardedRouter } from "@/components/DirtyGuard";
 import { CHANNEL_ORDER, type Channel } from "@/types";
 import type { ChannelDailyRowMetrics } from "@/service";
@@ -121,6 +122,7 @@ export default function ChannelTabsAndPanel({
     : 0;
   // 사용자별 채널 순서 (localStorage) — hydration mismatch 방지 위해 mount 후 적용.
   const [order, setOrder] = useState<Channel[]>(() => [...CHANNEL_ORDER]);
+  const moving = useRef<HTMLElement | null>(null);
   const [dragFrom, setDragFrom] = useState<Channel | null>(null);
   const [dragOver, setDragOver] = useState<Channel | null>(null);
   useEffect(() => {
@@ -134,6 +136,7 @@ export default function ChannelTabsAndPanel({
     }
     const next = moveChannel(order, dragFrom, target);
     setOrder(next);
+    snapDrop(moving.current, next.indexOf(dragFrom) - order.indexOf(dragFrom));
     saveChannelOrder(next);
     setDragFrom(null);
     setDragOver(null);
@@ -165,6 +168,7 @@ export default function ChannelTabsAndPanel({
               onClick={() => onSelectChannel(c)}
               draggable
               onDragStart={(e) => {
+                moving.current = e.currentTarget;
                 setDragFrom(c);
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("text/plain", c);

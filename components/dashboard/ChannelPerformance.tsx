@@ -21,6 +21,8 @@ import type {
 
 interface Props {
   weeks?: number;
+  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 「최근 8주」(ADR-0045). */
+  windowLabel?: string;
   costBreakdown: DashboardCostBreakdown[]; // 3 (매입DB/직접생산/현수막)
   matrix: DashboardChannelMatrix[]; // 4 채널 (유입 추출)
 }
@@ -121,7 +123,7 @@ function DonutSvg({
   );
 }
 
-export default function ChannelPerformance({ costBreakdown, matrix, weeks = STATS_WEEKS }: Props) {
+export default function ChannelPerformance({ costBreakdown, matrix, weeks = STATS_WEEKS, windowLabel }: Props) {
   const play = usePlayOnOpen("channel-donuts");
   // 좌: 비용 (3채널)
   const costSlices: Slice[] = costBreakdown.map((b) => ({
@@ -165,7 +167,7 @@ export default function ChannelPerformance({ costBreakdown, matrix, weeks = STAT
       {/* 섹션 제목 */}
       <div className="section-head mb-3">
         <h2>채널별 성과</h2>
-        <span className="ml-auto text-xs text-slate-400">{weeks}주 누적</span>
+        <span className="ml-auto text-xs text-slate-400">{windowLabel ?? `${weeks}주 누적`}</span>
       </div>
 
       <div className="flex flex-1 flex-col justify-center gap-2">

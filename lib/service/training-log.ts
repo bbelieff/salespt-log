@@ -8,6 +8,7 @@
  */
 import type { LogBlock, TrainingLogDetail, TrainingLogList } from "@/types/training-log";
 import { findUserByEmail } from "@/repo/users";
+import { isOrgCohortLabel } from "@/types";
 import { getPage, listBlockChildren, notionConfigured, queryDatabase, searchDatabases } from "@/repo/notion-client";
 import { cohortNumber, isCohortLogDatabase, isOwnLog, plainTitle, sortLogs, toLogBlock, toLogItem, toTableRows } from "./training-log-blocks";
 
@@ -40,7 +41,8 @@ async function ownPages(cohort: string, name: string): Promise<Json[]> {
 
 async function trainee(email: string) {
   const user = await findUserByEmail(email);
-  return user && user.role === "trainee" && cohortNumber(user.cohort) && user.name.trim() ? user : null;
+  // 상시형 조직(ADR-0044)은 트레이닝일지가 없다 — 「영업2팀(조직)」 의 2 를 세일즈PT 2기로 읽으면 동명이인 일지가 보인다(ADR-0045).
+  return user && user.role === "trainee" && !isOrgCohortLabel(user.cohort) && cohortNumber(user.cohort) && user.name.trim() ? user : null;
 }
 
 export async function listMyTrainingLogs(email: string): Promise<TrainingLogList> {

@@ -136,4 +136,12 @@ describe("training_log · work_tools", () => {
     expect(tools.find((t) => t.name === "맞춤검색엔진")).toMatchObject({ aiTool: "research_company" });
     expect(tools.find((t) => t.name === "간편인증 서류 조회")!.aiTool).toBeUndefined();
   });
+  it("상시형 조직 사람에게는 세일즈PT 전용 도구(트레이닝일지·카페)를 빼고 준다 — 사이드바와 같다", async () => {
+    const users = await import("@/repo/users");
+    vi.mocked(users.findUserByEmail).mockResolvedValueOnce({ email: "org@example.test", cohort: "영업2팀(조직)", feedbackFolderId: "", driveLinkStatus: "" } as never);
+    const r = (await wt.workTools("org@example.test")) as unknown as { data: { groups: { tools: { name: string }[] }[] } };
+    const names = r.data.groups.flatMap((g) => g.tools.map((t) => t.name));
+    expect(names).toHaveLength(7);
+    expect(names).not.toContain("트레이닝일지");
+  });
 });
