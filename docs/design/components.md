@@ -585,7 +585,7 @@ function getTimeValue(hourId, minuteId) {
 
 ### PC 머리줄 한 줄 (2026-11-22 belie 확정) — SideIdentity · header-identity
 
-- **로고 브랜드(ADR-0044, 2026-12-17)**: 머리줄·사이드탭(펼침 로고·접힘 아이콘)·`LoadingOverlay` 는 `BRAND_ASSETS[brand]`(`lib/config/brand.ts`). TopHeader 가 내 정보의 기수 라벨로 `brandForCohort` 를 정해 header-identity `brand` 로 넘기고, 본인 접속이면 `rememberBrand` 로 이 기기에 기억한다(`components/ui/brand-memory.ts`, 키 `gy.brand`, 기본 세일즈PT — 세피 화면 불변). 내 정보 전에는 기억한 브랜드. `LoginScene`·`/claim` 은 `PRE_LOGIN_BRAND`(현재 경영일지 — 환영 글 「경영일지에 / 오신 걸 환영합니다」, 로고 그림자 파랑).
+- **로고 브랜드(ADR-0044, 2026-12-17)**: 머리줄·사이드탭(펼침 로고·접힘 아이콘)·`LoadingOverlay` 는 `BRAND_ASSETS[brand]`(`lib/config/brand.ts`). TopHeader 가 내 정보의 기수 라벨로 `brandForCohort` 를 정해 header-identity `brand` 로 넘기고, 본인 접속이면 `rememberBrand` 로 이 기기에 기억한다(`components/ui/brand-memory.ts`, 키 `gy.brand`, 기본 세일즈PT — 세피 화면 불변). 내 정보 전에는 기억한 브랜드. `LoginScene`·`/claim`(머리줄 로고는 TopHeader `brand` prop 으로 고정)은 `PRE_LOGIN_BRAND`(현재 세일즈PT — 첫 조직을 받을 때 경영일지로 바꾸면 환영 글 「경영일지에 / 오신 걸 환영합니다」·바닥 글 「경영일지 · v1.0」·로고 그림자 파랑).
 
 - **PC 학생 화면(.desktop-shell, 1024px+)**: TopHeader 의 로고·이름 줄(`.desktop-glass-header`)은 숨기고(`--app-header-height: 0`) 위는 페이지 배너 한 줄만. 배너와 사이드탭 맨 위 칸은 높이를 맞춘다(사이드탭 `pc:h-12`).
 - **`components/desktop/SideIdentity.tsx`**: 사이드탭 맨 위. 펼침 = 로고(`h-4`) | 「12기 ○○○ 대표님」(시트 있으면 시트 링크) · 새소식 점. 접힘 = 앱 아이콘(`/icon`, 28px)만, 점은 아이콘 모서리. 로고·아이콘을 누르면 계정 메뉴가 그 아래 열린다. 폰 서랍에서는 숨김(서랍 머리는 「경영일지」).

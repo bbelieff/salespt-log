@@ -19,6 +19,7 @@ export const BRAND_ASSETS: Record<Brand, BrandAssets> = {
 
 /**
  * 로그인 전 화면(로그인·앱 연결) 브랜드 — 누가 들어오는지 모르는 화면이라 조직을 따르지 못한다.
- * 2026-12-17 belie 결정(새 조직 기획 「남은 결정 1」 권장안 수락): 경영일지로 통일, 로그인한 뒤에는 조직 설정대로.
+ * 목표는 경영일지 통일(새 조직 기획 「남은 결정 1」)이지만, 2026-12-17 belie 결정으로 첫 조직이 들어오기 전까지는
+ * 세일즈PT 유지 — 세피 사람이 로그인 화면에서 변화를 모르게. 첫 조직을 받을 때 "gyeongyeong" 으로 바꿔 배포한다.
  */
-export const PRE_LOGIN_BRAND: Brand = "gyeongyeong";
+export const PRE_LOGIN_BRAND: Brand = "salespt";

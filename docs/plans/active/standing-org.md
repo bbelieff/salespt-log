@@ -20,11 +20,12 @@ worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-m
 - [x] 조직 + 이름으로 연결하면 사전등록 행에 이메일이 채워진다, 다른 조직 이름으로는 안 된다 (org-create.pglite)
 - [x] 세피 트레이너는 수석이어도 조직 사람을 열 수 없다 (tests/auth/trainer-student-access)
 - [x] 트레이너 화면·관리부서 수강생관리·기수관리에 조직이 안 보인다(마스터 관리자만)
-- [x] 로고: 머리줄·사이드탭(펼침·접힘)·로딩 팝업은 조직 사람이면 경영일지, 로그인·연결 화면은 `PRE_LOGIN_BRAND`
+- [x] 로고: 머리줄·사이드탭(펼침·접힘)·로딩 팝업은 조직 사람이면 경영일지, 로그인·연결 화면은 `PRE_LOGIN_BRAND`(첫 조직 전까지 세일즈PT — belie 2026-12-17)
 - [x] 조직 사람 머리줄 「한빛영업 김하늘님」(기수·대표님 없음)
 - [x] `bash scripts/check.sh` · production build 통과
 - [x] 실제 화면 확인(PC·375px, 합성 데이터): 새 조직 만들기 창, 연결 화면 「조직」, 조직 사람/세피 사람 로고
 - [ ] 운영 확인: 배포 후 belie 가 첫 조직을 만들어 드라이브 폴더·연결을 확인(운영 데이터라 개발 세션이 대신 만들지 않음)
+- [ ] 첫 조직을 받을 때 `PRE_LOGIN_BRAND` 를 `"gyeongyeong"` 으로(한 줄 PR) — 로그인·연결 화면 경영일지 통일
 
 ## 2단계-2 (다음 PR)
 - 조직 사람 화면의 주차·수료·D-day 문구 제거, 달력 주·월 표기
@@ -36,5 +37,6 @@ worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-m
 - 조직 브랜드 칸(DB) — 기수형 비세피 조직이 생길 때
 
 ## Log
+- 2026-12-17 belie 「권장대로」: 로그인·연결 화면은 첫 조직 전까지 세일즈PT(`PRE_LOGIN_BRAND = "salespt"`), 새소식 숨김. 화면 확인은 경영일지·세일즈PT 두 값 모두 해 둠.
 - 2026-12-17 화면 확인(실제 컴포넌트 + 가짜 응답, 합성 이름): 새 조직 만들기(PC 가운데 창·375px 서랍, 17자 조직 이름·긴 부서·건너뜀·실패 줄), 연결 화면 「조직」(375px, 못 찾음 안내), 조직/세피 사람 머리줄·사이드탭(펼침·접힘)·로딩 팝업, 로그인 화면. 고친 것: 연결 화면 「조직」 모드에 남아 있던 「수강생 성명」·시트 연결 안내 제거, /claim 머리줄 로고를 PRE_LOGIN_BRAND 로 고정(TopHeader `brand`), 로딩 링 강조색을 브랜드별(`--lo-accent`, 조직=파랑), 로그인 바닥 글 「경영일지 · v1.0」, 모달 안내 문구 줄임·빈 칸이면 이유 표시, 입력 칸 spellCheck·name·결과 aria-live(web-design-guidelines).
 - 2026-12-17 types·config·service·route·모달·클레임·격리 구현, 테스트 16건 추가(라벨 4·만들기/연결 7·API 4·트레이너 1). 레지스트리(cohorts) 행은 쓰지 않는다 — 시트 동기 호출을 요청 경로에 넣지 않기 위해.
