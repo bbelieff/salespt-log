@@ -23,7 +23,7 @@ describe("상시형 조직은 세일즈PT 공지를 받지 않는다", () => {
     const { getAnnouncementsFor } = await import("@/service/announcements");
     expect((await getAnnouncementsFor("t@example.com")).notices.map((n) => n.id)).toEqual(["n1"]);
     expect((await getAnnouncementsFor("o@example.com")).notices).toEqual([]);
-  });
+  }, 20_000); // 첫 import(서비스 전체 불러오기)가 느린 PC 에서 5초를 넘는다 — 확인 내용은 그대로
   it("지난 공지 다시보기도 0건", async () => {
     const { listNoticesArchiveFor } = await import("@/service/announcements");
     expect(await listNoticesArchiveFor("t@example.com")).toHaveLength(1);

@@ -75,6 +75,10 @@
 .fx-stagger > :nth-child(5) { animation-delay: 160ms; }
 .fx-stagger > :nth-child(6) { animation-delay: 200ms; }
 .fx-stagger > :nth-child(n + 7) { animation-delay: 240ms; }
+/* 폰 일정·계약 날짜 카드 덱(PhoneDayDeck) — 카드 자리 옮김·펼침. 강한 ease-out, 0.26초. */
+.deck-move { transition: transform 0.26s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.2s ease-out; }
+.deck-body { transition: grid-template-rows 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .deck-move, .deck-body { transition: none; } }
 .fx-check-pop { animation: fx-pop 0.3s ease-out; }
 @keyframes app-toast-in { from { opacity: 0; transform: translate(-50%, 12px); } }
 .app-toast {

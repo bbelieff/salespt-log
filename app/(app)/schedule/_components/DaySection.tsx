@@ -28,8 +28,9 @@ interface Props {
   action?: ReactNode;
 }
 
-/** 미팅 한 줄 — 상태 아이콘·시간·채널·업체명·장소(·수임비). 결과 입력·고치기는 누르면 뜨는 창에서. */
-function MeetingRow({ meeting, focus, onOpen }: { meeting: Meeting; focus: boolean; onOpen: () => void }) {
+/** 미팅 한 줄 — 상태 아이콘·시간·채널·업체명·장소(·수임비). 결과 입력·고치기는 누르면 뜨는 창에서.
+ *  late = 시간이 지났는데 결과가 없는 미팅(폰 날짜 카드에서 「결과 대기」 표시). */
+export function MeetingRow({ meeting, focus, onOpen, late = false }: { meeting: Meeting; focus: boolean; onOpen: () => void; late?: boolean }) {
   const state = meetingStateToCardState(meeting.상태);
   const { ref, ring } = useFocusScroll<HTMLDivElement>(focus);
   const gone = state === "canceled" ? "line-through text-slate-400" : "";
@@ -44,6 +45,7 @@ function MeetingRow({ meeting, focus, onOpen }: { meeting: Meeting; focus: boole
         {/* 업체명 먼저 — 좁은 화면(폴드 커버)에서는 장소가 아랫줄로(2026-11-07). */}
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
           <span className={`line-clamp-2 min-w-0 max-w-full break-keep text-sm font-semibold ${gone || "text-slate-900"}`}>{meeting.업체명}</span>
+          {late && <span className="shrink-0 rounded bg-red-100 px-1.5 text-px-11 font-bold leading-5 text-red-700">결과 대기</span>}
           {meeting.장소 && <span className={`ml-auto min-w-0 max-w-full truncate text-xs ${gone || "text-slate-500"}`}>{meeting.장소}</span>}
         </span>
         {state === "contract" && meeting.수임비 > 0 && <span className="shrink-0 text-xs font-bold tabular-nums text-green-700">{formatWon(meeting.수임비)}</span>}
