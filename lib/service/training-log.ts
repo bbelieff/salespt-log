@@ -64,17 +64,21 @@ const MAX_BLOCKS = 600;
 
 async function readBlocks(blockId: string, depth: number, budget: { left: number }): Promise<LogBlock[]> {
   const out: LogBlock[] = [];
+  const nested: Array<Promise<void>> = [];
+  // 같은 층의 하위 블록은 한꺼번에 받는다 — 하나씩 차례로 받아 상세가 보통 10초였다(2026-12-18 운영 로그).
   for (const raw of await listBlockChildren(blockId)) {
     if (budget.left-- <= 0) break;
     const block = toLogBlock(raw);
     if (!block) continue;
     if (raw.has_children === true && depth < MAX_DEPTH) {
       const id = String(raw.id);
-      if (block.type === "table") block.rows = toTableRows(await listBlockChildren(id));
-      else block.children = await readBlocks(id, depth + 1, budget);
+      nested.push(block.type === "table"
+        ? listBlockChildren(id).then((rows) => { block.rows = toTableRows(rows); })
+        : readBlocks(id, depth + 1, budget).then((children) => { block.children = children; }));
     }
     out.push(block);
   }
+  await Promise.all(nested);
   return out;
 }
 
@@ -83,10 +87,12 @@ export async function getMyTrainingLog(email: string, pageId: string): Promise<T
   if (!notionConfigured() || !/^[0-9a-f-]{32,36}$/i.test(pageId)) return null;
   const user = await trainee(email);
   if (!user) return null;
-  const page = await getPage(pageId);
+  // 본문은 권한 확인과 동시에 받기 시작한다 — 권한이 없으면 버리고 null(본문은 내보내지 않는다).
+  const blocksP = cached(`blocks:${pageId}`, () => readBlocks(pageId, 0, { left: MAX_BLOCKS }));
+  blocksP.catch(() => {}); // 권한 없음으로 먼저 끝나도 처리되지 않은 거절이 남지 않게
+  const [page, dbIds] = await Promise.all([getPage(pageId), cohortDatabaseIds(user.cohort)]);
   const parent = String((page.parent as Json | undefined)?.database_id ?? "").replace(/-/g, "");
-  const allowed = (await cohortDatabaseIds(user.cohort)).map((id) => id.replace(/-/g, ""));
+  const allowed = dbIds.map((id) => id.replace(/-/g, ""));
   if (!allowed.includes(parent) || page.archived || page.in_trash || !isOwnLog(page, user.name)) return null;
-  const blocks = await cached(`blocks:${pageId}`, () => readBlocks(pageId, 0, { left: MAX_BLOCKS }));
-  return { ...toLogItem(page), blocks };
+  return { ...toLogItem(page), blocks: await blocksP };
 }
