@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   loadCompanyInfoByContract: vi.fn(),
   saveCompanyInfoByContract: vi.fn(),
   loadContractPayments: vi.fn(),
+  attachMeetingTerms: vi.fn(),
   addFromContract: vi.fn(),
   syncContractFee: vi.fn(),
   patchContractPayment: vi.fn(),
@@ -54,6 +55,7 @@ vi.mock("@/service/contract-payment", () => ({
 }));
 vi.mock("@/service", () => ({
   loadContractPayments: m.loadContractPayments,
+  attachMeetingTerms: m.attachMeetingTerms,
   addFromContract: m.addFromContract,
   syncContractFee: m.syncContractFee,
   patchContractPayment: m.patchContractPayment,
@@ -199,6 +201,7 @@ function downstreamMocks() {
     m.loadCompanyInfoByContract,
     m.saveCompanyInfoByContract,
     m.loadContractPayments,
+    m.attachMeetingTerms,
     m.addFromContract,
     m.syncContractFee,
     m.patchContractPayment,
@@ -257,6 +260,7 @@ beforeEach(() => {
   m.loadCompanyInfoByContract.mockResolvedValue(null);
   m.saveCompanyInfoByContract.mockResolvedValue({ meetingUpdated: false });
   m.loadContractPayments.mockResolvedValue([]);
+  m.attachMeetingTerms.mockImplementation(async (_email: string, rows: unknown[]) => rows);
   m.addFromContract.mockResolvedValue({ row: 3 });
   m.syncContractFee.mockResolvedValue(null);
   m.previewMeetingLink.mockResolvedValue({});

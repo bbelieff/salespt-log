@@ -6,7 +6,7 @@
  */
 import type { Meeting } from "@/types";
 import { usePatchMeeting } from "@/query/contact-hooks";
-import { useAddContractPayment, useEditContractLinkedFields, useSyncContractFee } from "@/query/contract-payment-hooks";
+import { useAddContractPayment, useEditContractLinkedFields, useSyncContractFee, useSyncContractMemo } from "@/query/contract-payment-hooks";
 import { decideContractFanout } from "./contract-fanout";
 import type { useManualLinkPrompt } from "./use-manual-link-prompt";
 
@@ -23,6 +23,7 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
   const patchMeeting = usePatchMeeting();
   const addContractPayment = useAddContractPayment();
   const syncContractFee = useSyncContractFee();
+  const syncContractMemo = useSyncContractMemo();
   const editLinked = useEditContractLinkedFields();
 
   const handlePatch = async (
@@ -57,6 +58,17 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
         id,
         partial,
       });
+
+      // 계약된 미팅의 메모를 고치면 실무/수납 「계약 메모」도 같은 글로(lib/service/contract-memo-sync).
+      let memoFailed = false;
+      const memo = partial.계약조건?.trim();
+      if (wasAlreadyContract && prevMeeting && memo !== undefined && memo !== (prevMeeting.계약조건 ?? "").trim()) {
+        try {
+          await syncContractMemo.mutateAsync({ 계약일: prevMeeting.미팅날짜, 업체명: prevMeeting.업체명, meetingId: id, 계약비고: memo });
+        } catch {
+          memoFailed = true;
+        }
+      }
 
       // Fan-out: 계약 저장 시 02 장부 행 보장. ⚠️ 매출이 사라졌던 자리다
       // (2026-09-01 · 10기 문병규 ₩1,100,000). 규칙·근거 = ./_lib/contract-fanout.ts
@@ -104,6 +116,8 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
         }
       } else if (renameFailed.length) {
         say("⚠ 미팅 이름은 바꿨지만 실무/수납 업체명은 못 바꿨어요. 실무/수납에서 고쳐 주세요.");
+      } else if (memoFailed) {
+        say("⚠ 미팅은 저장했지만 실무/수납 계약 메모는 못 바꿨어요. 실무/수납에서 고쳐 주세요.");
       } else {
         say("✓ 저장 완료");
       }

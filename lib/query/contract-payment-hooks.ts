@@ -146,6 +146,19 @@ export function useSyncContractFee() {
   });
 }
 
+/** 이미 계약된 미팅의 메모를 고친 경우 — 연결된 실무/수납 「계약 메모」도 같은 글로(contract-memo-sync). */
+export function useSyncContractMemo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { 계약일: string; 업체명: string; meetingId?: string; 계약비고: string }) =>
+      fetchJSON<{ ok: true; synced: boolean; row?: number }>(
+        `/api/contract-payment`,
+        { method: "PATCH", body: JSON.stringify(data) },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: cpKey() }),
+  });
+}
+
 export interface EditLinkedArgs {
   meetingId?: string;
   old: { 계약일: string; 업체명: string };

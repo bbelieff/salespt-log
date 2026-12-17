@@ -37,6 +37,7 @@ import {
 } from "@/repo/company-info-archive";
 import { writeTermination } from "@/repo/contract-payment-termination";
 import { isManualContractLink, meetingIdFromLink } from "@/util/contract-link";
+import { syncMeetingMemo } from "./contract-memo-sync";
 
 /** R3-2: 04 미팅 프리미티브(meetings-write)에 게이트 판정 재료(cohort·email)를 넘기기 위해
  * spreadsheetId 단독 대신 ctx 반환 — 02 시트 경로 자체는 R3-3 소관으로 불변.
@@ -275,10 +276,18 @@ export async function patchContractPayment(
   email: string,
   cp: ContractPayment,
 ): Promise<void> {
-  const { spreadsheetId, syncDb } = await resolveSheetWithSyncDb(email);
+  const { spreadsheetId, syncDb, ctx } = await resolveSheetWithSyncDb(email);
   // 진행 4번부터는 DB 에만 저장된다 — 시트를 정본으로 읽는 옛 기수는 저장해도 다시 읽히지 않아 막는다(2026-10-31).
   if (!syncDb && (cp.추가진행?.length ?? 0) > 0) throw new Error("이 기수는 진행건을 3개까지 쓸 수 있어요");
   await updateUserFields(spreadsheetId, cp, { syncDb });
+  // 계약 메모 → 일정·계약 메모도 같은 글로(contract-memo-sync). 실패해도 계약 저장은 성공.
+  if (syncDb) {
+    try {
+      await syncMeetingMemo(ctx, cp);
+    } catch (e) {
+      console.warn("[contract-memo] 미팅 메모 맞추기 실패(계약은 저장됨):", e instanceof Error ? e.message : e);
+    }
+  }
 }
 
 /**

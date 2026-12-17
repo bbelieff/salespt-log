@@ -15,6 +15,7 @@ import { findMeetingsByDateRecord, patchMeetingRecord } from "./meetings-write";
 import { stripRescheduleMark } from "@/util/reschedule-mark";
 import { upsertCompanyInfoArchive } from "@/repo/company-info-archive";
 import { resolveCtx, resolveSheetWithSyncDb } from "./contract-payment";
+import { writeContractMemo } from "./contract-memo-sync";
 
 /**
  * 일정·계약 탭에서 계약 액션 발생 시 호출.
@@ -62,6 +63,15 @@ export async function addFromContract(
     undefined,
     true,
   );
+  // 일정·계약에서 적은 메모를 실무/수납 「계약 메모」로(contract-memo-sync). 실패해도 계약은 진행.
+  const memo = (m?.계약조건 ?? "").trim();
+  if (syncDb && memo) {
+    try {
+      await writeContractMemo(spreadsheetId, result.row, memo);
+    } catch (e) {
+      console.warn("[contract-payment] 계약 메모 싣기 실패(계약은 성공):", e instanceof Error ? e.message : e);
+    }
+  }
   // 06 업체정보 스냅샷 — 계약 고객 누적 (consultation-log §1-2).
   // R3-3 PR-2: 파일럿=06 DB 동기 정본({syncDb} 관통) → 자연키(계약ref) 멱등 upsert 라 안전 payload
   // (_cleared:false·커스텀:{} 기본 병합)로 재사용 자연키의 stale content 부활 차단. **단 warn 유지**:

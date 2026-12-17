@@ -7,13 +7,16 @@
  * 일정·계약 탭에서 계약 액션 시:
  *  - 예약 → 계약 (신규):       POST  (row 생성)
  *  - 계약 → 계약 (수임비 수정): PATCH (기존 row의 E열만 sync)
+ *  - 계약 → 계약 (메모 수정):   PATCH { 계약비고 } (기존 row의 계약 메모만 sync — contract-memo-sync)
  */
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
   addFromContract,
+  attachMeetingTerms,
   loadContractPayments,
   syncContractFee,
+  syncContractMemoFor,
 } from "@/service";
 import {
   getWritableUserEmail,
@@ -38,10 +41,17 @@ const ContractFeeBody = z.object({
   수임비: z.number().nonnegative(),
 });
 
+const ContractMemoBody = z.object({
+  계약일: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  업체명: z.string().min(1, "업체명 필수"),
+  meetingId: z.string().optional(),
+  계약비고: z.string().max(2000),
+});
+
 async function GET_handler() {
   try {
     const { email } = await requireStudentViewContext();
-    const rows = await loadContractPayments(email);
+    const rows = await attachMeetingTerms(email, await loadContractPayments(email));
     return NextResponse.json({ rows });
   } catch (e) {
     const denied = studentContextFailure(e);
@@ -96,6 +106,13 @@ async function PATCH_handler(req: NextRequest) {
       );
     }
     const body = await req.json();
+    if (body && typeof body === "object" && "계약비고" in body) {
+      const memo = ContractMemoBody.safeParse(body);
+      if (!memo.success) return NextResponse.json({ error: memo.error.message }, { status: 400 });
+      const { 계약비고, ...key } = memo.data;
+      const synced = await syncContractMemoFor(email, key, 계약비고);
+      return NextResponse.json(synced ? { ok: true, synced: true, row: synced.row } : { ok: true, synced: false });
+    }
     const parsed = ContractFeeBody.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
