@@ -33,6 +33,9 @@ import WeekFallback from "./_components/WeekFallback";
 import TopHeader from "@/components/TopHeader";
 import FirstStepTourOffer from "@/components/onboarding/FirstStepTourOffer";
 import { addDays, fmtISO, friOf, parseISO, weekIndexOf } from "./_lib/week";
+import { mondayOf, shortMD, weekName } from "./_lib/phone-deck";
+import PhoneDayDeck from "./_components/PhoneDayDeck";
+import PhoneWeekTop, { PhonePendingRow } from "./_components/PhoneWeekTop";
 import { useWeekStartSync } from "./_lib/useWeekStartSync";
 import { useMeetingActions } from "./_lib/useMeetingActions";
 import { useMeetingPatch } from "./_lib/useMeetingPatch";
@@ -46,6 +49,8 @@ import { useMobileExtras } from "./_components/board/useMobileExtras";
 import { PendingPanel } from "./_components/board/SidePanels";
 
 const TODAY_ISO = fmtISO(new Date());
+/** 월요일부터 몇째 날(0=월 … 6=일) — 폰 날짜 카드 덱의 칸 번호. */
+const dayIdx = (iso: string) => (parseISO(iso).getDay() + 6) % 7;
 
 export default function SchedulePage() {
   const deleteConfirm=useMeetingDeleteConfirm();
@@ -55,8 +60,13 @@ export default function SchedulePage() {
   const [weekStart, setWeekStart] = useState<string>(TODAY_ISO);
 
   // 보이는 7일: 금~목은 수강 주(weekStart) 그대로, 월~일은 그 안의 월요일부터. PC(1280px+)는 주간 보드.
-  const { order, setOrder, viewStart, isBoard, ready } = useBoardView(weekStart);
-  const weekQuery = useWeekMeetings(viewStart);
+  const { order, setOrder, viewStart, isBoard, isPhone, ready } = useBoardView(weekStart);
+  // 폰(767px 이하)은 달력 주(월~일) 날짜 카드 덱 — 수강 주와 따로 움직인다(2026-12-17 belie 목업 승인).
+  const [phoneMon, setPhoneMon] = useState(() => mondayOf(TODAY_ISO));
+  const [sel, setSel] = useState(() => dayIdx(TODAY_ISO));
+  const queryStart = isPhone ? phoneMon : viewStart;
+  const courseWeekFri = fmtISO(friOf(parseISO(isPhone ? phoneMon : weekStart)));
+  const weekQuery = useWeekMeetings(queryStart);
   const standing = useStandingOrg();
   const gcalBroken = useGcalImportOnMount(); // 구글에서 직접 넣은 일정 → 일반 일정(gcal-import) + 연결 풀림 여부
   const manualLink = useManualLinkPrompt(); // 같은 이름 「영업기록 없이 추가」 업체 → 연결 제안
@@ -70,7 +80,8 @@ export default function SchedulePage() {
   const [focusId, setFocusId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search), f = q.get("focus");
+    const q = new URLSearchParams(window.location.search), f = q.get("focus"), d = q.get("date");
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { setPhoneMon(mondayOf(d)); setSel(dayIdx(d)); }
     if (!f) return;
     setFocusId(f);
     if (q.get("edit") === "schedule") setEditId(f);
@@ -92,13 +103,13 @@ export default function SchedulePage() {
 
   // 미팅 저장(계약 장부 연결 포함) — 캘린더 한 달 보드와 같은 함수(./_lib/useMeetingPatch.ts, decideContractFanout).
   const handlePatch = useMeetingPatch({
-    weekStart: viewStart, setPendingId, showToast, manualLink,
+    weekStart: queryStart, setPendingId, showToast, manualLink,
     findMeeting: (id) => weekQuery.data?.daysByMeetingDate.flatMap((d) => d.meetings).find((m) => m.id === id),
   });
 
-  const mobile = useMobileExtras({ enabled: !isBoard, viewStart, courseWeekFri: fmtISO(friOf(parseISO(weekStart))), toast: showToast });
+  const mobile = useMobileExtras({ enabled: !isBoard, viewStart: queryStart, courseWeekFri, toast: showToast });
   const { handleReschedule, handleRevert, handleAddMeeting, handleDelete, handleReviveCase } =
-    useMeetingActions({ weekStart: viewStart, setPendingId, showToast, deleteConfirm });
+    useMeetingActions({ weekStart: queryStart, setPendingId, showToast, deleteConfirm });
 
   /** 2026-05-18 [2]: 주차 슬라이드 방향 — 다음 주(right) / 이전 주(left). 220ms 후 reset. */
   const [slideDir, setSlideDir] = useState<"right" | "left" | null>(null);
@@ -113,10 +124,17 @@ export default function SchedulePage() {
       setTimeout(() => setSlideDir(null), 260);
     });
 
+  // 폰 덱: 주 이동(open = 새 주에서 펼칠 날, 없으면 같은 요일).
+  const movePhoneWeek = (delta: number, open?: number) =>
+    guardedNav(() => {
+      setPhoneMon(fmtISO(addDays(parseISO(phoneMon), delta * 7)));
+      if (open !== undefined) setSel(open);
+    });
+
   // 2026-05-17 [A3]: 좌우 스와이프로 주 이동.
   const weekSwipe = useSwipe({
-    onSwipeLeft: () => moveWeek(1),
-    onSwipeRight: () => moveWeek(-1),
+    onSwipeLeft: () => (isPhone ? movePhoneWeek(1) : moveWeek(1)),
+    onSwipeRight: () => (isPhone ? movePhoneWeek(-1) : moveWeek(-1)),
   });
 
   // 날짜 클릭 스크롤 — 전 요일 sticky 헤더 아래(block:start) 정렬. scroll-mt-[280px]는 ref wrapper(아래)에 둬야 헤더 안 가림(이전 idx 분기+scroll-margin 누락 버그).
@@ -151,7 +169,12 @@ export default function SchedulePage() {
   useEffect(() => {
     if (!ready || isBoard || !weekQuery.data) return;
     const has = (id: string | null) => !!id && allMeetings.some((m) => m.id === id);
-    if (!focusOpened.current && has(focusId)) { focusOpened.current = true; setOpenId(focusId); }
+    if (!focusOpened.current && has(focusId)) {
+      focusOpened.current = true;
+      setOpenId(focusId);
+      const fm = allMeetings.find((m) => m.id === focusId);
+      if (fm) setSel(dayIdx(fm.미팅날짜)); // 폰 덱은 그 미팅 날 카드를 펼쳐 둔다
+    }
     else if (openId && !has(openId)) setOpenId(null); // 지운 미팅의 창은 닫아 둔다(되살려도 저절로 뜨지 않게)
   }, [ready, isBoard, weekQuery.data, allMeetings, focusId, openId]);
   const closeSheet = () => { setOpenId(null); setEditId(null); };
@@ -205,6 +228,61 @@ export default function SchedulePage() {
   );
   const sheetMeeting = openId ? allMeetings.find((m) => m.id === openId) : undefined;
 
+  const navStart = isPhone ? phoneMon : viewStart;
+  const pageNav = (
+    <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold text-slate-700 sm:gap-2">
+      <span aria-hidden="true" className="shrink-0 text-base leading-none">📋</span><span className="truncate">일정·계약</span>
+      <ViewSwitch view="week" className="ml-auto" onView={() => guardedNav(() => router.push(`/calendar?date=${TODAY_ISO >= navStart && TODAY_ISO <= fmtISO(addDays(parseISO(navStart), 6)) ? TODAY_ISO : fmtISO(addDays(parseISO(navStart), 3))}`))} />
+    </div>
+  );
+  const overlays = (
+    <>
+      {mobile.sheets}
+      {sheetMeeting && (
+        <BoardPopover anchor={null} onClose={closeSheet} label={`${sheetMeeting.업체명} 미팅 결과`} title={<MeetingPopHead meeting={sheetMeeting} now={new Date()} />}>
+          {meetingPop(sheetMeeting, editId === sheetMeeting.id ? "chg" : undefined)}
+        </BoardPopover>
+      )}
+      {toast && <AppToast staticNotice={staticNotice}>{toast}</AppToast>}
+      {manualLink.element}
+    </>
+  );
+
+  if (isPhone) {
+    const mon = parseISO(phoneMon);
+    const rangeOf = (off: number) => `${shortMD(addDays(mon, off * 7))} ~ ${shortMD(addDays(mon, off * 7 + 6))}`;
+    const now = new Date();
+    return (
+      <>
+        {deleteConfirm.element}
+        <GcalBrokenNotice show={gcalBroken} />
+        <TopHeader pageEmoji="📋" pageTitle="일정·계약" pageNavigation={pageNav} />
+        {/* 위 흰 판(주·7일 띠·요약)과 아래 날짜 카드 덱을 한 톤 어두운 바닥으로 가른다. */}
+        <div className="bg-slate-200/60 pb-1">
+          <PhoneWeekTop days={daysByMeetingDate} todayISO={TODAY_ISO} now={now} sel={sel} onSel={setSel}
+            title={weekName(phoneMon, TODAY_ISO)} range={rangeOf(0)} onPrevWeek={() => movePhoneWeek(-1)} onNextWeek={() => movePhoneWeek(1)}
+            summary={<SummaryBar meetings={allMeetings} />} swipe={weekSwipe} />
+          <PhonePendingRow meetings={allMeetings} now={now} onGo={(m) => setSel(dayIdx(m.미팅날짜))} />
+          <div className="mx-3 empty:hidden [&>*]:mt-2.5">
+            <FirstStepTourOffer tour="result" available={allMeetings.some((m) => m.상태 === "예약" || m.상태 === "변경")}
+              alreadyDone={allMeetings.some((m) => m.상태 === "계약" || m.상태 === "완료")} />
+          </div>
+          <div className="pt-2.5">
+            <PhoneDayDeck days={daysByMeetingDate} todayISO={TODAY_ISO} now={now} sel={sel} onSel={setSel}
+              onCross={(dir) => movePhoneWeek(dir, dir < 0 ? 6 : 0)} prevRange={rangeOf(-1)} nextRange={rangeOf(1)}
+              focusId={focusId} onOpen={(m) => setOpenId(m.id)} dayExtra={mobile.dayExtra} dayAction={mobile.dayAction}
+              dim={weekQuery.isPlaceholderData} />
+          </div>
+        </div>
+        <div className="space-y-3 px-3 pb-6 pt-3">
+          {mobile.issuesPanel}
+          <div className="flex justify-center"><DeletedMeetings /></div>
+        </div>
+        {overlays}
+      </>
+    );
+  }
+
   if (isBoard) {
     return (
       <>
@@ -228,12 +306,7 @@ export default function SchedulePage() {
       {deleteConfirm.element}
       <GcalBrokenNotice show={gcalBroken} />
       {/* 폰·태블릿 페이지 띠 오른쪽 「주 | 월」 — 「월」은 캘린더(월 보기)로, 보이는 주의 날짜를 지닌 채. */}
-      <TopHeader pageEmoji="📋" pageTitle="일정·계약" pageNavigation={
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold text-slate-700 sm:gap-2">
-          <span aria-hidden="true" className="shrink-0 text-base leading-none">📋</span><span className="truncate">일정·계약</span>
-          <ViewSwitch view="week" className="ml-auto" onView={() => guardedNav(() => router.push(`/calendar?date=${TODAY_ISO >= viewStart && TODAY_ISO <= fmtISO(addDays(parseISO(viewStart), 6)) ? TODAY_ISO : fmtISO(addDays(parseISO(viewStart), 3))}`))} />
-        </div>
-      } />
+      <TopHeader pageEmoji="📋" pageTitle="일정·계약" pageNavigation={pageNav} />
       {/* WeekHeader + SummaryBar 를 하나의 sticky 컨테이너로 묶어 drift 방지.
           (이전: 각자 sticky → top 값 추정에 의존하여 살짝 흔들림) */}
       <div data-phone-week className="sticky top-app-content z-30 bg-white shadow-sm" {...weekSwipe}>
@@ -271,16 +344,7 @@ export default function SchedulePage() {
       {/* 「삭제한 미팅」은 맨 아래로 — 첫 줄을 통째로 차지하던 것(2026-11-16 belie). */}
       <div className="flex justify-center px-4 pb-6 pt-1"><DeletedMeetings /></div>
 
-      {mobile.sheets}
-      {sheetMeeting && (
-        <BoardPopover anchor={null} onClose={closeSheet} label={`${sheetMeeting.업체명} 미팅 결과`} title={<MeetingPopHead meeting={sheetMeeting} now={new Date()} />}>
-          {meetingPop(sheetMeeting, editId === sheetMeeting.id ? "chg" : undefined)}
-        </BoardPopover>
-      )}
-      {toast && (
-        <AppToast staticNotice={staticNotice}>{toast}</AppToast>
-      )}
-      {manualLink.element}
+      {overlays}
     </>
   );
 }
