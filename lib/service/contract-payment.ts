@@ -15,6 +15,7 @@ import {
 } from "@/repo/db/read-daily";
 import { chooseDailySource, chooseWriteSource, sourceCohort, usesDbStorage } from "./daily-source";
 import { backfillMissingRows } from "./sheet-backfill";
+import { markPresenceVerified, needsPresenceCheck } from "./presence-throttle";
 import {
   clearRow,
   readAll,
@@ -70,6 +71,16 @@ export async function loadContractPayments(
   if (!usesDbStorage(user)) {
     return readAll(user.spreadsheetId);
   }
+  // 최근 10분 안에 빈틈 없음을 확인했으면 시트 확인을 건너뛴다(presence-throttle — 시트 읽기 한도).
+  const presenceKey = `contracts:${user.spreadsheetId}`;
+  if (!needsPresenceCheck(presenceKey)) {
+    try {
+      return await readContractsFromDb(user.spreadsheetId);
+    } catch (e) {
+      Sentry.captureException(e, { tags: { where: "loadContractPayments-db-read" } });
+      return readAll(user.spreadsheetId);
+    }
+  }
   const [dbRes, presenceRes] = await Promise.allSettled([
     readContractsFromDb(user.spreadsheetId),
     readFilledRowNumbers(user.spreadsheetId),
@@ -85,6 +96,7 @@ export async function loadContractPayments(
   const noGap =
     presenceRes.status === "fulfilled" &&
     [...presenceRes.value].every((row) => dbRowSet.has(row));
+  if (noGap) markPresenceVerified(presenceKey);
   if (noGap) return dbRes.value; // 빈틈 없음 확인됨 — 전체 시트 fetch 생략(BBE-248 ②)
   // 빈틈 있거나 존재확인 자체가 실패 → 기존 전체 union 폴백(안전 기본값 유지, L4 안전망 존속)
   try {

@@ -7,6 +7,7 @@
  * 동일하게 전체 union 폴백(정합성 보장은 100% 유지 — probabilistic 아님).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { _resetPresenceThrottle } from "@/service/presence-throttle";
 
 const findUserByEmail = vi.fn();
 const dbEnabled = vi.fn(() => true);
@@ -53,6 +54,7 @@ const SHEET = "sheet-1";
 const dbRow = (row: number, extra: Record<string, unknown> = {}) => ({ row, linkedMeetingId: "", ...extra });
 
 beforeEach(() => {
+  _resetPresenceThrottle(); // 10분 확인 기록이 시험 사이에 남지 않게
   findUserByEmail.mockReset().mockResolvedValue({ spreadsheetId: SHEET, cohort: "8" });
   dbEnabled.mockReset().mockReturnValue(true);
   readContractsFromDb.mockReset();
@@ -120,5 +122,25 @@ describe("loadContractPayments — 비파일럿", () => {
     expect(out).toEqual([dbRow(6)]);
     expect(readContractsFromDb).not.toHaveBeenCalled();
     expect(readFilledRowNumbers).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadContractPayments — 시트 확인은 10분에 한 번(presence-throttle, 2026-12-17 시트 읽기 한도)", () => {
+  it("빈틈 없음을 확인한 뒤 10분 안에 다시 열면 시트를 읽지 않는다", async () => {
+    readContractsFromDb.mockResolvedValue([dbRow(6)]);
+    readFilledRowNumbers.mockResolvedValue(new Set([6]));
+    await loadContractPayments("u@x.y");
+    await loadContractPayments("u@x.y");
+    expect(readFilledRowNumbers).toHaveBeenCalledTimes(1);
+    expect(readContractsFromDb).toHaveBeenCalledTimes(2);
+  });
+
+  it("빈틈을 찾은 경우엔 기록하지 않아 다음 열기도 다시 확인한다", async () => {
+    readContractsFromDb.mockResolvedValue([dbRow(6)]);
+    readFilledRowNumbers.mockResolvedValue(new Set([6, 8]));
+    readAll.mockResolvedValue([dbRow(6), dbRow(8)]);
+    await loadContractPayments("u@x.y");
+    await loadContractPayments("u@x.y");
+    expect(readFilledRowNumbers).toHaveBeenCalledTimes(2);
   });
 });
