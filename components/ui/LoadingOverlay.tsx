@@ -15,6 +15,9 @@
  */
 "use client";
 
+import { BRAND_ASSETS } from "@/config/brand";
+import { useRememberedBrand } from "./brand-memory";
+
 export default function LoadingOverlay({
   message = "불러오고 있어요",
   solid = false,
@@ -23,6 +26,9 @@ export default function LoadingOverlay({
   /** 앱 첫 로딩: 뒤 화면(회색 자리 표시)을 가리는 흰 바탕 — 안드로이드 시작 화면과 이어지게. */
   solid?: boolean;
 }) {
+  // 상시형 조직 사람은 경영일지 로고(ADR-0044) — 내 정보가 오기 전에도 뜨는 팝업이라 기기에 기억한 브랜드를 쓴다.
+  const brand = useRememberedBrand();
+  const logo = BRAND_ASSETS[brand].logo;
   return (
     <div
       role="status"
@@ -31,13 +37,13 @@ export default function LoadingOverlay({
       className="fixed inset-0 z-[400] flex items-center justify-center"
     >
       <div className={`absolute inset-0 ${solid ? "bg-white" : "lo-dim"}`} data-testid="loading-overlay-backdrop" />
-      <div className="lo-card relative flex w-auto min-w-56 max-w-sm flex-col items-center gap-4 rounded-2xl px-8 py-7">
+      <div data-brand={brand} className="lo-card relative flex w-auto min-w-56 max-w-sm flex-col items-center gap-4 rounded-2xl px-8 py-7">
         <div className="lo-ring relative h-24 w-24">
           <span className="lo-ring-spin absolute inset-0 rounded-full" aria-hidden />
           <span className="lo-orbit absolute inset-0" aria-hidden />
           <span className="lo-core absolute inset-0 flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/salespt-logo.png" alt="" className="object-contain" aria-hidden />
+            <img src={logo} alt="" className="object-contain" aria-hidden />
           </span>
         </div>
         <p key={message} className="lo-msg whitespace-nowrap text-center text-sm font-bold text-slate-800">

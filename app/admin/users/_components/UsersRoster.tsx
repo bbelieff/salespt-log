@@ -16,7 +16,7 @@ import {
   isReservedTrainee,
 } from "@/repo/users";
 import { getArchivedCohortSet } from "@/repo/cohorts";
-import { cohortGroupKey, cohortGroupCompare } from "@/types";
+import { cohortGroupKey, cohortGroupCompare, isOrgCohortLabel } from "@/types";
 import { type Trainee, type Trainer } from "@/components/auth/AdminUserPickerTypes";
 import UsersStatsFill from "./UsersStatsFill";
 
@@ -27,11 +27,13 @@ export default async function UsersRoster({
   sessionEmail: string;
   viewOnly: boolean;
 }) {
-  const [all, archivedSet, pendingTrainees] = await Promise.all([
+  const [allUsers, archivedSet, pendingTrainees] = await Promise.all([
     listDistinctUsers(),
     getArchivedCohortSet(),
     listPendingTrainees(),
   ]);
+  // 상시형 조직(ADR-0044) 사람은 마스터 관리자만 본다 — 관리부서(보기 전용)는 세일즈PT 명단 그대로.
+  const all = viewOnly ? allUsers.filter((u) => !isOrgCohortLabel(u.cohort)) : allUsers;
   // 정식 trainee 만 (admin 승인 완료, status=active).
   // pending 은 별도 섹션에서만 처리하므로 정규 그룹에서 제외.
   const activeApprovedTrainees = all.filter(

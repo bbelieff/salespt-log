@@ -4,6 +4,7 @@
  * SSOT: data-model.md · ADR-0007/0014.
  */
 import { z } from "zod";
+import { isOrgCohortLabel } from "./org-cohort";
 
 // ── 사용자 — 마스터 레지스트리 ─────────────────────────────────
 export const User = z.object({
@@ -81,11 +82,12 @@ export function cohortGroupCompare(a: string, b: string): number {
   return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
 }
 
-/** 그룹키 → 상위 카테고리. A시즌-0기=테스트(테스터), A시즌-N기=아레나, 그 외 숫자=수강생.
- *  날짜 추측 없이 라벨의 'A' 접두만으로 결정(admin-cohort-category-boxes). */
-export function cohortCategory(groupKey: string): "수강생" | "아레나" | "테스트" {
+/** 그룹키 → 상위 카테고리. A시즌-0기=테스트(테스터), A시즌-N기=아레나, 「이름(조직)」=조직(ADR-0044), 그 외 숫자=수강생.
+ *  날짜 추측 없이 라벨 모양만으로 결정(admin-cohort-category-boxes). */
+export function cohortCategory(groupKey: string): "수강생" | "아레나" | "조직" | "테스트" {
+  if (isOrgCohortLabel(groupKey)) return "조직";
   if (/^A\d+-0$/.test(groupKey)) return "테스트";
   if (/^A\d+-/.test(groupKey)) return "아레나";
   return "수강생";
 }
-export const COHORT_CATEGORY_ORDER = ["수강생", "아레나", "테스트"] as const;
+export const COHORT_CATEGORY_ORDER = ["수강생", "아레나", "조직", "테스트"] as const;

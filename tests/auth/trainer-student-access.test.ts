@@ -80,3 +80,10 @@ it.each(["spreadsheetId", "cohort", "courseStart"] as const)("exact targetRef re
   expect(await canAccessManagedStudent(email, { ...selected, [field]: "different" }, "write")).toBe(false);
   expect(m.query).toHaveBeenCalledTimes(1);
 });
+it("상시형 조직 사람은 수석 트레이너도 열 수 없다(ADR-0044)", async () => {
+  const f = facts("senior");
+  f.students[0]!.cohort = "한빛영업(조직)"; f.students[0]!.cohort_label = "한빛영업(조직)";
+  f.cohorts.push({ label: "한빛영업(조직)", status: "active", type: "cohort" });
+  m.query.mockResolvedValue({ rows: [f] });
+  for (const op of ["read", "write"] as const) expect(await canAccessManagedStudent(email, target, op)).toBe(false);
+});

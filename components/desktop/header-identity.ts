@@ -5,6 +5,7 @@
  * 사이드탭의 로고를 누르면 TopHeader 의 계정 메뉴를 그 로고 아래에 연다(openAccountMenu).
  */
 import { useSyncExternalStore } from "react";
+import type { Brand } from "@/types";
 
 export interface HeaderIdentity {
   /** 「12기 김재원 대표님」 */
@@ -13,6 +14,8 @@ export interface HeaderIdentity {
   sheetHref: string | null;
   /** 새소식 점의 읽기 이름. null = 점 없음. 점은 새소식 한 가지 뜻만(2026-12-06 목업 — 배지는 계정 메뉴 안, 사서함은 숫자). */
   dotLabel: string | null;
+  /** 이 사람 화면의 로고(ADR-0044). 내 정보가 오기 전엔 없음 — 사이드탭이 기기에 기억한 값을 쓴다. */
+  brand?: Brand;
 }
 
 const EMPTY: HeaderIdentity = { display: "", sheetHref: null, dotLabel: null };
@@ -20,7 +23,7 @@ let current: HeaderIdentity = EMPTY;
 const listeners = new Set<() => void>();
 
 export function setHeaderIdentity(next: HeaderIdentity) {
-  if (current.display === next.display && current.sheetHref === next.sheetHref && current.dotLabel === next.dotLabel) return;
+  if (current.display === next.display && current.sheetHref === next.sheetHref && current.dotLabel === next.dotLabel && current.brand === next.brand) return;
   current = next;
   listeners.forEach((l) => l());
 }

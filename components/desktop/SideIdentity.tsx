@@ -9,9 +9,13 @@
 import { useRef } from "react";
 import { openAccountMenu, useHeaderIdentity } from "./header-identity";
 import { setMobileNavOpen } from "./mobile-nav";
+import { BRAND_ASSETS } from "@/config/brand";
+import { useRememberedBrand } from "../ui/brand-memory";
 
 export default function SideIdentity({ compact }: { compact: boolean }) {
   const id = useHeaderIdentity();
+  const remembered = useRememberedBrand();
+  const brand = BRAND_ASSETS[id.brand ?? remembered]; // ADR-0044 — 내 정보 전에는 기기에 기억한 브랜드
   const btnRef = useRef<HTMLButtonElement>(null);
   const open = () => {
     const r = btnRef.current?.getBoundingClientRect();
@@ -24,10 +28,10 @@ export default function SideIdentity({ compact }: { compact: boolean }) {
       <button ref={btnRef} type="button" onClick={open} aria-label="계정 메뉴 열기" title="계정 메뉴" className="relative flex shrink-0 items-center rounded-lg p-1 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500">
         {compact ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src="/icons/mark.svg" alt="세일즈PT" className="h-7 w-7 rounded-lg" />
+          <img src={brand.mark} alt={brand.alt} className="h-7 w-7 rounded-lg" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src="/salespt-logo.png" alt="세일즈PT" className="h-4 w-auto" />
+          <img src={brand.logo} alt={brand.alt} className="h-4 w-auto" />
         )}
         {compact && id.dotLabel && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-red" aria-label={id.dotLabel} />}
       </button>
