@@ -13,6 +13,7 @@ import { CH_DOT, LAYER_DOT, ST_BLOCK, type Layers } from "./board-style";
 
 type Open = (rect: DOMRect) => void;
 interface Props {
+  createdId?: string | null;
   days: string[]; meetings: Meeting[]; todos: Todo[]; memos: Record<string, string>; memoReady: boolean;
   layers: Layers; todayISO: string; now: Date; openKey: string | null;
   /** 월~일 보기에서 수강 주차가 바뀌는 칸·첫 칸에 붙이는 「수강 N주」(없으면 안 붙임). */
@@ -94,8 +95,8 @@ export default function WeekGrid(p: Props) {
           <div key={d} title="빈 곳을 눌러 종일 일정 만들기" onClick={(e) => { if (e.target === e.currentTarget) p.onCreate(d, null, rectOf(e)); }}
             className={`flex min-w-0 cursor-cell flex-col gap-0.5 border-b border-slate-900/[0.12] p-1 hover:bg-teal-500/[0.05]${sepAt(i)}${todayCls(d)}`}>
             {allDay.map((t) => (
-              <button key={t.id} type="button" onClick={(e) => p.onTodo(t, rectOf(e))} title={t.type === "일반" ? t.제목 : `${t.업체명} · ${t.제목}`}
-                className={`flex h-5 min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-px-12 font-semibold text-white ${t.type === "일반" ? "bg-teal-600 hover:bg-teal-700" : "bg-slate-700"} ${t.완료여부 ? "opacity-50 line-through" : ""}`}>
+              <button key={t.id} data-new-event={p.createdId === t.id || undefined} type="button" onClick={(e) => p.onTodo(t, rectOf(e))} title={t.type === "일반" ? t.제목 : `${t.업체명} · ${t.제목}`}
+                className={`relative flex h-5 min-w-0 items-center gap-1 rounded-md px-1.5 text-left text-px-12 font-semibold text-white ${t.type === "일반" ? "bg-teal-600 hover:bg-teal-700" : "bg-slate-700"} ${t.완료여부 ? "opacity-50 line-through" : ""}`}>
                 <TodoTypeGlyph type={t.type} className="h-3 w-3 shrink-0" /><span className="truncate">{t.type === "일반" ? t.제목 : <><b className="font-extrabold">{t.업체명}</b> {t.제목}</>}</span>
               </button>
             ))}
@@ -156,7 +157,7 @@ function DayColumn({ date, p, sep, today }: { date: string; index: number; p: Pr
         if (item.kind === "e") {
           const t = item.t;
           return (
-            <button key={t.id} type="button" style={style} title={t.제목} onClick={(e) => p.onTodo(t, rectOf(e))} aria-label={`일반 일정 ${t.제목} ${t.예정시각}`}
+            <button key={t.id} data-new-event={p.createdId === t.id || undefined} type="button" style={style} title={t.제목} onClick={(e) => p.onTodo(t, rectOf(e))} aria-label={`일반 일정 ${t.제목} ${t.예정시각}`}
               className={`wb-block wb-mt${laneCls} absolute z-[2] overflow-hidden rounded-[9px] border border-l-[3px] border-teal-300 border-l-teal-600 bg-teal-50/70 ${p.openKey === `t:${t.id}` ? "ring-2 ring-teal-500" : p.openKey ? "opacity-40" : ""}`}>
               <span className="wb-mt-nm"><span className="truncate">{t.제목}</span></span>
               <span className="wb-mt-tm text-teal-800">{t.예정시각}</span>

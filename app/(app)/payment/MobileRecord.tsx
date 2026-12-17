@@ -5,6 +5,7 @@ import type { CompanyWorkItem } from "./_lib/company-work-view";
 import type { InstitutionWorkItem } from "./_lib/institution-view";
 import { todoSlotOf } from "@/lib/analytics/todo-slot";
 import { normalizeContractRef } from "@/util/contract-ref";
+import { firstOnPhone } from "@/components/ui/motion-once";
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   Building2,
@@ -58,6 +59,8 @@ export default function MobileRecord({ companies, todos, save, full, summary, lo
     [summaryOpen, setSummaryOpen] = useState(false),
     [saved, setSaved] = useState<Receipt | null>(null),
     [refresh, setRefresh] = useState(0);
+  const [turned, setTurned] = useState(false);
+  const [first, setFirst] = useState(false);
   const pos = useRef(0),
     backId = useRef(""),
     [initial, setInitial] = useState("");
@@ -117,6 +120,7 @@ export default function MobileRecord({ companies, todos, save, full, summary, lo
     if (!keep) pos.current = window.scrollY;
     onEditing(true);
     backId.current = w.key;
+    setTurned(keep);
     const keys = keep && sel ? sel.queue : shown.map((x) => x.key),
       idx = keys.indexOf(w.key);
     setInitial("");
@@ -148,7 +152,7 @@ export default function MobileRecord({ companies, todos, save, full, summary, lo
             업체 상세 <ArrowUpRight />
           </button>
         </div>
-        <article className="identity">
+        <article key={here.key} className="identity" data-record-open={turned ? "next" : "list"}>
           <h1>{here.company}</h1>
           <div>
             {here.institution || "기관 미등록"}
@@ -159,7 +163,10 @@ export default function MobileRecord({ companies, todos, save, full, summary, lo
         {!current && <p role="alert">계약 정보가 바뀌었어요. 목록에서 업체를 다시 확인해 주세요.</p>}
         {saved ? (
           <div className="result" role="status">
-            <div className="success">
+            <div className="success" data-record-saved={first ? "first" : "repeat"}>
+              {first && <span aria-hidden className="motion-drops">
+                {Array.from({ length: 14 }, (_, i) => <i key={i} style={{ rotate: i * 360 / 14 + "deg" }} />)}
+              </span>}
               <Check size={25} strokeWidth={3} />
             </div>
             <h2 tabIndex={-1} ref={(e) => e?.focus({ preventScroll: true })}>
@@ -228,6 +235,7 @@ export default function MobileRecord({ companies, todos, save, full, summary, lo
             initial={initial}
             save={save}
             complete={(r) => {
+              setFirst(firstOnPhone("record"));
               setSaved(r);
               window.scrollTo(0, 0);
             }}

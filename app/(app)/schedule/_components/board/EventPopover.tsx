@@ -13,8 +13,8 @@ import BoardPopover from "./BoardPopover";
 
 const INPUT = "h-10 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-violet-500 focus:outline-none";
 
-export default function EventPopover({ date, time, anchor, onClose, onSaved }: {
-  date: string; time: string | null; anchor: DOMRect | null; onClose: () => void; onSaved: (msg: string) => void;
+export default function EventPopover({ date, time, anchor, onClose, onSaved, onCreated }: {
+  date: string; time: string | null; anchor: DOMRect | null; onClose: () => void; onSaved: (msg: string) => void; onCreated?: (id: string) => void;
 }) {
   const create = useCreateTodo();
   const [title, setTitle] = useState("");
@@ -30,10 +30,11 @@ export default function EventPopover({ date, time, anchor, onClose, onSaved }: {
     if (!allDay && end && end <= s) return setError("끝나는 시각은 시작보다 늦게 골라 주세요.");
     setError("");
     try {
-      await create.mutateAsync({
+      const result = await create.mutateAsync({
         contractRef: "", institutionRef: "", 업체명: "", type: "일반", 분류: "기타", 제목: title.trim(),
         예정일자: date, 예정시각: allDay ? "" : s, 종료시각: allDay ? "" : end, 장소: "", 상세: memo.trim(), showOnCalendar: true, operationId: newTodoOperationId(),
       });
+      if (result.todo?.id) onCreated?.(result.todo.id);
       onSaved(`✓ ${allDay ? "종일 " : ""}일정 「${title.trim()}」 만들었어요`);
       onClose();
     } catch {

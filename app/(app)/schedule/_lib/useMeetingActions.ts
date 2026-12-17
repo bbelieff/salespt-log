@@ -17,7 +17,7 @@ function uuid(): string {
 export function useMeetingActions({ weekStart, setPendingId, showToast, deleteConfirm }: {
   weekStart: string;
   setPendingId: (id: string | null) => void;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, quiet?: boolean) => void;
   deleteConfirm: ReturnType<typeof useMeetingDeleteConfirm>;
 }) {
   const patchMeeting = usePatchMeeting();
@@ -180,7 +180,7 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
       });
       showToast(hasContract ? `✓ ${meeting.업체명} 미팅과 실무/수납 계약을 지웠어요` : `✓ ${meeting.업체명} 미팅을 지웠어요`);
     } catch {
-      showToast("지우지 못했어요. 잠시 뒤 다시 해 주세요.");
+      showToast("지우지 못했어요. 잠시 뒤 다시 해 주세요.", true);
     } finally {
       setPendingId(null);
     }
@@ -202,7 +202,7 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
       });
       showToast("✓ 추가 미팅을 지웠어요");
     } catch {
-      showToast("지우지 못했어요. 잠시 뒤 다시 해 주세요.");
+      showToast("지우지 못했어요. 잠시 뒤 다시 해 주세요.", true);
     } finally {
       setPendingId(null);
     }

@@ -71,6 +71,7 @@ export default function SchedulePage() {
   const gcalBroken = useGcalImportOnMount(); // 구글에서 직접 넣은 일정 → 일반 일정(gcal-import) + 연결 풀림 여부
   const manualLink = useManualLinkPrompt(); // 같은 이름 「영업기록 없이 추가」 업체 → 연결 제안
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [staticNotice, setStaticNotice] = useState(false);
   const [toast, setToast] = useState("");
   const dayRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -94,7 +95,8 @@ export default function SchedulePage() {
     TODAY_ISO,
   );
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, quiet = false) => {
+    setStaticNotice(quiet);
     setToast(msg);
     setTimeout(() => setToast(""), 2200);
   };
@@ -241,7 +243,7 @@ export default function SchedulePage() {
           {meetingPop(sheetMeeting, editId === sheetMeeting.id ? "chg" : undefined)}
         </BoardPopover>
       )}
-      {toast && <AppToast>{toast}</AppToast>}
+      {toast && <AppToast staticNotice={staticNotice}>{toast}</AppToast>}
       {manualLink.element}
     </>
   );
@@ -292,7 +294,7 @@ export default function SchedulePage() {
           onToday={() => guardedNav(() => setWeekStart(fmtISO(friOf(parseISO(TODAY_ISO)))))}
           onMonth={(date) => guardedNav(() => router.push(`/calendar?date=${date}`))}
           renderMeeting={(m) => meetingPop(m)} />
-        {toast && <AppToast>{toast}</AppToast>}
+        {toast && <AppToast staticNotice={staticNotice}>{toast}</AppToast>}
         {manualLink.element}
         <GcalBrokenNotice show={gcalBroken} />
       </>

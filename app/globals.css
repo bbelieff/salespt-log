@@ -1204,3 +1204,11 @@ body {
 
 }
 
+/* 모바일 주 메뉴 서랍은 가로 이동을 유지하며 위쪽을 축으로 펼친다. */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .desktop-shell .desktop-nav[data-open="true"] {
+    transform-origin: top;
+    animation: motion-drawer .26s ease-out;
+  }
+  @keyframes motion-drawer { from { rotate: x -9deg; } 70% { rotate: x 1deg; } }
+}

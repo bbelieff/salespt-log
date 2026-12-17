@@ -35,6 +35,12 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
   onMonth?: (date: string) => void;
 }) {
   const [layers, setLayers] = useState<Layers>({ meet: true, todo: true, event: true });
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!createdId) return;
+    const timer = window.setTimeout(() => setCreatedId(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [createdId]);
   const [opened, setOpened] = useState<Opened | null>(null);
   const focused = useRef(false);
   useEffect(() => {
@@ -92,7 +98,7 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
         {extra}
       </div>
       <div className="wb-glass min-h-0 min-w-0 overflow-hidden">
-        <WeekGrid days={days} meetings={meetings} todos={todos} memos={notes.data?.memos ?? {}} memoReady={notesReady} layers={layers}
+        <WeekGrid createdId={createdId} days={days} meetings={meetings} todos={todos} memos={notes.data?.memos ?? {}} memoReady={notesReady} layers={layers}
           todayISO={todayISO} now={now} openKey={opened && opened.kind !== "new" ? `${opened.kind}:${opened.id}` : null}
           courseTag={courseTag} courseBoundary={boundary} weekSep={order === "fri" ? 3 : -1} onMemo={saveMemo}
           onMeeting={(m, rect) => setOpened({ kind: "m", id: m.id, rect })} onTodo={(t, rect) => setOpened({ kind: "t", id: t.id, rect })}
@@ -106,7 +112,7 @@ export default function WeekBoard({ courseWeekFri, viewStart, courseStart, order
       {openTodo && opened?.kind === "t" && (isGeneralEvent(openTodo)
         ? <EventViewPopover key={openTodo.id} todo={openTodo} anchor={opened.rect} onClose={close} onSaved={toast} />
         : <TodoPopover todo={openTodo} anchor={opened.rect} onClose={close} onSaved={toast} />)}
-      {opened?.kind === "new" && <EventPopover key={`${opened.date}${opened.time}`} date={opened.date} time={opened.time} anchor={opened.rect} onClose={close} onSaved={toast} />}
+      {opened?.kind === "new" && <EventPopover onCreated={setCreatedId} key={`${opened.date}${opened.time}`} date={opened.date} time={opened.time} anchor={opened.rect} onClose={close} onSaved={toast} />}
     </div>
   );
 }

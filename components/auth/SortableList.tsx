@@ -25,7 +25,9 @@
  */
 "use client";
 
+import { snapDrop } from "@/components/ui/click-motion";
 import {
+  useRef,
   useEffect,
   useState,
   type CSSProperties,
@@ -77,6 +79,7 @@ export default function SortableList<T>({
   /** 강제 비활성 (viewOnly 등). */
   disabled?: boolean;
 }) {
+  const dragged = useRef<HTMLElement | null>(null);
   const [order, setOrder] = useState<T[]>(items);
 
   // 서버 fetch 새 결과 들어오면 (router.refresh) local state 재초기화.
@@ -102,6 +105,7 @@ export default function SortableList<T>({
     if (oldIndex < 0 || newIndex < 0) return;
     const next = arrayMove(order, oldIndex, newIndex);
     setOrder(next); // optimistic
+    snapDrop(dragged.current, newIndex - oldIndex);
     void onReorder?.(next.map(getId));
   }
 
@@ -114,6 +118,10 @@ export default function SortableList<T>({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      onDragStart={({ activatorEvent }) => {
+        const el = activatorEvent.target;
+        dragged.current = el instanceof Element ? el.closest<HTMLElement>("[data-reorder-item]") : null;
+      }}
       onDragEnd={handleDragEnd}
     >
       <SortableContext
@@ -151,7 +159,7 @@ function SortableItem<T>({
     isDragging,
   } = useSortable({ id });
   const handle: DragHandle = {
-    ref: setNodeRef,
+    ref: (node) => { if (node) node.dataset.reorderItem = ""; setNodeRef(node); },
     style: {
       transform: CSS.Translate.toString(transform),
       transition,

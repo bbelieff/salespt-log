@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { turnDate } from "@/components/ui/click-motion";
 import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
 import { DbSheetLeadInput, dbSheetResultLabel, isDbSheetFollowUpResult, type DbSheetLead, type DbSheetManualStage } from "@/types/db-sheet";
 import { DATE_PICKS, formatPhone, shiftISODate } from "@/lib/analytics/db-import/model";
@@ -139,7 +140,7 @@ function LeadContactPanel({ lead, pending, onSave, drafts }: { drafts: Map<strin
       {showsNext && <div className="wb-fld">
         <span className="tz-lead-nexthead">다음 연락일
           <span className="tz-lead-picks" role="group" aria-label="다음 연락일 바로 넣기">
-            {DATE_PICKS.next.map(([text, shift]) => { const iso = shiftISODate(today, shift); return <button key={text} type="button" aria-pressed={next === iso} onClick={() => setNext(iso)}>{text}</button>; })}
+            {DATE_PICKS.next.map(([text, shift]) => { const iso = shiftISODate(today, shift); return <button key={text} type="button" aria-pressed={next === iso} onClick={(event) => { if (next !== iso) turnDate(event.currentTarget.closest(".tz-lead")); setNext(iso); }}>{text}</button>; })}
           </span>
         </span>
         <DateInputCustom value={next} min={today} onChange={setNext} ariaLabel="다음 연락일" compact className="wb-date" />

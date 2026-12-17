@@ -2104,3 +2104,10 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 - `McpConsentForm` — 실제 `/oauth/authorize` 에서 `McpConsent` 를 감싸 [연결 허용]·[취소]를 같은 사이트 POST(`/api/oauth/authorize`)로 보낸다. `McpConnectionsPanel` — `/settings/connections` 에서 `useMcpConnections`·`useDisconnectMcp`(`lib/query/mcp-hooks.ts`)를 `McpConnections` 에 잇는다. 메뉴 이름은 「AI 비서」(2026-12-16) — 사이드탭(폰 ☰ 서랍 포함) 주간목표 아래 + 헤더 계정 메뉴, 둘 다 스위치가 켜진 사람에게만. 화면 순서: 연결된 앱 → 「이렇게 말해 보세요」(물어보기·기록하기·고치기 예시 문장 + Claude 바로가기 메뉴 3종) → 새 앱 연결.
 - `McpAuthError` — 동의 화면을 열 수 없을 때(등록 안 된 앱·돌아갈 주소 불일치·아직 안 열린 계정) 앱으로 돌려보내지 않고 멈추는 카드: 경영일지 타일 · 제목 · 한 줄 · [경영일지로 가기].
 - 목업: `node tests/browser/mcp-connector-live/server.mjs` `?s=consent|consent-busy|consent-error|denied|list|empty|off|chat`.
+
+### 클릭 피드백 v5.1 (2026-12-17)
+
+- DesktopNav의 NavSymbol은 선택된 업무 아이콘 안에서만 재생한다. PC 실무·수납은 승인된 업체 변경 뒤 목록 번호와 상세 제목을 연결한다. 진행률·수납 가능 조건과 금액은 원래 상태를 그대로 쓴다.
+- TopHeader는 같은 탭에서 Google 로그인 시도 뒤 인증된 헤더에 도달할 때만 현재 로고를 강조한다. LoginScene에서 인증 요청·이동은 기다리지 않는다. 첫 성공과 실무 진행건의 첫 저장은 각각 브라우저별 1회이고 저장소가 차단되면 생략한다.
+- QueryDots는 대시보드·실무·일정·DB의 PC 조회가 지연될 때 점 세 개를 표시한다. LoadingOverlay의 전경 저장 표시는 유지한다. AppToast의 staticNotice는 PC 삭제 및 저장 거절 사유를 움직이지 않고 표시한다. SortableList와 채널 정렬은 순서가 바뀌었을 때만 반동이 있다.
+- 동작 줄이기에서는 추가 움직임을 생략한다. [배치와 동작 범위](../plans/completed/approved-motion-v51.md).
