@@ -77,6 +77,18 @@ export function ImportDialog({rows,onClose,onApply,onExisting,onListTrash,onDire
  // 공통 필수값 → 행별 확인 → 중복 순으로 첫 조치 안내.
  const lack=(f:(r:Row)=>boolean)=>selected.filter(x=>f(corrected(x))).length;
  const lackChannel=lack(r=>!validChannel(r.channel)),lackSupplier=lack(r=>!r.supplier.trim()),lackDate=lack(r=>!validDate(r.date));
+ // 전체 후보 목록은 이름순이다. 현재 DB의 유입일을 기준으로 최근 두 곳만 고른다.
+ const needsSupplier=lackSupplier>0;
+ const recentSuppliers=React.useMemo(()=>{
+  if(!needsSupplier)return [];
+  const names=new Set<string>();
+  for(const row of [...rows].sort((a,b)=>b.date.localeCompare(a.date))){
+   const name=row.supplier.trim();
+   if(name)names.add(name);
+   if(names.size===2)break;
+  }
+  return [...names];
+ },[needsSupplier,rows]);
  const rowPending=(x:Item)=>x.questions.length>0||missing(x),reviewCount=selected.filter(x=>x.questions.length||(missing(x)&&!isDuplicate(x))).length,dupCount=selected.filter(isDuplicate).length;
  const spot:''|'common'|'review'|'dup'=!review||connectOnlyMode()?'':lackChannel||lackSupplier||lackDate?'common':reviewCount?'review':dupCount?'dup':'';
  function connectOnlyMode(){return !!review&&!!sheetUrl&&!linked&&follow&&!selected.length;}
@@ -122,7 +134,16 @@ export function ImportDialog({rows,onClose,onApply,onExisting,onListTrash,onDire
 {onDirect&&<button type="button" className="sheet-btn ai-direct" disabled={busy} onClick={onDirect}><PenLine size={16} aria-hidden="true"/>직접 입력</button>}</>:<>
    <div className="ai-source-bar"><span><FileSpreadsheet size={15}/>{filename}</span><span className="ai-neutral">{review.header?'제목행 인식':'첫 고객부터 모두 유지'}</span><button className="sheet-text-btn" aria-expanded={rawOpen} onClick={()=>setRawOpen(!rawOpen)}>원문·열 설정 <DisclosureChevron open={rawOpen} /></button><button className="sheet-text-btn" onClick={()=>setReview(null)}><ArrowLeft size={13}/>다시 가져오기</button></div>
    {rawOpen&&<section className="ai-raw"><label>첫 줄<select aria-label="첫 줄 처리" className="sheet-input" value={review.header?'yes':'no'} onChange={e=>run(text,filename,e.target.value as 'yes'|'no')}><option value="no">고객 정보 · 포함</option><option value="yes">제목행 · 제외</option></select></label><pre>{text}</pre>{review.tabular&&<div className="ai-column-rules">{review.headings.map((h,i)=><label key={i}>{h}<select className="sheet-input" aria-label={`${i+1}열 연결`} value={rules[i]||''} onChange={e=>{const next={...rules};if(e.target.value)next[i]=e.target.value as ImportField|'keep';else delete next[i];try{setReview(analyze(text,review.header?'yes':'no',next));setRules(next);setError('');}catch(err){setError((err as Error).message);}}}><option value="">자동 인식</option><option value="keep">원문에 보관</option>{importFields.map(f=><option key={f.key} value={f.key}>{f.label}</option>)}</select></label>)}</div>}</section>}
-   <div role="group" aria-labelledby="db-common-title" ref={el=>{if(spot==='common')spotRef.current=el;}} className={`ai-common${spot==='common'?' ai-spot':''}`}><h3 id="db-common-title">공통 정보</h3><div className="ai-common-fields"><label className={lackChannel?'need':''}><span>수집 경로{lackChannel?<b>필수</b>:null}</span><select aria-label="가져오기 유형" className="sheet-input" value={channel} onChange={e=>setChannel(e.target.value)}><option value="">{lackChannel?'골라 주세요':'원문 유형 유지'}</option>{CHANNEL_ORDER.map(x=><option key={x}>{x}</option>)}</select></label><label className={lackSupplier?'need':''}><span>공급처{lackSupplier?<b>필수</b>:null}</span><SupplierInput aria-label="가져오기 공급처" className="sheet-input" value={supplier} onValueChange={setSupplier}/></label><label className={lackDate?'need':''}><span>유입일{lackDate?<b>필수</b>:null}</span><DateInputCustom compact clearable ariaLabel="빈 유입일 채우기" className="sheet-input" value={date} onChange={setDate}/></label></div></div>
+   <div role="group" aria-labelledby="db-common-title" ref={el=>{if(spot==='common')spotRef.current=el;}} className={`ai-common${spot==='common'?' ai-spot':''}`}><h3 id="db-common-title">공통 정보</h3><div className="ai-common-fields"><label className={lackChannel?'need':''}><span>수집 경로{lackChannel?<b>필수</b>:null}</span><select aria-label="가져오기 유형" className="sheet-input" value={channel} onChange={e=>setChannel(e.target.value)}><option value="">{lackChannel?'골라 주세요':'원문 유형 유지'}</option>{CHANNEL_ORDER.map(x=><option key={x}>{x}</option>)}</select></label><label className={lackSupplier?'need':''}><span>공급처{lackSupplier?<b>필수</b>:null}</span><SupplierInput aria-label="가져오기 공급처" className="sheet-input" value={supplier} onValueChange={setSupplier}/></label><label className={lackDate?'need':''}><span>유입일{lackDate?<b>필수</b>:null}</span><DateInputCustom compact clearable ariaLabel="빈 유입일 채우기" className="sheet-input" value={date} onChange={setDate}/></label>
+    {recentSuppliers.length>0&&<div className="ai-recent-suppliers" role="group" aria-label="최근에 쓴 공급처">
+     <span>최근에 쓴 공급처</span>
+     {recentSuppliers.map(name=><button type="button" key={name} disabled={busy} onClick={e=>{
+      const dialog=e.currentTarget.closest('.adaptive-dialog');
+      setSupplier(name);
+      if(e.detail===0)requestAnimationFrame(()=>dialog?.querySelector<HTMLElement>('.ai-footer .ai-go-spot, .ai-footer .primary:enabled')?.focus({preventScroll:true}));
+     }}>{name}</button>)}
+    </div>}
+   </div></div>
    <div className="ai-summary"><strong>{knownCount?`새 DB ${items.length-knownCount}건`:`고객 정보 ${items.length}건`}</strong>{knownCount>0&&<span className="ai-neutral">이미 있는 {knownCount}건 제외 <button className="sheet-text-btn" aria-pressed={showKnown} onClick={()=>setShowKnown(!showKnown)}>{showKnown?'숨기기':'보기'}</button></span>}<span role="status" className="db-ready" aria-atomic="true">{!selected.length?(!connectOnly&&visible.length>0?'추가할 고객을 선택해 주세요.':''):!blocked?<span className="ai-good"><Check size={14} aria-hidden="true"/>{selected.length===visible.length?'모두 확인됨':'선택한 고객 확인 완료'}</span>:null}</span>{duplicates.length>0&&spot!=='dup'&&<span className="ai-warning">중복 의심 {duplicates.length}건</span>}{(items.length>1||only)&&<button type="button" aria-pressed={only} className={`ai-only ${only?'on':''}`} onClick={()=>setOnly(!only)}><Search size={13}/>확인 필요한 항목만</button>}</div>
    {pendingRules&&<details className="ai-raw ai-saved-rules"><summary>기억한 열 연결 확인</summary><p>제목행이 없어 열 순서가 바뀌었을 수 있어요. 이번 값과 맞는지 확인하세요.</p><ul>{Object.entries(pendingRules).map(([column,field])=><li key={column}>{Number(column)+1}열 → {field==='keep'?'원문 보관':importFields.find(f=>f.key===field)?.label}: <strong>{review.items[0]?.raw[Number(column)]||'빈칸'}</strong></li>)}</ul><button className="sheet-btn" onClick={()=>{try{const next=analyze(text,'no',pendingRules);next.items=next.items.map((item,i)=>({...item,selected:!duplicate(item.lead,past)&&!duplicate(item.lead,next.items.slice(0,i).map(v=>v.lead))}));setReview(next);setRules(pendingRules);setPendingRules(null);setLearned(true);setError('');}catch(e){setError((e as Error).message);}}}>이 연결로 배치</button><button className="sheet-text-btn" onClick={()=>{setPendingRules(null);removeImportRules(accountKey,review.signature);}}>기억한 연결 지우기</button></details>}
    {learned&&<p className="ai-learned"><Check size={14}/>기억한 양식을 적용했어요 <button onClick={()=>{removeImportRules(accountKey,review.signature);run(text,filename,review.header?'yes':'no');}}>사용 안 함</button></p>}
