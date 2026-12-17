@@ -50,7 +50,7 @@ export async function todayBrief(email: string, input: z.output<typeof TodayBrie
     loadDbSheet(ctx), listAllMeetingsRecord(await meetingCtx(email)), listAllTodos(email),
   ]);
   const callBack = leads.filter((l) => l.next && l.next <= date).sort((a, b) => a.next.localeCompare(b.next));
-  const open = todos.filter((t) => !t.완료여부 && t.기록종류 !== "history" && t.예정일자 <= date)
+  const open = todos.filter((t) => !t.완료여부 && t.기록종류 !== "history" && !!t.예정일자 && t.예정일자 <= date)
     .sort((a, b) => a.예정일자.localeCompare(b.예정일자) || a.예정시각.localeCompare(b.예정시각));
   return {
     ok: true,

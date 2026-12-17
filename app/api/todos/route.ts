@@ -12,6 +12,7 @@ import {
   requireStudentViewContext,
   StudentViewContextError,
 } from "@/auth/identity";
+import { validTodoSchedule } from "@/types/todo";
 import { TodoRecordKind, TodoType } from "@/types";
 import { withApiTiming } from "@/lib/analytics/api-timing";
 
@@ -23,7 +24,7 @@ const CreateBody = z.object({
   type: TodoType.default("기타"),
   분류: z.string().default(""), // 일반이벤트 카테고리 "기존"|"기타"
   제목: z.string().min(1, "제목 필수"),
-  예정일자: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  예정일자: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").or(z.literal("")),
   예정시각: z
     .string()
     .regex(/^\d{2}:\d{2}$/, "HH:MM")
@@ -42,7 +43,7 @@ const CreateBody = z.object({
   // 커밋 후 응답 유실 재시도·동시 같은 키를 정확히 1행으로 수렴시킨다.
   // 없으면 기존 동작(서버 발행 id) — 하위 호환.
   operationId: z.string().uuid().optional(),
-}).refine((d) => d.type === "일반" || d.contractRef.trim() !== "", {
+}).refine(validTodoSchedule, {message: "일정 미정은 진행건의 할 일에만 쓸 수 있어요."}).refine((d) => d.type === "일반" || d.contractRef.trim() !== "", {
   message: "contractRef 필수 (일반이벤트 제외)",
 });
 

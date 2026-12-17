@@ -81,7 +81,7 @@ export default function MobileRecord({ companies, todos, save, full, summary, lo
         hist = indexed.get(normalizeContractRef(contractRef(cp.계약일, cp.업체명))) ?? [];
       const todo = hist
         .filter((t) => todoSlotOf(cp, t).slot === w.slot)
-        .sort((a, b) => a.예정일자.localeCompare(b.예정일자))[0];
+        .sort((a, b) => Number(!a.예정일자) - Number(!b.예정일자) || a.예정일자.localeCompare(b.예정일자))[0];
       const long = companyStage(cp) === "장기관리";
       const closed = isSlotClosed(s, today);
       return { ...w, cp, s, todo, long, active: !w.muted && !long && !closed, done: closed && s.수납액 > 0 };

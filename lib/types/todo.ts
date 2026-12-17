@@ -18,6 +18,16 @@ export type TodoType = z.infer<typeof TodoType>;
 export const TodoRecordKind = z.enum(["todo", "history"]);
 export type TodoRecordKind = z.infer<typeof TodoRecordKind>;
 
+/** Only a contract task with a known slot may be kept off the schedule.
+ * Empty means no deadline; never assign a made-up date to satisfy the calendar. */
+export function validTodoSchedule(t: {
+  예정일자: string; 예정시각: string; 종료시각?: string; showOnCalendar: boolean;
+  type: TodoType; 기록종류: TodoRecordKind; slot?: number | null; contractRef: string;
+}) {
+  return !!t.예정일자 || (t.type !== "일반" && t.기록종류 === "todo" && !!t.slot &&
+    !!t.contractRef.trim() && !t.showOnCalendar && !t.예정시각 && !t.종료시각);
+}
+
 export const Todo = z.object({
   id: z.string(),
   contractRef: z.string(), // "계약일|업체명" — 02 계약 안정키 (행번호 아님)
@@ -25,7 +35,7 @@ export const Todo = z.object({
   업체명: z.string().default(""),
   type: TodoType.default("기타"),
   제목: z.string().min(1, "제목 필수"),
-  예정일자: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  예정일자: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").or(z.literal("")),
   예정시각: z
     .string()
     .regex(/^\d{2}:\d{2}$/, "HH:MM")
@@ -52,5 +62,5 @@ export const Todo = z.object({
   gcalSource: z.object({ eventId: z.string().min(1), updated: z.string() }).optional(),
   /** 끝나는 시각(일반 일정, gcal 개선 2b) — 빈값·없음 = 시작 + 1시간. 예정시각보다 늦어야 쓴다(아니면 1시간). DB payload 전용·시트 열 없음. */
   종료시각: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM").or(z.literal("")).optional(),
-});
+}).refine(validTodoSchedule, {message: "일정 미정은 진행건의 할 일에만 쓸 수 있어요."});
 export type Todo = z.infer<typeof Todo>;

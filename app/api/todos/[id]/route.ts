@@ -25,7 +25,7 @@ const PatchBody = z.object({
   업체명: z.string().optional(),
   type: TodoType.optional(),
   제목: z.string().min(1, "제목 필수").optional(),
-  예정일자: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").optional(),
+  예정일자: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").or(z.literal("")).optional(),
   예정시각: z
     .string()
     .regex(/^\d{2}:\d{2}$/, "HH:MM")
@@ -37,8 +37,9 @@ const PatchBody = z.object({
   showOnCalendar: z.boolean().optional(),
   완료여부: z.boolean().optional(),
   /** 완료한 할 일의 결과 한 줄(R 컬럼). 빈 문자열 = 결과 지우기. */
-  result: z.string().max(200).optional(),
-});
+  result: z.string().max(300).optional(),
+}).refine(d => d.예정일자 !== "" || (d.showOnCalendar === false && d.예정시각 === "" && !d.종료시각),
+  {message: "날짜를 지울 때는 일정 표시와 시각도 함께 해제해 주세요."});
 
 async function PATCH_handler(req: NextRequest, ctx: RouteContext) {
   try {
@@ -65,6 +66,7 @@ async function PATCH_handler(req: NextRequest, ctx: RouteContext) {
     );
     return NextResponse.json({ ok: true });
   } catch (e) {
+    if (e instanceof z.ZodError) return NextResponse.json({error: "잘못된 할 일 또는 일정입니다."}, {status: 400});
     const msg = e instanceof Error ? e.message : "unknown";
     if (e instanceof StudentViewContextError) {
       return NextResponse.json(

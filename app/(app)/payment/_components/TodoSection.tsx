@@ -29,7 +29,7 @@ const defaultDate = (kind: TodoRecordKind) => kstISO(kind === "history" ? 0 : 1)
  * 만든 순서로 두면 한꺼번에 적은 종류끼리 뭉친다. 시각 없는 기록은 그날 맨 앞, 같은 때는 만든 순서.
  */
 export function byWhen(a: Todo, b: Todo): number {
-  return a.예정일자.localeCompare(b.예정일자) || a.예정시각.localeCompare(b.예정시각) || a.생성시각.localeCompare(b.생성시각) || a.id.localeCompare(b.id);
+  return Number(!a.예정일자) - Number(!b.예정일자) || a.예정일자.localeCompare(b.예정일자) || a.예정시각.localeCompare(b.예정시각) || a.생성시각.localeCompare(b.생성시각) || a.id.localeCompare(b.id);
 }
 
 interface Props {

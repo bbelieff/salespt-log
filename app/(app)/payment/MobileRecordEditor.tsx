@@ -341,7 +341,7 @@ export default function Editor({
               <div className="task">
                 <CalendarDays />
                 <div>
-                  <small>{md(w.todo.예정일자)} · 예정된 할 일</small>
+                  <small>{w.todo.예정일자 ? md(w.todo.예정일자) + " · 예정된 할 일" : "일정 미정"}</small>
                   <b>{w.todo.제목}</b>
                 </div>
               </div>

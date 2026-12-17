@@ -152,6 +152,8 @@ export function rowToTodo(r: unknown[]): Todo | null {
   const idStr = String(r[COL.id] ?? "");
   if (!idStr) return null;
 
+  const due = serialToISODate(r[COL.예정일자]);
+  if (!due && String(r[COL.예정일자] ?? "").trim()) return null;
   const parsed = Todo.safeParse({
     id: idStr,
     contractRef: String(r[COL.contractRef] ?? ""),
@@ -159,7 +161,7 @@ export function rowToTodo(r: unknown[]): Todo | null {
     업체명: String(r[COL.업체명] ?? ""),
     type: (r[COL.type] ?? "기타") as TodoType,
     제목: String(r[COL.제목] ?? ""),
-    예정일자: serialToISODate(r[COL.예정일자]),
+    예정일자: due,
     예정시각: serialToHHMM(r[COL.예정시각]),
     장소: String(r[COL.장소] ?? ""),
     상세: String(r[COL.상세] ?? ""),

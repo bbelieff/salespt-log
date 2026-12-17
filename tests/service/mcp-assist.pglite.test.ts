@@ -134,6 +134,7 @@ beforeEach(async () => {
     ContractPayment.parse({ row: 8, 계약일: "2026-12-02", 업체명: "합성 다받은곳", 수임비: 1_000_000, 수납1: { 진행기관: "합성재단", 수납액: 2_000_000, 수납일: "2026-12-16" } }),
   ];
   h.todos = [
+    Todo.parse({ id: "no-date", contractRef: "2026-10-01|합성", slot: 1, 제목: "기한 미정", 예정일자: "", showOnCalendar: false }),
     Todo.parse({ id: "todo-1", contractRef: "", 제목: "서류 받기", 예정일자: "2026-12-15", 예정시각: "11:00" }),
     Todo.parse({ id: "todo-2", contractRef: "", 제목: "밀린 일", 예정일자: "2026-12-12" }),
     Todo.parse({ id: "todo-3", contractRef: "", 제목: "끝난 일", 예정일자: "2026-12-15", 완료여부: true }),
