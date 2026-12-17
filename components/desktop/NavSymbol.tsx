@@ -14,7 +14,8 @@ function artwork(page: string) {
 }
 
 export default function NavSymbol({ page, active, children }: { page: string; active: boolean; children: ReactNode }) {
-  if (!active) return <>{children}</>;
+  // 선택 여부와 관계없이 같은 폭의 자리(nav-slot) — 커진 선택 아이콘이 글자에 붙지 않고, 글자 위치도 안 바뀐다(2026-12-18 belie).
+  if (!active) return <span className="nav-slot">{children}</span>;
   const round = page === "/payment" || page === "/weekly-goals";
   const id = "mark-" + page.slice(1);
   return (
