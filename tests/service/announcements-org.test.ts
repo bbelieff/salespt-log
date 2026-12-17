@@ -18,14 +18,15 @@ vi.mock("@/repo/announcements", () => ({
 vi.mock("@/repo/drive-txt", () => ({ uploadNoticeImage: async () => "" }));
 vi.mock("@/repo/users", () => ({ findUserByEmail: async (email: string) => users[email] ?? null }));
 
+// 서비스는 파일을 읽을 때 한 번 불러온다 — 시험 안에서 부르면 전체 실행 중 첫 불러오기가 5초 제한을 넘겼다(2026-12-17).
+const { getAnnouncementsFor, listNoticesArchiveFor } = await import("@/service/announcements");
+
 describe("상시형 조직은 세일즈PT 공지를 받지 않는다", () => {
   it("팝업 공지 — 수강생은 받고 조직 사람은 0건", async () => {
-    const { getAnnouncementsFor } = await import("@/service/announcements");
     expect((await getAnnouncementsFor("t@example.com")).notices.map((n) => n.id)).toEqual(["n1"]);
     expect((await getAnnouncementsFor("o@example.com")).notices).toEqual([]);
-  }, 20_000); // 첫 import(서비스 전체 불러오기)가 느린 PC 에서 5초를 넘는다 — 확인 내용은 그대로
+  });
   it("지난 공지 다시보기도 0건", async () => {
-    const { listNoticesArchiveFor } = await import("@/service/announcements");
     expect(await listNoticesArchiveFor("t@example.com")).toHaveLength(1);
     expect(await listNoticesArchiveFor("o@example.com")).toEqual([]);
   });
