@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Meeting } from "@/types";
 import { useWeekMeetings } from "@/query/contact-hooks";
+import { useStandingOrg } from "@/query/me-hook";
 import { useGcalImportOnMount } from "@/query/gcal-import-hooks";
 import GcalBrokenNotice from "@/components/gcal/GcalBrokenNotice";
 import { useManualLinkPrompt } from "./_lib/use-manual-link-prompt";
@@ -56,6 +57,7 @@ export default function SchedulePage() {
   // 보이는 7일: 금~목은 수강 주(weekStart) 그대로, 월~일은 그 안의 월요일부터. PC(1280px+)는 주간 보드.
   const { order, setOrder, viewStart, isBoard, ready } = useBoardView(weekStart);
   const weekQuery = useWeekMeetings(viewStart);
+  const standing = useStandingOrg();
   const gcalBroken = useGcalImportOnMount(); // 구글에서 직접 넣은 일정 → 일반 일정(gcal-import) + 연결 풀림 여부
   const manualLink = useManualLinkPrompt(); // 같은 이름 「영업기록 없이 추가」 업체 → 연결 제안
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -245,6 +247,7 @@ export default function SchedulePage() {
               onNextWeek={() => moveWeek(1)}
               onClickDay={scrollToDay}
               slideDir={slideDir}
+              standing={standing}
             />
             <details className="md:hidden"><summary className="cursor-pointer px-4 py-2 text-sm text-slate-600">이번 주 미팅 결과</summary><SummaryBar meetings={allMeetings} /></details>
             <div className="hidden md:block"><SummaryBar meetings={allMeetings} goalSummary={<WeeklyGoalSummary compact date={weekStart} metrics={["meetings", "contracts"]} />} /></div>

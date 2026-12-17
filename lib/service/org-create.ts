@@ -8,8 +8,8 @@
  * 드라이브: 경영일지 운영폴더 › 조직 › (부서) › 이름 › 01 피드백업체 를 찾거나 만들고,
  * 01 피드백업체를 그 사람의 업체 폴더로 바로 연결한다(feedbackFolderId).
  *
- * 수강 기간이 없다. 다만 주(week) 계산이 시작일 기준이라, 등록한 주의 **월요일**을 내부 기준일로 둔다
- * (주 묶음 = 월~일 달력 주). 종강일은 비운다. 화면의 주차·수료 문구는 2단계-2 에서 조직용으로 바꾼다.
+ * 수강 기간이 없다. 다만 주(week) 계산이 시작일 기준이라, 등록한 주의 **금요일**을 내부 기준일로 둔다
+ * (앱의 주 = 금~목 — 세일즈PT 기수도 금요일에 시작한다, ADR-0045). 종강일은 비운다. 화면에는 주차·수료가 없다.
  *
  * 쓰는 곳: DB 명단 행(동기, 실패=그 사람만 실패) + 드라이브 폴더. 시트·기수 명단 탭은 쓰지 않는다.
  */
@@ -19,7 +19,7 @@ import { upsertUserRow } from "@/repo/db/registry";
 import { registryDbReadEnabled } from "@/repo/db/registry-read";
 import { nameMatches } from "@/repo/name-match";
 import { newSheetlessTenantKey } from "@/util/tenant-key";
-import { addDays, fmtISO, parseISO } from "@/util/week";
+import { fmtISO, friOf, parseISO } from "@/util/week";
 import { OPS_ROOT_FOLDER_NAME } from "@/config/ops-folders";
 import { normalizeOrgName, orgCohortLabel } from "@/types";
 import { ensureChild, ensureMemberFolders, ensureOrgFolderInOps } from "./ops-folders";
@@ -81,11 +81,9 @@ export function orgCreateBlocker(): string | null {
   return registryDbReadEnabled() ? null : "명단을 DB 에서 읽는 설정이 꺼져 있어 조직을 만들 수 없어요.";
 }
 
-/** 내부 기준일 — 오늘이 든 주의 월요일(KST 날짜 문자열 기준). */
+/** 내부 기준일 — 오늘이 든 금~목 주의 금요일(KST 날짜 문자열 기준). 월요일로 두면 금~목 화면 주와 어긋났다(ADR-0045). */
 export function orgAnchorISO(todayISO: string): string {
-  const d = parseISO(todayISO);
-  const back = (d.getDay() + 6) % 7; // 월=0 … 일=6
-  return fmtISO(addDays(d, -back));
+  return fmtISO(friOf(parseISO(todayISO)));
 }
 
 export async function createOrgMembers(p: {

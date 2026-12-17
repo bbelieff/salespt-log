@@ -1,5 +1,5 @@
 /** Read-only recent trend; course KPIs and source selection remain unchanged. */
-import type { ContractPayment, DashboardView, Meeting } from "@/types";
+import { isOrgCohortLabel, type ContractPayment, type DashboardView, type Meeting } from "@/types";
 import { ceremonyISO, MAX_SHEET_WEEK, STATS_WEEKS } from "@/config/cohort-dates";
 import { addDays, fmtISO, friOf, isValidISODate, parseISO, weekIndexOf } from "@/util/week";
 import { readWeek } from "@/repo/sales";
@@ -13,14 +13,27 @@ import { terminatedByWeek } from "./termination-count";
 export type RecentTrend = Pick<DashboardView, "weeklyTrend" | "weeklyTrendPeriod">;
 export type RecentPeriod = NonNullable<DashboardView["weeklyTrendPeriod"]>;
 
-/** Ceremony itself is still in-course, matching CourseBanner's day-after rule. */
+/** 「최근 8주」의 첫날 — 이번 주(금~목)를 포함한 금~목 8주의 첫 금요일. */
+export function recentWindowStartISO(today: string): string {
+  return fmtISO(addDays(friOf(parseISO(today)), -(STATS_WEEKS - 1) * 7));
+}
+
+/** Ceremony itself is still in-course, matching CourseBanner's day-after rule.
+ *  상시형 조직(ADR-0044)은 수강 기간이 없어 늘 「최근 8주」다(ADR-0045). */
 export function recentTrendPeriod(
   startISO: string, graduationISO: string, cohort: string | undefined, today: string,
 ): RecentPeriod | undefined {
-  const end = ceremonyISO(startISO, cohort) || graduationISO;
-  if (!isValidISODate(today) || !isValidISODate(end) || today <= end) return undefined;
-  const start = addDays(friOf(parseISO(today)), -(STATS_WEEKS - 1) * 7);
-  return { kind: "recent", startISO: fmtISO(start), endISO: today, status: "available" };
+  if (!isValidISODate(today)) return undefined;
+  if (!isOrgCohortLabel(cohort ?? "")) {
+    const end = ceremonyISO(startISO, cohort) || graduationISO;
+    if (!isValidISODate(end) || today <= end) return undefined;
+  }
+  return { kind: "recent", startISO: recentWindowStartISO(today), endISO: today, status: "available" };
+}
+
+/** 통계 구간(8주 누적 퍼널·채널·추이)의 기준일 — 기수는 수강 시작일, 조직은 「최근 8주」 첫날(ADR-0045). */
+export function statsAnchorISO(cohort: string | undefined, courseStartISO: string, today: string): string {
+  return isOrgCohortLabel(cohort ?? "") && isValidISODate(today) ? recentWindowStartISO(today) : courseStartISO;
 }
 
 export function unavailableRecentTrend(period: RecentPeriod): RecentTrend {

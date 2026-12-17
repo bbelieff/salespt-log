@@ -9,7 +9,7 @@ import MobileRecord, {useRecordView, pair, countCompanyWorks} from "./MobileReco
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useGuardedNav } from "@/components/DirtyGuard";
 import { useRouter } from "next/navigation";
-import { type ContractPayment } from "@/types";
+import { isOrgCohortLabel, type ContractPayment } from "@/types";
 import { paymentFocusedSlot } from "@/util/payment-focus";
 import { activeWorkContracts } from "@/lib/analytics/payment-work-status";
 import { companyStage, isLongTermContract, movedToLongTerm, stagePatch, type CompanyStage } from "@/lib/analytics/long-term";
@@ -68,9 +68,9 @@ export default function PaymentPage() {
   const patch = usePatchContractPayment({ silent: !isPc }); // Mobile routine autosave only; PC and explicit actions retain foreground loading.
   const remove = useRemoveContractPayment();
   const terminate = useTerminateContract();
-  // 시작일(courseStart=O1 SSOT) — 매출 아레나/이월 분리·이월 뱃지 판정용(동적).
-  const me = useMe();
-  const courseStartISO = me.data?.courseStartISO ?? "";
+  // 시작일(courseStart=O1 SSOT) — 이월 뱃지 판정용. 상시형 조직은 지난 과정이 없어 이월도 없다(ADR-0045).
+  const me = useMe(), standing = isOrgCohortLabel(me.data?.cohort ?? "");
+  const courseStartISO = standing ? "" : me.data?.courseStartISO ?? "";
 
   const [pendingRow, setPendingRow] = useState<number | null>(null);
   const [detailStatusTarget, setDetailStatusTarget] = useState<HTMLSpanElement | null>(null);
@@ -324,7 +324,7 @@ export default function PaymentPage() {
                   focusRequestId={focusRequestId}
                 />
               </> : null;
-  const standaloneAdd = <StandaloneCompanyAdd listMode={listMode} className={isPc ? "px-2 pt-2" : "mb-3"} onCreated={(row) => guardedNav(() => { clearPaymentFocus(); dispatch({ type: "created", row }); window.setTimeout(() => { const b = document.querySelector<HTMLElement>(`[data-row="${row}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); }, 80); })} />;
+  const standaloneAdd = <StandaloneCompanyAdd listMode={listMode} standing={standing} className={isPc ? "px-2 pt-2" : "mb-3"} onCreated={(row) => guardedNav(() => { clearPaymentFocus(); dispatch({ type: "created", row }); window.setTimeout(() => { const b = document.querySelector<HTMLElement>(`[data-row="${row}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); }, 80); })} />;
   // 검색 칸 — 폰(MobileTools)·PC(CompanySearchBar)가 같은 값, 정렬 칩도 한 벌.
   const byCompany = listMode === "company";
   const countInstitutions=(groups:typeof institutionGroups)=>new Set(groups.map(group=>group.institution)).size

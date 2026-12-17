@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WORK_TOOLS, WORK_TOOL_GROUPS, feedbackDriveUrl } from "@/config/work-tools";
+import { WORK_TOOLS, WORK_TOOL_GROUPS, feedbackDriveUrl, workToolGroupsFor } from "@/config/work-tools";
 import { SALESPT_CAFE_URL, WORK_MANUAL_URL } from "@/config/links";
 
 const me = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
@@ -29,11 +29,19 @@ describe("도구 목록", () => {
     expect(WORK_TOOLS).toHaveLength(9);
     for (const tool of WORK_TOOLS) expect(tool.description.length).toBeLessThanOrEqual(40);
   });
-  it("사이드바가 같은 목록(WORK_TOOL_GROUPS)으로 그린다", () => {
+  it("사이드바가 같은 목록(workToolGroupsFor ← WORK_TOOL_GROUPS)으로 그린다", () => {
     const nav = readFileSync("components/desktop/DesktopNav.tsx", "utf8");
-    expect(nav).toContain("WORK_TOOL_GROUPS.map((group, i) =>");
+    expect(nav).toContain("const groups = workToolGroupsFor(");
+    expect(nav).toContain("groups.map((group, i) =>");
     expect(nav).toContain("group.tools.map(row)");
     expect(WORK_TOOLS.filter(t => t.kind === "external").map(t => t.href)).toEqual([WORK_MANUAL_URL, SALESPT_CAFE_URL]);
+  });
+  it("상시형 조직에는 세일즈PT 전용 도구(트레이닝일지·카페)가 없다(ADR-0045)", () => {
+    expect(workToolGroupsFor(false)).toBe(WORK_TOOL_GROUPS);
+    const ids = workToolGroupsFor(true).flatMap(g => g.tools.map(t => t.id));
+    expect(ids).not.toContain("training-log");
+    expect(ids).not.toContain("cafe");
+    expect(ids).toHaveLength(WORK_TOOLS.length - 2);
   });
   it("사이드바 「업무도구」 제목 줄이 안내 페이지로 간다", () => {
     const nav = readFileSync("components/desktop/DesktopNav.tsx", "utf8");

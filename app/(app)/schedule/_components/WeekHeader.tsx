@@ -26,6 +26,8 @@ interface Props {
   onClickDay: (dayIdx: number) => void;
   /** 2026-05-18 [2]: 슬라이드 방향 — 다음 주(right) / 이전 주(left) / null. */
   slideDir?: "right" | "left" | null;
+  /** 상시형 조직 사람(ADR-0044) — 「N주차」 없이 날짜 범위만(ADR-0045). */
+  standing?: boolean;
 }
 
 export default function WeekHeader({
@@ -38,6 +40,7 @@ export default function WeekHeader({
   onNextWeek,
   onClickDay,
   slideDir,
+  standing = false,
 }: Props) {
   const ws = parseISO(weekStart);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
@@ -52,7 +55,7 @@ export default function WeekHeader({
           type="button"
           onClick={onPrevWeek}
           className="flex h-11 w-11 items-center justify-center text-slate-400 transition-all hover:text-slate-600 active:scale-90"
-          aria-label="이전 주차"
+          aria-label={standing ? "이전 주" : "이전 주차"}
         >
           <svg
             className="h-5 w-5"
@@ -69,19 +72,27 @@ export default function WeekHeader({
           </svg>
         </button>
         <div className="flex flex-1 items-baseline justify-center gap-2">
-          <span className="text-base font-bold text-slate-900">
-            {cohortName ? `${cohortName} · ` : ""}
-            {weekIndex}주차
-          </span>
-          <span className="text-xs text-slate-400">
-            {fmtMD(ws)} ~ {fmtMD(addDays(ws, 6))}
-          </span>
+          {standing ? (
+            <span className="text-base font-bold text-slate-900" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {fmtMD(ws)} ~ {fmtMD(addDays(ws, 6))}
+            </span>
+          ) : (
+            <>
+              <span className="text-base font-bold text-slate-900">
+                {cohortName ? `${cohortName} · ` : ""}
+                {weekIndex}주차
+              </span>
+              <span className="text-xs text-slate-400">
+                {fmtMD(ws)} ~ {fmtMD(addDays(ws, 6))}
+              </span>
+            </>
+          )}
         </div>
         <button
           type="button"
           onClick={onNextWeek}
           className="flex h-11 w-11 items-center justify-center text-slate-400 transition-all hover:text-slate-600 active:scale-90"
-          aria-label="다음 주차"
+          aria-label={standing ? "다음 주" : "다음 주차"}
         >
           <svg
             className="h-5 w-5"

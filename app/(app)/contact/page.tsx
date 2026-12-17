@@ -32,6 +32,7 @@ import { useRouter } from "next/navigation";
 import ContactSaveRow, { useFlushOnHide } from "./_components/ContactSaveRow";
 import ContactResultModals from "./_components/ContactResultModals";
 import { isDbSheetUnsupported, useDbSheetLeads } from "@/query/db-sheet-hooks";
+import { useStandingOrg } from "@/query/me-hook";
 import { eulReul } from "@/util/josa";
 import { DAILY_METRIC_LABEL } from "./_lib/channel-meta";
 import { uuid } from "./_lib/contactDefaults";
@@ -69,6 +70,7 @@ function DailyRecordPage() {
   // 「잘못 적었어요」 옮기기 (2026-09-03 belie) — 숫자 확인 모달 없음, 자동 저장.
   const [moveOpen, setMoveOpen] = useState(false);
   const dayQuery = useDay(date);
+  const standing = useStandingOrg();
   const weekStartISO = useMemo(() => fmtISO(friOf(parseISO(date))), [date]);
   const weekQuery = useWeekMeetings(weekStartISO);
   // 수치·미팅 자동저장은 백그라운드(silent) — 전역 차단 오버레이 제외.
@@ -410,6 +412,7 @@ function DailyRecordPage() {
             selectedDate={date}
             todayISO={TODAY_ISO}
             cohortName={undefined}
+            standing={standing}
             countsByDay={countsByDay}
             onPrevWeek={() => saveThenNav(() => moveWeek(-1))}
             onNextWeek={() => saveThenNav(() => moveWeek(1))}
@@ -433,7 +436,7 @@ function DailyRecordPage() {
         />
 
         <div className="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
-          <div className="mb-1 flex flex-wrap gap-x-3 text-xs text-slate-500">주차합계 · 생산 {weekFunnel.생산} · 유입 {weekFunnel.유입} · {contactLabel} {weekFunnel.컨택진행} · 미팅예약 {weekFunnel.미팅예약}</div>
+          <div className="mb-1 flex flex-wrap gap-x-3 text-xs text-slate-500">{standing ? "이번 주 합계" : "주차합계"} · 생산 {weekFunnel.생산} · 유입 {weekFunnel.유입} · {contactLabel} {weekFunnel.컨택진행} · 미팅예약 {weekFunnel.미팅예약}</div>
           <div className="hidden md:block"><WeeklyGoalSummary compact date={date} metrics={["inflow", "contacts"]} /></div>
         </div>
         <ContactSaveRow status={metrics.status} error={metrics.error} savedAt={metrics.savedAt}

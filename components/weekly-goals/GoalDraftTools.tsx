@@ -3,10 +3,12 @@ import { useState } from "react";
 import { GOAL_LABELS, type GoalActuals, type WeeklyGoalValues } from "@/types/weekly-goals";
 import { proposeFromCumulative, type GoalProposal } from "@/util/weekly-goal-proposal";
 
-export default function GoalDraftTools({ cumulative, weeksCounted, dirty, disabled, apply }: {
+export default function GoalDraftTools({ cumulative, weeksCounted, standing = false, dirty, disabled, apply }: {
   cumulative: GoalActuals;
   /** Completed weeks behind the cumulative figures — shown so the basis is auditable. */
   weeksCounted: number;
+  /** 상시형 조직(ADR-0044) — 주차 번호 대신 「등록한 주부터」(ADR-0045). */
+  standing?: boolean;
   dirty: boolean; disabled: boolean;
   apply: (goals: Partial<WeeklyGoalValues>) => void;
 }) {
@@ -22,7 +24,9 @@ export default function GoalDraftTools({ cumulative, weeksCounted, dirty, disabl
       onClick={() => { setOpen(true); setProposal(null); setError(""); }}>역산 제안</button>
     </div>
     {open && <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3" aria-label="역산 제안 미리보기">
-      <p className="text-xs text-slate-600">{weeksCounted > 0 ? `본인의 1주차부터 ${weeksCounted}주차까지 누적 실적 비율로 역산해요.` : "첫 주차라 이전 누적 실적이 없어요. 목표를 직접 입력해 주세요."}</p>
+      <p className="text-xs text-slate-600">{standing
+        ? (weeksCounted > 0 ? `등록한 주부터 지난주까지(${weeksCounted}주) 누적 실적 비율로 역산해요.` : "등록한 첫 주라 이전 누적 실적이 없어요. 목표를 직접 입력해 주세요.")
+        : (weeksCounted > 0 ? `본인의 1주차부터 ${weeksCounted}주차까지 누적 실적 비율로 역산해요.` : "첫 주차라 이전 누적 실적이 없어요. 목표를 직접 입력해 주세요.")}</p>
       <label className="block text-sm">계약 목표
         <input aria-label="제안 계약 목표" type="number" min="0" step="1" inputMode="numeric" value={target}
           onChange={e => { setTarget(e.target.value); setProposal(null); setError(""); }}

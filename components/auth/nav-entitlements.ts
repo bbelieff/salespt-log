@@ -5,7 +5,9 @@
  */
 export type ViewMode = "student" | "trainer";
 
-type MeFacts = { isAdmin?: boolean; sessionRole?: "admin" | "trainer" | "trainee" } | undefined;
+import { isOrgCohortLabel } from "@/types";
+
+type MeFacts = { isAdmin?: boolean; sessionRole?: "admin" | "trainer" | "trainee"; cohort?: string } | undefined;
 type TrainerFacts = { canStudent?: boolean; canTrainer?: boolean; isAdmin?: boolean; status?: string } | undefined;
 
 /** 관리자 세션인가 — 관리자 이메일이거나 명단 역할이 관리자. 둘 다 서버 값. */
@@ -27,8 +29,8 @@ export function headerEntitlements(input: { me: MeFacts; trainer: TrainerFacts; 
     roleView,
     isAdmin,
     roleToggleShown,
-    /** 트레이너 신청 — 트레이너도 관리자도 아닐 때만(신청 정보를 받은 뒤). */
-    showTrainerApply: !!trainer && !trainer.canTrainer && !isAdmin,
+    /** 트레이너 신청 — 트레이너도 관리자도 아닐 때만(신청 정보를 받은 뒤). 세일즈PT 트레이너라 상시형 조직(ADR-0044)에는 없다. */
+    showTrainerApply: !!trainer && !trainer.canTrainer && !isAdmin && !isOrgCohortLabel(me?.cohort ?? ""),
     trainerApplyPending: trainer?.status === "pending",
     showTrainerPage: me?.sessionRole === "trainer",
   };

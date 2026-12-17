@@ -20,11 +20,12 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, BookOpen, CalendarDays, ChevronRight, FileKey2, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
-import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolGroupId, type WorkToolId } from "@/config/work-tools";
+import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, workToolGroupsFor, type WorkTool, type WorkToolGroupId, type WorkToolId } from "@/config/work-tools";
 import { useMe } from "@/query/me-hook";
 import { useMcpConnections } from "@/query/mcp-hooks";
 import StepBadge, { type StepId } from "@/components/ui/StepBadge";
 import SideIdentity from "./SideIdentity";
+import { isOrgCohortLabel } from "@/types";
 import { MOBILE_NAV_ID, claimEdgeTouch, edgeTapTarget, getMobileNavOpen, setMobileNavOpen, swipeBlocked, swipeIntent, swipeSkipped, useMobileNavOpen, viewportWidth } from "./mobile-nav";
 
 /** 단계 번호 배지 — 단계색 연한 배경 + 진한 글자 (표준 팔레트). */
@@ -145,6 +146,7 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
   // driveLinkStatus 는 레거시 행에서 비어 있을 수 있다 — 폴더가 있으면 연결된 것으로 본다.
   // 명시적 "error" 또는 폴더 없음일 때만 /payment#drive-link 로 보내 기존 연결 UI 로 이어 준다.
   const driveUrl = feedbackDriveUrl(me.data?.feedbackFolderId ?? undefined, me.data?.driveLinkStatus ?? undefined);
+  const groups = workToolGroupsFor(isOrgCohortLabel(me.data?.cohort ?? ""));
   const toolsActive = pathname === "/work-tools";
   const [openGroups, setOpenGroups] = useState<WorkToolGroupId[]>([]);
   useEffect(() => {
@@ -200,7 +202,7 @@ function WorkTools({ pathname, compact }: { pathname: string; compact: boolean }
           ? <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
           : <span className="flex w-full items-center justify-between gap-2 text-xs font-bold text-slate-500">업무도구<span className="inline-flex items-center font-medium text-slate-400">전체 보기<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></span></span>}
       </SideLink>
-      {WORK_TOOL_GROUPS.map((group, i) => {
+      {groups.map((group, i) => {
         const kept = openGroups.includes(group.id) || holdsCurrent(group.tools);
         const open = compact || kept || peek;
         const listId = `nav-tools-${group.id}`;

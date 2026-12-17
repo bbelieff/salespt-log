@@ -83,7 +83,7 @@
 
 ## 주간 목표 (#947)
 
-- **WeeklyGoalSummary**: dashboard/DB생산/contact/schedule/트레이너의 같은 주간 집계 API를 사용하는 요약. 조회 응답의 `graduated`(수료 후)가 참이면 PT과제 미리보기 칸과 「정량목표」 소제목을 빼고 목표 링만 한 칸(`.weekly-goals-split--solo`)으로 보이며, 진입 버튼 이름도 「목표 열기」·「주간 목표 상세 보기」로 바뀐다(2026-11-25). 대시보드에서는 생산성 아래 목표 링·기간·PT과제 미리보기, compact 모드는 DB OverallCard/컨택 WeekHeader/일정 SummaryBar 안에 숫자 배지와 목표·PT 진입 버튼을 배치한다. `date`가 없으면 KST 이번 주, 있으면 선택 날짜의 금~목 주간을 기본으로 표시한다. 전체 카드(non-compact)에만 이전/다음/현재 주 탐색 버튼을 둔다. 이전/다음은 서버가 반환한 주 시작일에서 7일씩 이동하며 1주차 이전·기준 주 이후는 막는다. `이번 주`(`date` 제공 시 `선택 주`)로 기준 주에 복귀한다. compact에는 별도 주차 탐색 버튼을 추가하지 않으며, 컨택·일정의 상위 날짜 선택을 그대로 따라가 고정 헤더 높이 증가를 피한다. 조회 중에는 이전/다음 이동을 막고, 실패 시 오류 안내와 `다시 시도`를 제공하며 남은 캐시 숫자를 성공 결과처럼 표시하지 않는다. `student` 또는 기준 `date`가 바뀌면 내부 탐색 상태를 초기화한다(`date` 미제공은 렌더 시 KST 날짜 키 사용). 목표 화면 진입에는 현재 탐색 날짜·학생과 허용된 `returnTo`를 전달하고 `useGuardedRouter`로 업무탭 미저장 입력을 보호한다.
+- **WeeklyGoalSummary**: dashboard/DB생산/contact/schedule/트레이너의 같은 주간 집계 API를 사용하는 요약. 조회 응답의 `graduated`(수료 후 — 상시형 조직도 참, ADR-0045)가 참이면 PT과제 미리보기 칸과 「정량목표」 소제목을 빼고 목표 링만 한 칸(`.weekly-goals-split--solo`)으로 보이며, 진입 버튼 이름도 「목표 열기」·「주간 목표 상세 보기」로 바뀐다(2026-11-25). 대시보드에서는 생산성 아래 목표 링·기간·PT과제 미리보기, compact 모드는 DB OverallCard/컨택 WeekHeader/일정 SummaryBar 안에 숫자 배지와 목표·PT 진입 버튼을 배치한다. `date`가 없으면 KST 이번 주, 있으면 선택 날짜의 금~목 주간을 기본으로 표시한다. 전체 카드(non-compact)에만 이전/다음/현재 주 탐색 버튼을 둔다. 이전/다음은 서버가 반환한 주 시작일에서 7일씩 이동하며 1주차 이전·기준 주 이후는 막는다. `이번 주`(`date` 제공 시 `선택 주`)로 기준 주에 복귀한다. compact에는 별도 주차 탐색 버튼을 추가하지 않으며, 컨택·일정의 상위 날짜 선택을 그대로 따라가 고정 헤더 높이 증가를 피한다. 조회 중에는 이전/다음 이동을 막고, 실패 시 오류 안내와 `다시 시도`를 제공하며 남은 캐시 숫자를 성공 결과처럼 표시하지 않는다. `student` 또는 기준 `date`가 바뀌면 내부 탐색 상태를 초기화한다(`date` 미제공은 렌더 시 KST 날짜 키 사용). 목표 화면 진입에는 현재 탐색 날짜·학생과 허용된 `returnTo`를 전달하고 `useGuardedRouter`로 업무탭 미저장 입력을 보호한다.
 - **CollapsibleGoalCard** (`components/dashboard/CollapsibleGoalCard.tsx`): 수료생 대시보드 전용 접는 주간 목표 카드. 펼치면 WeeklyGoalSummary(`onCollapse` → 제목 줄 「접기」), 접으면 「주간 목표 / 펼치기」 한 줄(수료 후에는 PT과제가 없어 이름에서 뺌, 2026-11-25). 펼침 여부는 localStorage `salespt:dashboard:goals-open:{mobile|pc}` 에 화면 크기별로 기억, 기억이 없으면 모바일 접힘·PC 펼침. 수료생 모바일은 개요 자리 대신 대시보드 맨 아래(`.dashboard-goals-bottom`)에 놓인다.
 - **GoalRings**: 생산·유입·컨택완료·미팅완료·계약 실적/목표. null은 미기재, 0은 목표 0, 양수만 달성률. 기존 brand-red/green/gray 토큰.
 - **WeeklyGoalPage**, **WeeklyGoalEditor**: 학생/담당 트레이너 공통 화면. 지난 목표·지난 성과·이번 목표(입력)를 '목표달성 및 수립' 한 박스의 한 표로 묶는다. 주차 내비게이터는 1행이며 페이지 배너 바로 아래 sticky로 고정한다. 탭 안 복귀 버튼은 두지 않고 TopHeader 우상단 버튼만 쓴다. 공용 목표·PT과제와 내부 성과·특이사항은 각자의 revision으로 자동저장한다. 최하단 저장 푸터는 없으며 관련 제목 옆에 작은 상태를 표시한다. 모바일390의 다섯 링·입력·주요 버튼 최소44px. DirtyGuard와 revision 충돌 보호, 일시적 읽기 실패는 초안 보존/권한 거부는 내부 편집 제거.
@@ -1179,6 +1179,8 @@ app/(app)/dashboard/page.tsx
 - 대시보드 페이지가 전체 폭 `sticky top-app-content z-30` 래퍼를 소유하고 그 안에 `PageContainer`와 본 컴포넌트를 둔다.
 - `DashboardProgressBanner` 자체에는 sticky를 중복 지정하지 않는다.
 - 날짜가 없거나 조회 중이어도 날짜·일정 확인 안내·D-day placeholder 영역은 표시한다. `dash.data`가 있는 재무 본문은 수강 일정 유무와 별개로 렌더한다.
+- `standing`(상시형 조직, ADR-0045): 오늘 날짜(폰도 표시)와 배지 알약만 — 주차·진행바·진행률·D-day·일정 확인 안내 없음. 묶음 이름표 「오늘 날짜」.
+- 대시보드 제목 부제·「성과」 옆 글·FunnelChart·ProductivityIndicators·ChannelPerformance 머리 글은 `windowLabel`(기본 「N주 누적」, 조직 「최근 8주」)을 쓴다.
 
 **Props**:
 
@@ -1394,7 +1396,7 @@ app/(app)/dashboard/page.tsx
 
 | 컴포넌트 | 역할 / Props |
 |---|---|
-| **WeekHeader** | 컨택탭 주차 네비 (이전/다음 화살표 + 7일 그리드 + 일자 클릭 = 그 day 이동) + 선택 날짜 라벨 + **주차합계 inline** (2026-05-17, WeekFunnelBar 통합). Props: `weekIndex`, `courseStart`, `selectedDate`, `todayISO`, `countsByDay?`, `weekFunnel?: { 생산, 유입, 컨택진행, 미팅예약 }`, `onPrevWeek`, `onNextWeek`, `onSelectDay`. 날짜 라벨 옆에 `주차합계 : 생산 N · 유입 N · 컨택진행 N · 미팅예약 N` 한 줄 표시 (gray/amber/indigo/green 색 강조). 별도 funnel bar 없음. |
+| **WeekHeader** | 컨택탭 주차 네비 (이전/다음 화살표 + 7일 그리드 + 일자 클릭 = 그 day 이동) + 선택 날짜 라벨 + **주차합계 inline** (2026-05-17, WeekFunnelBar 통합). Props: `weekIndex`, `courseStart`, `selectedDate`, `todayISO`, `countsByDay?`, `weekFunnel?: { 생산, 유입, 컨택진행, 미팅예약 }`, `onPrevWeek`, `onNextWeek`, `onSelectDay`, `standing?`(상시형 조직 — 「N주차」 대신 날짜 범위를 제목으로, 7일은 고른 날의 금~목 주, 「이번 주 합계」, 화살표 이름 「이전/다음 주」. 일정 WeekHeader 도 같은 `standing`, ADR-0045). 날짜 라벨 옆에 `주차합계 : 생산 N · 유입 N · 컨택진행 N · 미팅예약 N` 한 줄 표시 (gray/amber/indigo/green 색 강조). 별도 funnel bar 없음. |
 | **ChannelTabsAndPanel** | 4채널 전환 탭 + 패널 컨테이너. 탭 전환 시 그 채널의 4지표 폼 표시. 컨택탭 핵심 UI. 2026-12-06(3STEP): `contactProgress` 화면 이름은 DB 목록과 같은 「컨택완료」(`DAILY_METRIC_LABEL`, 저장 키 그대로). `meetingsFromDbSheet` 면 미팅예약은 ＋ 없이 숫자 + [DB 목록에서 잡기]. 직접생산 기간 없음·현수막 재고 0 은 모달·토스트 대신 그 줄 amber 글자 + [생산기간 추가]/[제작목록 추가] |
 | **MeetingSlotItem** | 컨택탭 미팅 슬롯 입력 카드 (신규). Props: `slot: NewSlot` / `onSave` / `onRemove`. [등록] 시 미팅 append |
 | **MeetingPickerModal** | 미팅예약 -1 시 삭제할 미팅 선택 모달 (Phase 4). Props: `meetings` / `onPick` / `onClose`. 선택 시 cascade 삭제 2026-11-10: AppDialog 로 통일(Esc·✕·바깥 누르기로 닫힘). |

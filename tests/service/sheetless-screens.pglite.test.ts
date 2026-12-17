@@ -236,3 +236,69 @@ describe("시트 없는 수강생(케이스 B) — 주요 화면이 시트 없�
     expect(sheetlessBlockCount()).toBe(0);
   }, 60000);
 });
+
+/**
+ * 상시형 조직원(ADR-0044) — 수료일이 원래 없는 시트 없는 번호. 수강 기간이 없어도 화면이 시트 없이 돌고,
+ * 대시보드 8주 통계는 등록한 주가 아니라 「최근 8주」(금~목 8주)를 본다(ADR-0045). 합성 조직·합성 이름.
+ */
+describe("상시형 조직원 — 수료일 없이 화면이 돌고 통계는 최근 8주", () => {
+  const ORG_EMAIL = "org@example.test";
+  const LOCAL_ORG = newSheetlessTenantKey("22222222-2222-4222-8222-222222222222");
+  const ORG_LABEL = "합성영업(조직)";
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-10T03:00:00Z")); // KST 2026-11-10(화) 정오
+    await query(
+      `insert into users(id,email,cohort,name,spreadsheet_id,role,course_start_iso,graduation_iso,cohort_label,team)
+       values($1,$2,$3,'합성조직원',$4,'trainee','2026-07-31','',$3,'영업1부')`,
+      [randomUUID(), ORG_EMAIL, ORG_LABEL, LOCAL_ORG],
+    );
+  });
+  afterAll(() => { vi.useRealTimers(); });
+
+  it("주요 화면 함수가 시트 호출 0 으로 끝난다", async () => {
+    const steps: Step[] = [
+      { name: "me", run: async () => (await import("@/service/me")).loadMe(ORG_EMAIL) },
+      {
+        name: "daily save(창 안)",
+        run: async () => (await import("@/service/contact")).saveContactMetrics(ORG_EMAIL, "2026-11-09", {
+          직접생산: { production: 3, inflow: 2, contactProgress: 1, meetingReservation: 0 },
+        } as never),
+      },
+      {
+        name: "daily save(창 밖 — 13주 전)",
+        run: async () => (await import("@/service/contact")).saveContactMetrics(ORG_EMAIL, "2026-08-10", {
+          직접생산: { production: 7, inflow: 5, contactProgress: 4, meetingReservation: 0 },
+        } as never),
+      },
+      { name: "dashboard", run: async () => (await import("@/service/dashboard")).loadDashboard(ORG_EMAIL) },
+      { name: "daily load", run: async () => (await import("@/service/contact")).loadDay(ORG_EMAIL, "2026-11-10") },
+      { name: "schedule week", run: async () => (await import("@/service/contact-week")).loadWeekMeetings(ORG_EMAIL, "2026-11-06") },
+      { name: "follow-ups", run: async () => (await import("@/service/meeting-follow-ups")).loadFollowUpMeetings(ORG_EMAIL, "2026-11-10") },
+      { name: "badges", run: async () => (await import("@/service/badges")).loadBadges(ORG_EMAIL, "2026-11-10") },
+      { name: "contracts", run: async () => (await import("@/service/contract-payment")).loadContractPayments(ORG_EMAIL) },
+      { name: "export", run: async () => (await import("@/service/export-xlsx")).buildExportWorkbookData(ORG_EMAIL) },
+    ];
+    const results = [];
+    for (const step of steps) results.push(await runStep(step));
+    const failed = results.filter((r) => r.error || r.blocks > 0);
+    expect(failed, JSON.stringify(failed, null, 1)).toEqual([]);
+    expect(fixture.google).toBe(0);
+  }, 120000);
+
+  it("내 정보는 등록한 주를 시작일로, 수료일은 비워 준다", async () => {
+    const me = await (await import("@/service/me")).loadMe(ORG_EMAIL);
+    expect(me.cohort).toBe(ORG_LABEL);
+    expect(me.courseStartISO).toBe("2026-07-31");
+    expect(me.graduationISO).toBe("");
+  });
+
+  it("대시보드 통계는 최근 8주(2026-09-18 금 ~ 오늘)만 센다", async () => {
+    const view = await (await import("@/service/dashboard")).loadDashboard(ORG_EMAIL);
+    expect(view.weeklyTrendPeriod).toMatchObject({ kind: "recent", startISO: "2026-09-18", endISO: "2026-11-10" });
+    expect(view.weeklyTrend).toHaveLength(8);
+    const direct = view.channelMatrix.find((m) => m.채널 === "직접생산");
+    expect(direct?.유입).toBe(2); // 13주 전 유입 5 는 빠진다
+    expect(direct?.컨택진행).toBe(1);
+  });
+});

@@ -14,7 +14,8 @@ import BadgeMedal from "@/components/badges/BadgeMedal";
 import BadgeDetailSheet, { badgeDateLabel } from "@/components/badges/BadgeDetailSheet";
 import { markSeen, newBadgeIds, readSeen } from "@/components/badges/badge-seen";
 import { badgeRows, pickNext, type BadgeRow } from "@/components/badges/badge-next";
-import { BADGES, BADGE_GROUPS, type BadgeGroup } from "@/lib/analytics/badge-catalog";
+import { BADGE_GROUPS, type BadgeGroup } from "@/lib/analytics/badge-catalog";
+import { isOrgCohortLabel } from "@/types";
 import { useBadges } from "@/query/badge-hooks";
 import { useMe } from "@/query/me-hook";
 import { todayKST } from "@/util/week";
@@ -43,7 +44,10 @@ export default function BadgesPage() {
   const who = me.data?.email ?? "";
   const today = todayKST();
 
-  const rows = useMemo<Row[]>(() => badgeRows(q.data?.badges ?? []), [q.data]);
+  // 상시형 조직(ADR-0044)은 수료가 없다 — 졸업생 배지 묶음을 빼고 센다(ADR-0045).
+  const standing = isOrgCohortLabel(me.data?.cohort ?? "");
+  const rows = useMemo<Row[]>(() => badgeRows(q.data?.badges ?? []).filter(r => !(standing && r.def.group === "alumni")), [q.data, standing]);
+  const groups = standing ? BADGE_GROUPS.filter(g => g.id !== "alumni") : BADGE_GROUPS;
 
   // 이번 방문에 보여 줄 NEW 를 잡아 두고, 바로 「본 것」으로 기억해 헤더 점을 끈다.
   useEffect(() => {
@@ -56,11 +60,11 @@ export default function BadgesPage() {
   const recent = [...got].filter(r => r.state.earnedOn).sort((a, b) => b.state.earnedOn!.localeCompare(a.state.earnedOn!)).slice(0, 3);
   const next = pickNext(rows);
   const open = rows.find(r => r.def.id === openId) ?? null;
-  const pct = Math.round((got.length / BADGES.length) * 100);
+  const pct = Math.round((got.length / rows.length) * 100);
 
   return (
     <>
-      <TopHeader pageEmoji="🏅" pageTitle="배지 수집" pageSubtitle={q.data ? `${got.length} / ${BADGES.length}` : undefined} />
+      <TopHeader pageEmoji="🏅" pageTitle="배지 수집" pageSubtitle={q.data ? `${got.length} / ${rows.length}` : undefined} />
       <section className="px-4 pb-6 pt-3">
         <PageContainer width="wide" className="flex flex-col gap-4">
           {q.isError && (
@@ -75,7 +79,7 @@ export default function BadgesPage() {
                 <div className="flex items-center gap-4">
                   <div className="shrink-0">
                     <div className="text-xs font-bold text-slate-500">모은 배지</div>
-                    <div className="text-3xl font-black tabular-nums text-slate-900">{got.length} <span className="text-base font-bold text-slate-400">/ {BADGES.length}</span></div>
+                    <div className="text-3xl font-black tabular-nums text-slate-900">{got.length} <span className="text-base font-bold text-slate-400">/ {rows.length}</span></div>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="badge-meter badge-meter--total" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>
@@ -112,7 +116,7 @@ export default function BadgesPage() {
             </div>
 
             <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="그룹">
-              {([{ id: "all", name: "전체" }, ...BADGE_GROUPS] as Array<{ id: BadgeGroup | "all"; name: string }>).map(g => {
+              {([{ id: "all", name: "전체" }, ...groups] as Array<{ id: BadgeGroup | "all"; name: string }>).map(g => {
                 const list = g.id === "all" ? rows : rows.filter(r => r.def.group === g.id);
                 const on = filter === g.id;
                 return (
@@ -124,7 +128,7 @@ export default function BadgesPage() {
               })}
             </div>
 
-            {BADGE_GROUPS.filter(g => filter === "all" || filter === g.id).map(g => {
+            {groups.filter(g => filter === "all" || filter === g.id).map(g => {
               const list = rows.filter(r => r.def.group === g.id);
               return (
                 <section key={g.id} className="flex flex-col gap-2" aria-labelledby={`badge-group-${g.id}`}>

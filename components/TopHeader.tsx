@@ -437,7 +437,7 @@ export default function TopHeader({
               <span>로그아웃</span>
             </button>
             <div className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-px-10 text-slate-400">
-              © SalesPT · v1.0
+              {brand === "gyeongyeong" ? "© 경영일지 · v1.0" : "© SalesPT · v1.0"}
             </div>
           </div>
         </>

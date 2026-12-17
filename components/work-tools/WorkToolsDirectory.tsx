@@ -7,10 +7,11 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
-import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, type WorkTool, type WorkToolGroupId } from "@/config/work-tools";
+import { DRIVE_CONNECT_HREF, feedbackDriveUrl, workToolGroupsFor, type WorkTool, type WorkToolGroupId } from "@/config/work-tools";
 import { useMe } from "@/query/me-hook";
 import WorkToolIcon from "./WorkToolIcon";
 import "./work-tools.css";
+import { isOrgCohortLabel } from "@/types";
 
 function ToolCard({ tool, group, driveUrl }: { tool: WorkTool; group: WorkToolGroupId; driveUrl: string }) {
   const needsDrive = tool.kind === "drive" && !driveUrl;
@@ -36,7 +37,7 @@ export default function WorkToolsDirectory() {
   const me = useMe();
   const driveUrl = feedbackDriveUrl(me.data?.feedbackFolderId, me.data?.driveLinkStatus ?? undefined);
   return <div className="wt-dir">
-    {WORK_TOOL_GROUPS.map(group => <section key={group.id} aria-labelledby={`wt-${group.id}`}>
+    {workToolGroupsFor(isOrgCohortLabel(me.data?.cohort ?? "")).map(group => <section key={group.id} aria-labelledby={`wt-${group.id}`}>
       <h2 id={`wt-${group.id}`}><span className="wt-chip" data-group={group.id}>{group.label}</span></h2>
       <ul className="wt-grid">
         {group.tools.map(tool => <li key={tool.id}><ToolCard tool={tool} group={group.id} driveUrl={driveUrl} /></li>)}

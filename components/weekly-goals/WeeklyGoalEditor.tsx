@@ -13,6 +13,7 @@ import { useGoalHistoryGuard } from "./useGoalHistoryGuard";
 import GoalDraftTools from "./GoalDraftTools";
 import { buildPublicPayload, discardUnsaved, goalParamsFromTarget, goalTargetOf } from "@/components/weekly-goals/weeklyGoalAutosave";
 import { editableTaskRows, joinTaskRows, splitTaskRows } from "@/util/weekly-goal-tasks";
+import { isOrgCohortLabel } from "@/types";
 
 interface PublicDraft {
   goals: WeeklyGoalRecord["goals"];
@@ -179,7 +180,7 @@ export default function WeeklyGoalEditor({ view, changeWeek, reload, readFailed 
       <button type="button" disabled={view.current.week <= 1} onClick={() => guarded(() => changeWeek(view.current.week - 1))}
         className="min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">이전 주</button>
       <div className="min-w-0 text-center">
-        <p className="truncate text-sm font-bold">{view.student.name} · {view.student.cohort} · {view.current.week}주차</p>
+        <p className="truncate text-sm font-bold">{view.student.name} · {view.student.cohort}{isOrgCohortLabel(view.student.cohort) ? "" : ` · ${view.current.week}주차`}</p>
         <p className="truncate text-xs text-slate-500">{view.current.start} ~ {view.current.end}</p>
       </div>
       <button type="button" onClick={() => guarded(() => changeWeek(view.current.week + 1))}
@@ -206,7 +207,7 @@ export default function WeeklyGoalEditor({ view, changeWeek, reload, readFailed 
           className="ml-2 min-h-11 underline underline-offset-2">최신 내용 불러오기</button>
       </div>}
       {publicAuto.error && !conflict && <p role="alert" className="text-sm text-red-600">{publicAuto.error}</p>}
-      <GoalDraftTools cumulative={view.cumulative} weeksCounted={Math.max(0, view.current.week - 1)}
+      <GoalDraftTools cumulative={view.cumulative} weeksCounted={Math.max(0, view.current.week - 1)} standing={isOrgCohortLabel(view.student.cohort)}
         dirty={dirty} disabled={false} apply={goals => {
           setGoals({ ...publicAuto.draft.goals, ...goals });
         }} />

@@ -9,6 +9,7 @@ import "@/components/dashboard/dashboard-action-overview.css";
 
 import { useMemo, useState } from "react";
 import { courseWeeksForCohort } from "@/config/cohort-dates";
+import { isOrgCohortLabel } from "@/types";
 import { todayKST, DAY_KO as KO_DAY } from "@/util/week";
 import { computeCourseBanner } from "./_lib/course-banner";
 import { useFollowUpMeetingResult } from "./_lib/useFollowUpMeetingResult";
@@ -56,6 +57,9 @@ export default function DashboardPage() {
   const todoWork = useFollowUpTodo();
   const phoneOf = useFollowUpPhones();
   const weeks = courseWeeksForCohort(me.data?.cohort);
+  // 상시형 조직(ADR-0044)은 수강 기간이 없어 8주 통계가 「최근 8주」다(ADR-0045).
+  const standing = isOrgCohortLabel(me.data?.cohort ?? "");
+  const windowLabel = standing ? `최근 ${weeks}주` : `${weeks}주 누적`;
 
   // 진행도 라벨 — 더미 날짜 fallback 은 G5 가드 위반이라 제거(R4 W1-3).
   // ⚠️ 날짜가 없어도 **배너 자체는 렌더**한다(hasDates=false 로 진행도 줄만 숨김) — me 시트 read 가
@@ -77,7 +81,7 @@ export default function DashboardPage() {
   // shell reserves no desktop tabbar space and page bottom padding stays small.
   return (
     <section className="min-h-screen bg-slate-50 pb-20 pc:min-h-0 pc:pb-6">
-      <TopHeader pageEmoji="📊" pageTitle="대시보드" pageSubtitle={`${weeks}주 누적`} />
+      <TopHeader pageEmoji="📊" pageTitle="대시보드" pageSubtitle={windowLabel} />
 
       <PageContainer width="fluid">
 
@@ -88,7 +92,7 @@ export default function DashboardPage() {
             A안(belie 2026-11-13): PC 는 진행 줄 오른쪽에 기간 칩(두 줄), 재무는 네 칸(매출·비용·영업이익·진행건)+미리보기.
             할 일 구역 개편(belie 2026-11-24): 폰은 진행도 한 줄 띠와 「기간 칩 + 세 칸 숫자」 띠 둘로 갈라지고 그 사이에 「오늘 챙길 일」이 온다. PC 는 한 띠 그대로. */}
         <div className="dash-hero surface-hero" data-testid="dashboard-hero">
-          <div role="group" aria-label="오늘 날짜와 수강 진행" className="dash-hero-progress surface-hero min-w-0">
+          <div role="group" aria-label={standing ? "오늘 날짜" : "오늘 날짜와 수강 진행"} className="dash-hero-progress surface-hero min-w-0">
             <DashboardProgressBanner
               hasDates={banner.hasDates}
               today={fmtMD(today)}
@@ -99,6 +103,7 @@ export default function DashboardPage() {
               progressPercent={banner.hasDates ? banner.progressPercent : 0}
               graduationISO={banner.hasDates ? banner.endISO : me.data?.graduationISO}
               badge={<BadgeChip variant="pill" />}
+              standing={standing}
             />
           </div>
           {/* 폰 바로가기 4칸(belie 2026-12-08 목업 A) — 진행 띠 바로 밑. PC 는 사이드탭이 늘 보여 숨긴다. */}
@@ -173,9 +178,9 @@ export default function DashboardPage() {
             <DashboardFollowUps todayISO={today} trackHandled={Boolean(me.data?.email) && !me.data?.impersonating} handledScope={me.data?.email} renderInline={item => meetingResult.render(item) ?? leadContact.render(item) ?? stalledWork.render(item) ?? todoWork.render(item)} phoneOf={phoneOf} />
             {meetingResult.elements}{leadContact.elements}{stalledWork.elements}{todoWork.elements}
             <PushPrompt />
-            <h2 className="section-head dash-after px-1" data-tz-after="2">성과 <small className="text-xs font-medium text-slate-500">{weeks}주 누적</small></h2>
+            <h2 className="section-head dash-after px-1" data-tz-after="2">성과 <small className="text-xs font-medium text-slate-500">{windowLabel}</small></h2>
             <div className="dash-after" data-tz-after="3">
-              <DashboardActionOverview matrix={dash.data.channelMatrix} weeks={weeks}
+              <DashboardActionOverview matrix={dash.data.channelMatrix} weeks={weeks} windowLabel={windowLabel}
                 todayISO={today} courseStartISO={me.data?.courseStartISO} graduated={graduated} />
             </div>
             {/* [3] 매출·비용·영업이익(기간 선택, ADR-0034)은 맨 위 .surface-hero 띠로 옮겼다(화면 마감 v2).
@@ -184,10 +189,10 @@ export default function DashboardPage() {
             {hasDashboardChartRecords(dash.data) ? <div className="dash-after space-y-3 pc:grid pc:grid-cols-3 pc:items-stretch pc:gap-4 pc:space-y-0" data-tz-after="4">
               {/* 1024 미만: 차트 3종을 옆으로 넘기는 카드(인터랙션 ②, 2026-10-09). PC 는 래퍼가 풀려 그리드 칸 그대로. */}
               <MobileChartCarousel labels={dash.data.weeklyTrendPeriod?.kind === 'recent' ? ['영업 퍼널', '지난 8주간 추이', '채널별 성과'] : CHART_LABELS}>
-                <div className={CHART_SLIDE}><FunnelChart weeks={weeks} matrix={dash.data.channelMatrix} /></div>
+                <div className={CHART_SLIDE}><FunnelChart weeks={weeks} windowLabel={windowLabel} matrix={dash.data.channelMatrix} /></div>
                 <div className={CHART_SLIDE}><WeeklyDualChart points={dash.data.weeklyTrend} period={dash.data.weeklyTrendPeriod} currentWeek={banner.hasDates && !banner.graduated ? banner.currentWeek : undefined} onRetry={() => { void dash.refetch(); }} /></div>
                 <div className={CHART_SLIDE}>
-                  <ChannelPerformance weeks={weeks}
+                  <ChannelPerformance weeks={weeks} windowLabel={windowLabel}
                     costBreakdown={dash.data.costBreakdown}
                     matrix={dash.data.channelMatrix}
                   />

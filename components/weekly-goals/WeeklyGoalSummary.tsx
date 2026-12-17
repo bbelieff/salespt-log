@@ -11,6 +11,7 @@ import { useGoalView } from "@/components/weekly-goals/client";
 import GoalCompactMetrics from "@/components/weekly-goals/GoalCompactMetrics";
 import GoalRings from "@/components/weekly-goals/GoalRings";
 import { splitTaskRows } from "@/util/weekly-goal-tasks";
+import { isOrgCohortLabel } from "@/types";
 
 interface Props {
   date?: string; metrics?: readonly GoalKey[]; student?: string; className?: string; compact?: boolean;
@@ -77,6 +78,8 @@ function Summary({ date, metrics, student, className = "m-4", compact = false, o
   const current = !q.isError ? q.data?.current : undefined;
   // 수료 후에는 PT과제가 없다(belie 2026-11-25) — 이름과 미리보기를 감춘다.
   const graduated = q.data?.graduated === true;
+  // 상시형 조직(ADR-0044)은 주차 번호가 없다 — 날짜만(ADR-0045).
+  const standing = isOrgCohortLabel(q.data?.student?.cohort ?? "");
   const anchorStart = fmtISO(friOf(parseISO(date ?? todayKST())));
   const move = (days: number) => {
     if (!current) return;
@@ -97,7 +100,7 @@ function Summary({ date, metrics, student, className = "m-4", compact = false, o
     <button type="button" aria-label={graduated ? "목표 열기" : "목표·PT과제 열기"} onClick={() => router.push("/weekly-goals?" + entry)}
       className="absolute inset-0 z-10 rounded-lg hover:bg-blue-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" />
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="flex shrink-0 items-center gap-1 font-semibold text-slate-600"><Target className="h-3.5 w-3.5" aria-hidden />{current ? `${current.week}주 목표` : "주간 목표"}</span>
+      <span className="flex shrink-0 items-center gap-1 font-semibold text-slate-600"><Target className="h-3.5 w-3.5" aria-hidden />{current && !standing ? `${current.week}주 목표` : "주간 목표"}</span>
       {status ?? (current && <GoalCompactMetrics goals={current.record.goals} actuals={current.actuals} metrics={metrics ?? GOAL_KEYS} />)}
     </div>
     <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
@@ -106,7 +109,7 @@ function Summary({ date, metrics, student, className = "m-4", compact = false, o
     <button type="button" aria-label={graduated ? "주간 목표 상세 보기" : "주간 목표·PT과제 상세 보기"} onClick={() => router.push("/weekly-goals?" + entry)} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500" />
     <div className="weekly-goals-heading">
       <div className="weekly-goals-heading-label">
-      <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900"><span aria-hidden className="h-5 w-1 shrink-0 rounded-full bg-teal-400" /><span>주간 목표 {current && <span className="text-sm text-slate-500">· {current.week}주차</span>}</span></h2>
+      <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900"><span aria-hidden className="h-5 w-1 shrink-0 rounded-full bg-teal-400" /><span>주간 목표 {current && !standing && <span className="text-sm text-slate-500">· {current.week}주차</span>}</span></h2>
       {current && <p className="weekly-goals-dates">{current.start} ~ {current.end}</p>}
       </div>
       {navigation}

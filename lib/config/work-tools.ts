@@ -35,6 +35,16 @@ export const WORK_TOOL_GROUPS: ReadonlyArray<{ id: WorkToolGroupId; label: strin
 
 export const WORK_TOOLS: readonly WorkTool[] = WORK_TOOL_GROUPS.flatMap(g => g.tools);
 
+/** 세일즈PT 수강생만 쓰는 도구 — 상시형 조직(ADR-0044)에는 보이지 않는다(ADR-0045). */
+const SALESPT_ONLY_TOOLS: readonly WorkToolId[] = ["training-log", "cafe"];
+
+/** 화면에 그릴 묶음 — 조직이면 세일즈PT 전용 도구를 뺀다. 사이드바와 업무도구 안내가 같이 쓴다. */
+export function workToolGroupsFor(standing: boolean): typeof WORK_TOOL_GROUPS {
+  return standing
+    ? WORK_TOOL_GROUPS.map(g => ({ ...g, tools: g.tools.filter(t => !SALESPT_ONLY_TOOLS.includes(t.id)) }))
+    : WORK_TOOL_GROUPS;
+}
+
 /** 피드백 폴더 주소 — 폴더가 없거나 연결 오류면 "" (그때는 /payment#drive-link 로 보내 연결하게 한다). 사이드바와 같은 규칙. */
 export function feedbackDriveUrl(folderId: string | undefined, linkStatus: string | undefined): string {
   return folderId && linkStatus !== "error" ? `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}` : "";
