@@ -2117,6 +2117,7 @@ FinanceSummaryBoxes의 세 제목은 ProductivityIndicators 제목과 동일한 
 
 ### 클릭 피드백 v5.1 (2026-12-17)
 
+- DesktopNav의 메뉴 아이콘은 선택 여부와 관계없이 28px 자리(`nav-slot`·`nav-symbol`)에 놓는다 — 커진 선택 배지가 글자에 붙지 않고 글자 위치도 안 바뀐다(2026-12-18).
 - DesktopNav의 NavSymbol은 선택된 업무 아이콘 안에서만 재생한다. PC 실무·수납은 승인된 업체 변경 뒤 목록 번호와 상세 제목을 연결한다. 진행률·수납 가능 조건과 금액은 원래 상태를 그대로 쓴다.
 - TopHeader는 같은 탭에서 Google 로그인 시도 뒤 인증된 헤더에 도달할 때만 현재 로고를 강조한다. LoginScene에서 인증 요청·이동은 기다리지 않는다. 첫 성공과 실무 진행건의 첫 저장은 각각 브라우저별 1회이고 저장소가 차단되면 생략한다.
 - QueryDots는 대시보드·실무·일정·DB의 PC 조회가 지연될 때 점 세 개를 표시한다. LoadingOverlay의 전경 저장 표시는 유지한다. AppToast의 staticNotice는 PC 삭제 및 저장 거절 사유를 움직이지 않고 표시한다. SortableList와 채널 정렬은 순서가 바뀌었을 때만 반동이 있다.
