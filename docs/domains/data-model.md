@@ -304,8 +304,22 @@ formatDisplay(cohort, name) = "{cohort} {name} 대표님"
 
 - 조직 = 명단 cohort 칸 라벨 `"{조직 이름}(조직)"` (`ORG_LABEL_SUFFIX`). 기수 type 은 `cohort` 그대로, 라벨 모양으로 판별(`isOrgCohortLabel`, 끝의 「기」 하나는 무시). 조직 이름 2~20자(`ORG_NAME_MIN`·`ORG_NAME_MAX`, `orgNameProblem`), `normalizeOrgName`·`orgCohortLabel`·`orgNameFromLabel`.
 - `Brand = "salespt" | "gyeongyeong"`, `brandForCohort(cohort)` — 조직이면 경영일지, 아니면 세일즈PT. 로고 파일·대체 글은 `lib/config/brand.ts` `BRAND_ASSETS`, 로그인 전 화면은 `PRE_LOGIN_BRAND`.
-- 조직원 명단 행: ADR-0038 시트 없는 사전등록 행(`local:` 번호). **`team` = 부서**, `courseStartISO` = 등록한 금~목 주의 금요일(내부 기준일, ADR-0045 — 처음엔 월요일이었다), `graduationISO` = 빈칸, `feedbackFolderId` = `운영폴더 › 조직 › (부서) › 이름 › 01 피드백업체`, `driveLinkStatus` = ok, `driveParentPath` = 그 경로 글. cohorts 레지스트리 행은 만들지 않는다.
-- `cohortCategory` 에 「조직」 추가(`COHORT_CATEGORY_ORDER` = 수강생·아레나·조직·테스트). `isDbReadPilot`·`isClaimableCohort` 가 조직 라벨을 받는다.
+- 조직원 명단 행: ADR-0038 시트 없는 사전등록 행(`local:` 번호). **`team` = 부서**, `courseStartISO` = 등록한 금~목 주의 금요일(내부 기준일, ADR-0045 — 처음엔 월요일이었다. 나중에 더한 사람은 늦다 — 분기는 조직 행들의 가장 이른 값부터, ADR-0046), `graduationISO` = 빈칸, `feedbackFolderId` = `운영폴더 › 조직 › (부서) › 이름 › 01 피드백업체`, `driveLinkStatus` = ok, `driveParentPath` = 그 경로 글. cohorts 레지스트리 행은 만들지 않는다.
+- `cohortCategory` 에 「조직」 추가(`COHORT_CATEGORY_ORDER` = 수강생·아레나·조직·테스트). `isDbReadPilot` 이 조직 라벨을 받는다. `isClaimableCohort` 는 3단계부터 조직 라벨을 받지 않는다(이름으로 연결 금지, ADR-0046).
+
+### 조직 관리 — `lib/types/org-manage.ts` · migration 0024 (ADR-0046, 2026-12-17)
+
+- **역할을 명단 칸으로**: 조직 관리자 = 자기 행 `captain_of` = 조직 라벨(아레나 회장과 같은 방식), 관리만 하는 관리자 = `users.org_manage_only = true`(0024, 기본 false — 조직 관리자일 때만 뜻이 있다), 담당 관리자 = `assigned_trainer` 에 관리자의 명단 행 번호(`local:…`), 부서 = `team`, 보관(퇴사) = `status = "archived"`(접속만 막고 기록은 남긴다). 사람은 이메일이 아니라 명단 행 번호(`key` = `spreadsheet_id`)로 가리킨다 — 계정을 바꿔도 같은 사람.
+- **`org_member_changes`**(0024): `id uuid`(앱이 만듦) · `org_label` · `actor`(바꾼 사람 이름, 마스터는 「마스터」) · `text`(한 줄, 200자까지) · `at`. 화면 「최근 변경」 20개. 이름 외 개인정보는 넣지 않는다.
+- **`org_invites`**(0024): `token_hash`(SHA-256 hex, 링크 원문은 저장 안 함) · `org_label` · `member_key` · `created_by` · `created_at` · `used_at` · `used_by`. 한 사람에 열린 링크는 하나 — 새로 만들면 앞 링크 행을 지운다. 쓰면 `used_at` 이 차고 그 사람 행의 `email` 이 링크를 쓴 계정이 된다(이미 다른 행에 쓰인 계정·마스터 계정은 거절). 링크 모양 `{앱 주소}/join#oi_` + 32자.
+- 두 표 모두 anon·authenticated·public 권한 회수 + RLS(0021·0023 과 같은 방식) — 서버만 읽고 쓴다.
+- 화면 모양(이메일·드라이브 ID 는 내보내지 않는다):
+  - `OrgMemberStats` — 고른 기간의 `미팅예정`·`미팅완료`·`계약`.
+  - `OrgMemberView` — `key`·`name`·`department`·`connected`(링크로 계정을 이었나)·`isManager`·`manageOnly`·`managerKey`·`archived`·`stats`.
+  - `OrgChangeView` — `at`·`actor`·`text`.
+  - `OrgManageView` — `orgName`·`label`·`canSetManager`(마스터만 참)·`meKey`·`orgStartISO`(조직 행들의 가장 이른 기준일)·`periodFrom`·`periodTo`·`quarterNo`(직접 설정 0)·`currentQuarterNo`·`members`·`changes`. `OrgActionResult` = 이것 + `inviteUrl?`(한 번만 보임)·`warning?`(드라이브를 못 옮겼을 때).
+  - `OrgAction`(zod, POST /api/org) — `add`{name, department} · `move`{key, department} · `assign`{key, managerKey} · `archive`/`restore`{key} · `renameDept`{from, to} · `setManager`{key, on, manageOnly}(마스터만) · `invite`{key}.
+  - `OrgPeriodPick` = `{quarter}`(0 = 이번 분기) | `{from, to}`(1년까지) — 주소는 `q` 또는 `from`·`to`(`orgPeriodPickFromParams`·`orgPeriodPickParams`). 같은 규칙을 조직원 대시보드(`/api/dashboard?q=…`, `DashboardView.weeklyTrendPeriod.kind = "org"` + `quarterNo`·`currentQuarterNo`·`orgStartISO`)도 쓴다. 분기 계산 = `lib/config/cohort-dates.ts` `orgPeriodWindow`·`orgQuarterRange`·`periodWeekCount`, 조직의 통계 창 주 수 `courseWeeksForCohort(조직) = 12`.
 
 ### D-day 계산 규칙 (DDayBadge)
 
@@ -597,7 +611,7 @@ interface DashboardView {
   kpi: DashboardKPI;
   channelMatrix: DashboardChannelMatrix[];   // 길이 4 (R1:U6 stacking)
   weeklyTrend: DashboardWeeklyPoint[];       // 코스 8/12주, 수료 후 최근 8주. 조회 실패 시 []
-  weeklyTrendPeriod?: { kind: 'recent'; startISO: string; endISO: string; status: 'available' | 'unavailable' };
+  weeklyTrendPeriod?: { kind: 'recent' | 'org'; startISO: string; endISO: string; status: 'available' | 'unavailable'; quarterNo?: number; currentQuarterNo?: number; orgStartISO?: string }; // org = 상시형 조직의 고른 기간(ADR-0046)
   costBreakdown: DashboardCostBreakdown[];   // 길이 3 (콜·지·기·소 제외)
   콜지기소수임비: number;                    // 0 (UI에서 박스 제거됨)
   contractChannels?: DashboardContractChannel[]; // 계약 행마다 1개. optional — 배포 직후 캐시된 옛 응답엔 없다

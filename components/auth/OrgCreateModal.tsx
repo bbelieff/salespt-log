@@ -4,13 +4,16 @@
  * 조직 이름 + 명단(한 줄에 「이름 부서」) → POST /api/admin/create-org-members.
  * 시트는 만들지 않는다. 운영폴더 › 조직 › 부서 › 이름 › 01 피드백업체 폴더와 DB 명단 사전등록 행만.
  * 같은 조직 이름으로 다시 실행하면 조직원 추가(이미 있는 이름은 건너뜀).
+ * 로그인 연결은 조직 관리 화면에서 사람마다 만드는 연결 링크로 한다(ADR-0046).
  */
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import AppDialog, { AppDialogClose } from "@/components/ui/AppDialog";
-import { ORG_NAME_MAX, normalizeOrgName, orgNameProblem } from "@/types";
+import { ORG_NAME_MAX, orgCohortLabel, orgNameProblem } from "@/types";
 import { apiErrorMessage } from "@/lib/util/api-error-message";
 
 interface OrgReport {
@@ -22,14 +25,6 @@ interface OrgReport {
   failed: { name: string; reason: string }[];
 }
 
-/** 조직원에게 보낼 연결 안내 — 로그인 → 「조직」 → 조직 이름 + 본인 이름. */
-export function orgConnectGuide(orgName: string): string {
-  return (
-    `경영일지(salesptlog.online)에 구글 계정으로 로그인한 뒤, 「조직」을 누르고 ` +
-    `조직 이름 「${normalizeOrgName(orgName)}」과 본인 이름을 넣어 주세요.`
-  );
-}
-
 export default function OrgCreateModal() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -38,7 +33,6 @@ export default function OrgCreateModal() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<OrgReport | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const nameProblem = orgName.trim() ? orgNameProblem(orgName) : null;
   const reset = () => {
@@ -46,7 +40,6 @@ export default function OrgCreateModal() {
     setMembersText("");
     setError(null);
     setReport(null);
-    setCopied(false);
   };
   const closeModal = () => {
     setOpen(false);
@@ -62,7 +55,6 @@ export default function OrgCreateModal() {
     setBusy(true);
     setError(null);
     setReport(null);
-    setCopied(false);
     try {
       const res = await fetch("/api/admin/create-org-members", {
         method: "POST",
@@ -80,15 +72,6 @@ export default function OrgCreateModal() {
       setError(e instanceof Error ? e.message : "네트워크 오류");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function copyGuide() {
-    try {
-      await navigator.clipboard.writeText(orgConnectGuide(report?.orgName ?? orgName));
-      setCopied(true);
-    } catch {
-      setError("복사하지 못했어요. 안내 문구를 직접 골라 복사해 주세요.");
     }
   }
 
@@ -194,16 +177,12 @@ export default function OrgCreateModal() {
                 ))}
               </ul>
             )}
-            <div className="rounded-lg bg-slate-50 p-2 text-slate-700">
-              <p>{orgConnectGuide(report.orgName)}</p>
-              <button
-                type="button"
-                onClick={copyGuide}
-                className="mt-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100"
-              >
-                {copied ? "복사했어요" : "연결 안내 문구 복사"}
-              </button>
-            </div>
+            <Link
+              href={`/admin/org?org=${encodeURIComponent(orgCohortLabel(report.orgName))}` as Route}
+              className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 font-bold text-blue-800 hover:bg-blue-100"
+            >
+              조직 관리에서 연결 링크 만들기 →
+            </Link>
           </div>
         )}
 

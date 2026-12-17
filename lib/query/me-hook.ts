@@ -15,6 +15,8 @@ export interface MeView extends MeProfile {
   /** 세션 사용자(impersonation 무시)의 실제 role — admin/trainer/trainee. */
   sessionRole?: "admin" | "trainer" | "trainee";
   impersonating?: string | null;
+  /** 관리만 하는 조직 관리자(영업 안 함, ADR-0046) — 영업 메뉴 없이 조직 관리만 본다. */
+  orgManageOnly?: boolean;
 }
 
 const meKey = () => ["me"] as const;

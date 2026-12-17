@@ -88,8 +88,9 @@ describe("① 이어지는 전환 — 줄 이름", () => {
     expect(after.map(m => m[3])).toEqual(["tz-after-1", "tz-after-2", "tz-after-3", "tz-after-4", "tz-after-5", "tz-after-push"]);
     const page = readFileSync("app/(app)/dashboard/page.tsx", "utf8");
     const used = [...page.matchAll(/data-tz-after="(\d)"/g)].map(m => m[1]);
-    // 차트 묶음과 「분석할 기록 없음」 판은 둘 중 하나만 그려지므로 같은 순번(4)을 쓴다. 나머지는 한 번씩.
-    expect(used.sort()).toEqual(["1", "2", "3", "4", "4", "5"]);
+    // 차트 묶음과 「분석할 기록 없음」 판은 둘 중 하나만 그려지므로 같은 순번(4)을 쓴다.
+    // 「성과」 줄도 상시형 조직(기간 고르기 포함)과 기수형 중 하나만 그려지므로 같은 순번(2)을 쓴다(ADR-0046). 나머지는 한 번씩.
+    expect(used.sort()).toEqual(["1", "2", "2", "3", "4", "4", "5"]);
     for (const n of used) expect(css).toContain(`html.tz-vt-zone [data-tz-after="${n}"] { view-transition-name:tz-after-${n}; }`);
     expect(css).toContain("html.tz-vt::view-transition-group(*) { animation-duration:240ms; animation-timing-function:cubic-bezier(0.2, 0.8, 0.2, 1); }");
     // 튕김·탄성 곡선 없음, 200~260ms.

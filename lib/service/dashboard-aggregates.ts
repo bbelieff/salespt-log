@@ -278,14 +278,15 @@ export function computeDbAggregates(
   contracts: ContractPayment[],
   courseStart: Date,
   courseStartISO: string,
-  feeSource?: { cohort?: string; spreadsheetId?: string },
+  /** span = 통계 창 주 수를 직접 정할 때(상시형 조직의 고른 기간, ADR-0046). 생략하면 기수 통계 창. */
+  feeSource?: { cohort?: string; spreadsheetId?: string; span?: number },
 ): {
   channelMatrix: DashboardChannelMatrix[];
   weeklyContracts: number[];
   weeklyActivity: number[];
   누적수임비: number;
 } {
-  const span = courseWeeksForCohort(feeSource?.cohort);
+  const span = feeSource?.span ?? courseWeeksForCohort(feeSource?.cohort);
   const normalizedCohort = (feeSource?.cohort ?? "").replace(/기\s*$/, "").trim();
   const fee = SOURCE_ALIGNED_FEE_COHORTS.has(normalizedCohort)
     ? weeklyFeeFromMeetings(meetings, courseStart) + (LEGACY_FEE_OFFSET[feeSource?.spreadsheetId ?? ""] ?? 0)

@@ -1,10 +1,11 @@
 /** Read-only recent trend; course KPIs and source selection remain unchanged. */
-import { isOrgCohortLabel, type ContractPayment, type DashboardView, type Meeting } from "@/types";
-import { ceremonyISO, MAX_SHEET_WEEK, STATS_WEEKS } from "@/config/cohort-dates";
+import { isOrgCohortLabel, type ContractPayment, type DashboardView, type Meeting, type OrgPeriodPick } from "@/types";
+import { ceremonyISO, MAX_SHEET_WEEK, STATS_WEEKS, orgPeriodWindow, periodWeekCount } from "@/config/cohort-dates";
 import { addDays, fmtISO, friOf, isValidISODate, parseISO, weekIndexOf } from "@/util/week";
 import { readWeek } from "@/repo/sales";
 import { dbEnabled, readSalesRowsFromDb, type DbSalesRow } from "@/repo/db/client";
 import { findByDateRange } from "@/repo/meetings";
+import { readOrgStartISO } from "@/repo/db/org-manage";
 import { readContractsFromDb, readMeetingsFromDb } from "@/repo/db/read-daily";
 import { usesDbStorage } from "./daily-source";
 import { weeklyActivityFromDb, weeklyContractsFromDb } from "./dashboard-aggregates";
@@ -18,22 +19,43 @@ export function recentWindowStartISO(today: string): string {
   return fmtISO(addDays(friOf(parseISO(today)), -(STATS_WEEKS - 1) * 7));
 }
 
+/**
+ * 상시형 조직(ADR-0046)의 통계 기간 — 기본 이번 분기(조직 시작 금요일부터 12주씩), 분기·직접 설정을 고를 수 있다.
+ * orgStartISO = 조직 전체의 첫 기준일(statsStartBaseISO). 직접 설정이 틀리면 이번 분기.
+ */
+export function orgTrendPeriod(orgStartISO: string, today: string, pick: OrgPeriodPick = { quarter: 0 }): RecentPeriod | undefined {
+  if (!isValidISODate(today)) return undefined;
+  const start = isValidISODate(orgStartISO) ? orgStartISO : fmtISO(friOf(parseISO(today)));
+  let w = orgPeriodWindow(start, today, pick);
+  if ("error" in w) w = orgPeriodWindow(start, today, { quarter: 0 }) as Exclude<typeof w, { error: string }>;
+  return {
+    kind: "org", startISO: w.startISO, endISO: w.endISO, status: "available",
+    quarterNo: w.quarterNo, currentQuarterNo: w.currentQuarterNo, orgStartISO: start,
+  };
+}
+
+/** 통계 분기의 시작 금요일 — 조직은 조직 전체의 첫 기준일(사람마다 기준일이 달라도 분기는 같다), 기수는 그대로. */
+export async function statsStartBaseISO(cohort: string | undefined, courseStartISO: string): Promise<string> {
+  if (!isOrgCohortLabel(cohort ?? "")) return courseStartISO;
+  return (await readOrgStartISO(cohort!).catch(() => "")) || courseStartISO;
+}
+
 /** Ceremony itself is still in-course, matching CourseBanner's day-after rule.
- *  상시형 조직(ADR-0044)은 수강 기간이 없어 늘 「최근 8주」다(ADR-0045). */
+ *  상시형 조직은 수강 기간이 없어 늘 고른 기간(기본 이번 분기)이다(ADR-0046). */
 export function recentTrendPeriod(
   startISO: string, graduationISO: string, cohort: string | undefined, today: string,
 ): RecentPeriod | undefined {
   if (!isValidISODate(today)) return undefined;
-  if (!isOrgCohortLabel(cohort ?? "")) {
-    const end = ceremonyISO(startISO, cohort) || graduationISO;
-    if (!isValidISODate(end) || today <= end) return undefined;
-  }
+  if (isOrgCohortLabel(cohort ?? "")) return orgTrendPeriod(startISO, today);
+  const end = ceremonyISO(startISO, cohort) || graduationISO;
+  if (!isValidISODate(end) || today <= end) return undefined;
   return { kind: "recent", startISO: recentWindowStartISO(today), endISO: today, status: "available" };
 }
 
-/** 통계 구간(8주 누적 퍼널·채널·추이)의 기준일 — 기수는 수강 시작일, 조직은 「최근 8주」 첫날(ADR-0045). */
+/** 통계 구간(누적 퍼널·채널·추이)의 기준일 — 기수는 수강 시작일, 조직은 이번 분기 첫날(ADR-0046). */
 export function statsAnchorISO(cohort: string | undefined, courseStartISO: string, today: string): string {
-  return isOrgCohortLabel(cohort ?? "") && isValidISODate(today) ? recentWindowStartISO(today) : courseStartISO;
+  if (!isOrgCohortLabel(cohort ?? "")) return courseStartISO;
+  return orgTrendPeriod(courseStartISO, today)?.startISO ?? courseStartISO;
 }
 
 export function unavailableRecentTrend(period: RecentPeriod): RecentTrend {
@@ -49,12 +71,14 @@ export function buildRecentTrend(
   const selectedMeetings = meetings.filter((row) => within(row.미팅날짜));
   const selectedPayments = payments.filter((row) => within(row.계약일));
   const anchor = parseISO(period.startISO);
-  const contracts = weeklyContractsFromDb(selectedMeetings, anchor, STATS_WEEKS);
-  const activity = weeklyActivityFromDb(selectedSales, selectedMeetings, anchor, STATS_WEEKS);
-  const terminated = terminatedByWeek(selectedPayments, anchor, STATS_WEEKS);
+  // 최근 8주는 늘 8칸, 조직 기간은 그 기간의 주 수(분기 12칸, 직접 설정은 길이만큼).
+  const span = period.kind === "org" ? periodWeekCount(period.startISO, period.endISO) : STATS_WEEKS;
+  const contracts = weeklyContractsFromDb(selectedMeetings, anchor, span);
+  const activity = weeklyActivityFromDb(selectedSales, selectedMeetings, anchor, span);
+  const terminated = terminatedByWeek(selectedPayments, anchor, span);
   return {
     weeklyTrendPeriod: period,
-    weeklyTrend: Array.from({ length: STATS_WEEKS }, (_, index) => {
+    weeklyTrend: Array.from({ length: span }, (_, index) => {
       const startISO = fmtISO(addDays(anchor, index * 7));
       const through = fmtISO(addDays(anchor, index * 7 + 6));
       return {

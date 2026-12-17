@@ -32,9 +32,10 @@ import { readSheetlessProfileFromDb } from "@/repo/db/course-dates";
 import { isSheetlessTenantKey } from "@/util/tenant-key";
 import { isSheetDetached } from "@/repo/sheet-detach";
 import { profileStatsFromDb } from "./profile-stats-db";
-import { statsAnchorISO } from "./dashboard-recent-trend";
+import { statsAnchorISO, statsStartBaseISO } from "./dashboard-recent-trend";
 import { isOrgCohortLabel } from "@/types";
 import { todayKST } from "@/util/week";
+import { courseWeeksForCohort } from "@/config/cohort-dates";
 
 const FRESH_MS = 600_000; // 10분 — 기존 TTL 과 동일(신선 판정)
 const GRACE_MS = 30 * 60_000; // 30분 — 이 안이면 무조건 즉시 응답(약간 낡아도)
@@ -88,8 +89,10 @@ async function readSheetlessBundle(spreadsheetId: string): Promise<Bundle> {
     throw new Error("[course-dates] 시트 없는 수강생의 수강 기간이 DB 에 없습니다");
   }
   const courseStart = new Date(`${profile.courseStartISO}T00:00:00`);
-  const statsStart = new Date(`${statsAnchorISO(profile.cohort, profile.courseStartISO, todayKST())}T00:00:00`);
-  const [stats] = await profileStatsFromDb([{ spreadsheetId, courseStart: statsStart }]);
+  const base = await statsStartBaseISO(profile.cohort, profile.courseStartISO);
+  const statsStart = new Date(`${statsAnchorISO(profile.cohort, base, todayKST())}T00:00:00`);
+  // 조직은 이번 분기 12주(ADR-0046), 기수는 기본 통계 창.
+  const [stats] = await profileStatsFromDb([{ spreadsheetId, courseStart: statsStart }], courseWeeksForCohort(profile.cohort));
   return {
     cohort: profile.cohort,
     name: profile.name,

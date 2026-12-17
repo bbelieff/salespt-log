@@ -5,10 +5,10 @@ created: 2026-12-17
 worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-mode)
 ---
 
-# 상시형 조직 · 새 조직 만들기 · 경영일지 로고 (새 조직 도입 2단계)
+# 상시형 조직 · 새 조직 만들기 · 경영일지 로고 · 조직 관리자 (새 조직 도입 2·3단계)
 
 > 기획(belie 「2단계 시작해」 2026-12-17): https://claude.ai/artifact/X2P9tz2Uude3EQ4X9LJkwD
-> 결정: [ADR-0044](../../decisions/0044-standing-org.md)
+> 결정: [ADR-0044](../../decisions/0044-standing-org.md) · [ADR-0045](../../decisions/0045-org-member-recent-window.md) · [ADR-0046](../../decisions/0046-org-manager.md)
 
 ## Intent (왜)
 학원이 아닌 영업조직을 기수 없이 받는다. 관리자가 조직 이름과 명단만 넣으면 앱 명단과 드라이브 폴더가 생기고, 조직 사람은 「조직 + 이름」으로 연결해 경영일지 로고 화면을 쓴다. 세피 수강생·트레이너 화면은 그대로다.
@@ -38,11 +38,27 @@ worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-m
 - [x] 세일즈PT 전용 노출 차단 — 공지(팝업·지난 공지), 업무도구 트레이닝일지·카페, 트레이너 신청, 메뉴 바닥 「© SalesPT」
 - [x] 시험: 조직원 화면 함수 시트 호출 0 + 최근 8주만 셈(tests/service/sheetless-screens.pglite), 창 계산(dashboard-recent-trend), 트레이닝일지·공지·도구·트레이너 신청 격리, 기준일 금요일(org-create.pglite)
 
+## 3단계 — 조직 관리자 (브랜치 feat/org-manager)
+요청: belie 「3단계 시작해」 → 목업 v3 승인 「응 권장대로 진행해」(2026-12-17). 결정 [ADR-0046](../../decisions/0046-org-manager.md).
+- [x] 조직 관리 화면: 조직 관리자 `/org`, 마스터 `/admin/org?org=…`(기수 관리 조직 줄 「조직 관리 →」), 새 조직 만들기 결과에서 바로 가기
+- [x] 사람 추가(DB 행 + 드라이브 폴더 + 연결 링크) · 부서 이동(드라이브 이름 폴더도) · 부서 이름 바꾸기(부서 폴더도) · 담당 관리자 · 보관/되돌림 · 최근 변경(`org_member_changes`)
+- [x] 권한: 자기 조직만(주소로 다른 조직 403), 관리자 지정·관리자 보관·관리자 연결 링크는 마스터만, 자기 자신 보관 불가, 조직원 기록은 보기 전용(쓰기 요청 403 `view_only`)
+- [x] 숫자 기간 = 분기(조직 시작 금요일부터 12주씩) + 직접 설정, 기본 이번 분기 — 관리 화면과 조직원 대시보드가 같은 규칙(조직 시작 = 조직 행들의 가장 이른 기준일)
+- [x] 관리만 하는 관리자: 명단·숫자에서 빠짐, 「관리자」 묶음 「담당 N명」, 첫 화면 `/org`, 사이드탭 「조직 관리」 하나
+- [x] 로그인 연결 = 사람마다 한 번 쓰는 링크(`/join`, `org_invites` 해시만) — 연결 화면 「조직」 탭·이름 연결 경로 제거
+- [x] 보관한 조직원은 「접속이 멈춘 계정이에요」(기록은 남음)
+- [x] 시험: tests/service/org-manage.pglite(18 — 범위·동작·마스터 전용·링크 한 번·계정 바꾸기·보기 전용·이름 연결 닫힘), dashboard-recent-trend(분기·직접 설정·12칸)
+- [x] `bash scripts/check.sh` · production build
+- [x] 실제 화면 확인(합성 데이터 tests/browser/org-manage-server.mjs, PC 1280·폰 375 — 긴 이름·큰 숫자·부서 없음·관리만·보관·드라이브 경고·인원 추가 링크·연결 화면·대시보드 분기/직접 설정)
+- [ ] 운영: 병합 → 배포 → DB Migrate(installed, dry-run 확인 후 execute)로 0024 적용 → health·live 확인
+- [ ] 남은 결정: 연결된 조직원의 「다른 구글 계정으로 바꾸기」 링크를 마스터만으로 좁힐지(지금은 조직 관리자도 만든다, 기록에 남음)
+
 ## 범위 밖
-- 조직 관리자(3단계) — 인원 추가·삭제·부서·담당 지정 권한
+- 폰 아래 탭을 관리만 하는 관리자에게 줄이기(지금은 사이드탭만)
 - 조직 브랜드 칸(DB) — 기수형 비세피 조직이 생길 때
 
 ## Log
+- 2026-12-17 3단계 구현: 0024(관리만 칸·변경 기록·연결 링크 표), 서비스·API(/api/org·/api/org/view·/api/org/join), 보기 전용 쿠키 + 미들웨어 쓰기 차단, 화면(/org·/admin/org·/join), 조직원 대시보드 분기 기간. 구현 중 찾아 고친 것: 「이미 쓰인 계정」 검사가 SELECT 의 rowCount 에 기대던 것 → 행 수로, 나중에 더한 조직원의 분기가 어긋나던 것 → 조직 첫 기준일로, 보관 확인이 모든 사람 화면마다 DB 를 한 번 더 읽던 것 → 조직 행일 때만.
 - 2026-12-17 belie 「권장대로」: 로그인·연결 화면은 첫 조직 전까지 세일즈PT(`PRE_LOGIN_BRAND = "salespt"`), 새소식 숨김. 화면 확인은 경영일지·세일즈PT 두 값 모두 해 둠.
 - 2026-12-17 화면 확인(실제 컴포넌트 + 가짜 응답, 합성 이름): 새 조직 만들기(PC 가운데 창·375px 서랍, 17자 조직 이름·긴 부서·건너뜀·실패 줄), 연결 화면 「조직」(375px, 못 찾음 안내), 조직/세피 사람 머리줄·사이드탭(펼침·접힘)·로딩 팝업, 로그인 화면. 고친 것: 연결 화면 「조직」 모드에 남아 있던 「수강생 성명」·시트 연결 안내 제거, /claim 머리줄 로고를 PRE_LOGIN_BRAND 로 고정(TopHeader `brand`), 로딩 링 강조색을 브랜드별(`--lo-accent`, 조직=파랑), 로그인 바닥 글 「경영일지 · v1.0」, 모달 안내 문구 줄임·빈 칸이면 이유 표시, 입력 칸 spellCheck·name·결과 aria-live(web-design-guidelines).
 - 2026-12-17 types·config·service·route·모달·클레임·격리 구현, 테스트 16건 추가(라벨 4·만들기/연결 7·API 4·트레이너 1). 레지스트리(cohorts) 행은 쓰지 않는다 — 시트 동기 호출을 요청 경로에 넣지 않기 위해.

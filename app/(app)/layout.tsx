@@ -9,6 +9,7 @@
  *   - pending trainee → 대기 화면 (직접 URL 입력으로 /dashboard 진입 차단).
  *   - admin 은 impersonation 으로 진입할 수 있어 통과.
  *   - active trainee/trainer 통과.
+ *   - 보관(퇴사)된 조직원 → 「접속이 멈춘 계정」 화면(ADR-0046). 조직 관리자 「기록 보기」 중이면 맨 위 보기 전용 띠.
  *   - **레지스트리 행 없음 → /claim** — R4 G2 이후 강등의 **유일한** 사유.
  *     보관(수료)·시트 미배정 등 등록된 행은 모두 통과(무제한 CRM) — 시트 없는 행을 강등하면
  *     claimAccount short-circuit 으로 홈↔클레임 루프가 된다(적대리뷰 BLOCKER). 저장도 W1-1 로 열렸다.
@@ -24,8 +25,12 @@ import {
   isArenaSelfView,
   resolveStudentViewContext,
   getEffectiveRole,
+  currentOrgViewTarget,
 } from "@/auth/identity";
 import { findUserByEmail } from "@/repo/users";
+import { isArchivedOrgMember } from "@/repo/db/org-manage";
+import { isOrgCohortLabel } from "@/types";
+import OrgViewOnlyBanner from "@/components/org/OrgViewOnlyBanner";
 import { shouldRedirectToClaim } from "@/repo/user-priority";
 import PendingApprovalScreen from "@/components/auth/PendingApprovalScreen";
 import AnnouncementsGate from "@/components/announcements/AnnouncementsGate";
@@ -58,6 +63,8 @@ export default async function AppLayout({
     // 일반 수강생의 미등록/승인대기 판정은 기존 경로를 그대로 보존한다.
     const activeEmail = context.ok ? context.email : sessionEmail;
     const u = await findUserByEmail(activeEmail);
+    // 보관한 조직원(ADR-0046)은 접속만 멈춘다 — 조직 행일 때만 DB 를 한 번 더 본다(세피 사람은 추가 조회 없음).
+    if (u && isOrgCohortLabel(u.cohort) && (await isArchivedOrgMember(sessionEmail))) return <ArchivedOrgMemberScreen />;
     // 수강생출신 트레이너(시트 없음)는 "내 아레나 일지" self-view(쿠키)일 때만 (app)
     // 대시보드 허용 — 아니면 /trainer(빈 대시보드 방지, P14).
     // ⚠️ **클레임 강등보다 반드시 먼저** — 트레이너는 시트가 없어 강등 판정에 걸리면
@@ -88,8 +95,12 @@ export default async function AppLayout({
     }
   }
 
+  const orgView = isAdminEmail(sessionEmail) ? "" : await currentOrgViewTarget();
+  const orgViewName = orgView ? (await findUserByEmail(orgView))?.name || "조직원" : "";
+
   return (
     <div className="min-h-dvh bg-slate-100">
+      {orgView && <OrgViewOnlyBanner name={orgViewName} />}
       {/* 미저장 이탈 가드(전역) — children(페이지가 register) + TabBar + DesktopNav(사이드바
           라우팅)가 한 컨텍스트 공유. 사이드바도 이동을 일으키므로 반드시 이 안에 있어야 한다. */}
       <DirtyProvider>
@@ -120,4 +131,9 @@ export default async function AppLayout({
       <IdentityGuard />
     </div>
   );
+}
+
+/** 보관(퇴사)된 조직원 — 기록은 남고 접속만 멈춘다(ADR-0046). app/page.tsx 와 같은 화면. */
+function ArchivedOrgMemberScreen() {
+  return <PendingApprovalScreen icon="⏸" title="접속이 멈춘 계정이에요" subtitle="조직 관리자에게 문의해 주세요." />;
 }

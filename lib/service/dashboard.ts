@@ -37,10 +37,10 @@ import {
   type DatedCostRow,
 } from "./dashboard-cost-carryover";
 import { findUserByEmail } from "@/repo/users";
-import { ceremonyISO, courseWeeksForCohort } from "@/config/cohort-dates";
+import { ceremonyISO, courseWeeksForCohort, periodWeekCount } from "@/config/cohort-dates";
 import { isValidISODate, todayKST } from "@/util/week";
-import { buildRecentTrend, readRecentTrendForSource, recentTrendPeriod, statsAnchorISO, unavailableRecentTrend, type RecentTrend } from "./dashboard-recent-trend";
-import { isOrgCohortLabel } from "@/types";
+import { buildRecentTrend, orgTrendPeriod, readRecentTrendForSource, recentTrendPeriod, statsAnchorISO, statsStartBaseISO, unavailableRecentTrend, type RecentTrend } from "./dashboard-recent-trend";
+import { isOrgCohortLabel, type OrgPeriodPick } from "@/types";
 import { resolveOwnArenaSheetId } from "@/repo/users-arena";
 import { readDashboard } from "@/repo/dashboard";
 import { readBanners, readProductions, readPurchases } from "@/repo/db";
@@ -152,6 +152,8 @@ function assembleView(input: {
 export async function loadDashboard(
   email: string,
   overrideSheetId?: string,
+  /** 상시형 조직만 — 통계 기간(기본 이번 분기, ADR-0046). 기수에는 쓰지 않는다. */
+  orgPick?: OrgPeriodPick,
 ): Promise<DashboardView> {
   const user = await findUserByEmail(email);
   if (!user) throw new Error(`[dashboard] 사용자(${email})를 찾을 수 없습니다.`);
@@ -166,7 +168,7 @@ export async function loadDashboard(
   // (안전밸브 — 사용자 화면 에러 금지). 서빙=DB 후에도 역방향 그림자로 시트 대조 감시(R3 전까지).
   if (usesDbStorage(user)) {
     try {
-      const { view, termByChannel, termByWeek, recentTrend } = await loadDashboardFromDb(sheetId, overrideSheetId ? undefined : user.courseStartISO, email, overrideSheetId ? undefined : sourceCohort(user), overrideSheetId ? undefined : user.graduationISO);
+      const { view, termByChannel, termByWeek, recentTrend } = await loadDashboardFromDb(sheetId, overrideSheetId ? undefined : user.courseStartISO, email, overrideSheetId ? undefined : sourceCohort(user), overrideSheetId ? undefined : user.graduationISO, orgPick);
       reverseShadowCompare(sheetId, view); // 기본 off — 아래 함수 주석(R3 종료) 참고
       // 해지 계약수 제외: 그림자 dispatch 이후 렌더 직전 오버레이(원본 view 무변 → diff 0 사수).
       const courseView = applyTerminationExclusion(view, termByChannel, termByWeek);
@@ -187,6 +189,7 @@ async function loadDashboardFromDb(
   actorEmail = "",
   cohort?: string,
   graduationISOCache?: string,
+  orgPick?: OrgPeriodPick,
 ): Promise<{
   view: DashboardView;
   termByChannel: Record<Channel, number>;
@@ -203,27 +206,41 @@ async function loadDashboardFromDb(
     try { profile = await readProfileBundle(sheetId); }
     catch { captureServerEvent("dashboard_recent_graduation_unavailable", { count: 1 }); }
   }
-  const period = recentTrendPeriod(courseStartISO, graduationISOCache || (profile ? toISODate(profile.graduation) : ""), cohort ?? profile?.cohort, todayKST());
-  const [salesRows, meetings, contracts, dbTab] = await Promise.all([
+  const org = isOrgCohortLabel(cohort ?? "");
+  const [salesRows, meetings, contracts, dbTab, orgStart] = await Promise.all([
     readSalesRowsFromDb(sheetId),
     readMeetingsFromDb(sheetId),
     readContractsFromDb(sheetId),
     readDbTabFromDb(sheetId),
+    org ? statsStartBaseISO(cohort, courseStartISO) : Promise.resolve(courseStartISO),
   ]);
-  // 8주 누적 통계의 기준일 — 조직은 「최근 8주」 첫날(ADR-0045), 기수는 수강 시작일 그대로.
-  const statsStart = new Date(`${statsAnchorISO(cohort, courseStartISO, todayKST())}T00:00:00`);
-  const agg = computeDbAggregates(salesRows, meetings, contracts, statsStart, toISODate(statsStart), { cohort, spreadsheetId: sheetId });
+  // 조직 분기는 조직 전체의 첫 기준일부터(관리 화면과 같은 분기, ADR-0046).
+  const period = org
+    ? orgTrendPeriod(orgStart, todayKST(), orgPick)
+    : recentTrendPeriod(courseStartISO, graduationISOCache || (profile ? toISODate(profile.graduation) : ""), cohort ?? profile?.cohort, todayKST());
+  // 누적 통계의 기준일 — 기수는 수강 시작일 그대로, 조직은 고른 기간 첫날(기본 이번 분기, ADR-0046).
+  const orgWindow = org && period ? period : undefined;
+  const statsStart = new Date(`${orgWindow ? orgWindow.startISO : statsAnchorISO(cohort, courseStartISO, todayKST())}T00:00:00`);
+  const span = orgWindow ? periodWeekCount(orgWindow.startISO, orgWindow.endISO) : courseWeeksForCohort(cohort);
+  // 조직 기간은 끝날도 있다 — 그 뒤 날짜는 빼고 센다(앞쪽은 주차 창이 자른다).
+  const upTo = <T,>(rows: T[], date: (r: T) => string | undefined) =>
+    orgWindow ? rows.filter((r) => (date(r) ?? "") <= orgWindow.endISO) : rows;
+  const agg = computeDbAggregates(
+    upTo(salesRows, (r) => r.date), upTo(meetings, (m) => m.미팅날짜), upTo(contracts, (c) => c.계약일), statsStart, toISODate(statsStart),
+    { cohort, spreadsheetId: sheetId, span: orgWindow ? span : undefined },
+  );
+  const costUpTo = (rows: DatedCostRow[]) => upTo(rows, (r) => r.date);
   const view = assembleView({
-    // 채널별 성과 카드 비용 = 통계 창과 같은 범위 — 조직은 최근 8주 첫날부터(ADR-0045).
-    courseStartISO: isOrgCohortLabel(cohort ?? "") ? toISODate(statsStart) : courseStartISO,
+    // 채널별 성과 카드 비용 = 통계 창과 같은 범위 — 조직은 고른 기간 첫날~끝날(ADR-0046).
+    courseStartISO: org ? toISODate(statsStart) : courseStartISO,
     fee: agg.누적수임비,
     channelMatrix: agg.channelMatrix,
     weeklyContracts: agg.weeklyContracts,
     weeklyActivity: agg.weeklyActivity,
     costRows: {
-      매입DB: purchasesToDatedCost(dbTab.purchases),
-      직접생산: productionsToDatedCost(dbTab.productions),
-      현수막: bannersToDatedCost(dbTab.banners),
+      매입DB: costUpTo(purchasesToDatedCost(dbTab.purchases)),
+      직접생산: costUpTo(productionsToDatedCost(dbTab.productions)),
+      현수막: costUpTo(bannersToDatedCost(dbTab.banners)),
     },
     payments: contracts,
     meetings,
@@ -236,7 +253,7 @@ async function loadDashboardFromDb(
   return {
     view,
     termByChannel: term.byChannel,
-    termByWeek: terminatedByWeek(contracts, statsStart, courseWeeksForCohort(cohort)),
+    termByWeek: terminatedByWeek(contracts, statsStart, span),
     recentTrend: period ? buildRecentTrend(period, salesRows, meetings, contracts) : undefined,
   };
 }

@@ -8,11 +8,17 @@ import { NextResponse } from "next/server";
 import { loadDashboard } from "@/service";
 import { requireStudentViewContext } from "@/auth/identity";
 import { withApiTiming } from "@/lib/analytics/api-timing";
+import { orgPeriodPickFromParams } from "@/types";
 
-async function GET_handler() {
+/** 상시형 조직만 `q`(분기) 또는 `from`·`to`(직접 설정)로 통계 기간을 고른다(ADR-0046). 기수는 무시. */
+async function GET_handler(req?: Request) {
   try {
     const context = await requireStudentViewContext();
-    const view = await loadDashboard(context.email, context.sheetOverride);
+    const params = req ? new URL(req.url).searchParams : new URLSearchParams();
+    const orgPick = params.has("q") || params.has("from") ? orgPeriodPickFromParams(params) : undefined;
+    const view = orgPick
+      ? await loadDashboard(context.email, context.sheetOverride, orgPick)
+      : await loadDashboard(context.email, context.sheetOverride);
     return NextResponse.json(view);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "unknown";

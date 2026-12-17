@@ -239,9 +239,10 @@ describe("시트 없는 수강생(케이스 B) — 주요 화면이 시트 없�
 
 /**
  * 상시형 조직원(ADR-0044) — 수료일이 원래 없는 시트 없는 번호. 수강 기간이 없어도 화면이 시트 없이 돌고,
- * 대시보드 8주 통계는 등록한 주가 아니라 「최근 8주」(금~목 8주)를 본다(ADR-0045). 합성 조직·합성 이름.
+ * 대시보드 통계는 등록한 주가 아니라 조직 분기(조직 첫 기준일부터 12주씩, 기본 이번 분기)를 본다(ADR-0046 — ADR-0045 「최근 8주」 대체).
+ * 합성 조직·합성 이름.
  */
-describe("상시형 조직원 — 수료일 없이 화면이 돌고 통계는 최근 8주", () => {
+describe("상시형 조직원 — 수료일 없이 화면이 돌고 통계는 조직 분기", () => {
   const ORG_EMAIL = "org@example.test";
   const LOCAL_ORG = newSheetlessTenantKey("22222222-2222-4222-8222-222222222222");
   const ORG_LABEL = "합성영업(조직)";
@@ -293,12 +294,18 @@ describe("상시형 조직원 — 수료일 없이 화면이 돌고 통계는 �
     expect(me.graduationISO).toBe("");
   });
 
-  it("대시보드 통계는 최근 8주(2026-09-18 금 ~ 오늘)만 센다", async () => {
+  it("대시보드 통계는 이번 분기(2분기 2026-10-23 금 ~ 2027-01-14)만 센다", async () => {
     const view = await (await import("@/service/dashboard")).loadDashboard(ORG_EMAIL);
-    expect(view.weeklyTrendPeriod).toMatchObject({ kind: "recent", startISO: "2026-09-18", endISO: "2026-11-10" });
-    expect(view.weeklyTrend).toHaveLength(8);
+    expect(view.weeklyTrendPeriod).toMatchObject({ kind: "org", startISO: "2026-10-23", endISO: "2027-01-14", quarterNo: 2, currentQuarterNo: 2 });
+    expect(view.weeklyTrend).toHaveLength(12);
     const direct = view.channelMatrix.find((m) => m.채널 === "직접생산");
-    expect(direct?.유입).toBe(2); // 13주 전 유입 5 는 빠진다
+    expect(direct?.유입).toBe(2); // 1분기(8/10) 유입 5 는 빠진다
     expect(direct?.컨택진행).toBe(1);
+  });
+
+  it("지난 분기를 고르면 그 분기만 센다", async () => {
+    const view = await (await import("@/service/dashboard")).loadDashboard(ORG_EMAIL, undefined, { quarter: 1 });
+    expect(view.weeklyTrendPeriod).toMatchObject({ kind: "org", startISO: "2026-07-31", endISO: "2026-10-22", quarterNo: 1 });
+    expect(view.channelMatrix.find((m) => m.채널 === "직접생산")?.유입).toBe(5);
   });
 });

@@ -9,6 +9,7 @@
 import TopHeader from "@/components/TopHeader";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { isOrgCohortLabel } from "@/types";
 import { getSessionEmail } from "@/auth/identity";
 import { findUserByEmail } from "@/repo/users";
 import {
@@ -38,6 +39,7 @@ export default async function CaptainPage() {
     captainOf = (arenaRow?.captainOf ?? "").trim();
   }
   if (!captainOf) redirect("/"); // 회장 아님 → 차단
+  if (isOrgCohortLabel(captainOf)) redirect("/org"); // 상시형 조직 관리자는 조직 관리 화면(ADR-0046)
 
   const members = await listArenaCohortMembers(captainOf);
   const enriched = await enrichUsersWithDates(members);
