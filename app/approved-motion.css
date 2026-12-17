@@ -1,5 +1,5 @@
 /* v5.1. 업무 상태와 수치는 DOM에 즉시 반영하고 장식만 재생한다. */
-.nav-symbol { display: contents; }
+.nav-symbol, .nav-slot { display: contents; }
 .nav-symbol > .nav-action, .motion-ticks, .motion-loading, .motion-lights, .motion-drops { display: none; }
 
 @media (min-width: 1024px) {
@@ -19,6 +19,9 @@
   .nav-symbol[data-page="/payment"] { --mark-light: #fa5075; --mark-ink: #b51c47; }
   .nav-symbol[data-page="/weekly-goals"] { --mark-light: #fe8532; --mark-ink: #b6411b; }
   .nav-symbol[data-page="/calendar"] { --mark-light: #339cea; --mark-ink: #125abd; }
+  /* 메뉴 아이콘 자리는 선택 여부와 관계없이 28px — 34px 선택 배지가 글자에 붙지 않게(2026-12-18 belie) */
+  .nav-slot { display: inline-grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; }
+  .nav-symbol { width: 28px; height: 28px; }
   .nav-symbol > :first-child { visibility: hidden; }
   .nav-symbol > .nav-action { display: block; position: absolute; width: 34px; height: 34px; overflow: visible; pointer-events: none; }
   [data-step-panel] .nav-symbol > .nav-action { width: 38px; height: 38px; }

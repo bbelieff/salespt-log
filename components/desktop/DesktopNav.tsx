@@ -355,7 +355,7 @@ export default function DesktopNav() {
         </SideLink>
         {mcpOn && (
           <SideLink href={"/settings/connections" as Route} active={pathname.startsWith("/settings/connections")} label="AI 비서" compact={compact}>
-            <Bot className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="nav-slot"><Bot className="h-5 w-5 shrink-0" aria-hidden="true" /></span>
             {!compact && "AI 비서"}
           </SideLink>
         )}
@@ -390,7 +390,7 @@ export default function DesktopNav() {
             label="관리자"
             compact={compact}
           >
-            <Shield className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="nav-slot"><Shield className="h-5 w-5 shrink-0" aria-hidden="true" /></span>
             {!compact && "관리자"}
           </SideLink>
         </div>
