@@ -23,6 +23,7 @@ import {
 } from "@/service/cohort-dates";
 import { isExtendedCourseCohort } from "@/config/cohort-dates";
 import { DEFAULT_COHORT_TEMPLATE_ID } from "@/config/cohort-template";
+import { DEFAULT_OPS_ORG_FOLDER, OPS_ORG_FOLDER_MAX } from "@/config/ops-folders";
 import { apiErrorMessage } from "@/lib/util/api-error-message";
 
 type Mode = "create" | "link";
@@ -42,6 +43,8 @@ interface ResultReport {
   failed: { name: string; reason: string }[];
   pending: { name: string; reason: string }[];
   dates: DateOutcome[];
+  /** 운영폴더에 자동으로 만든 경우만(ADR-0043). */
+  folders?: { cohortFolderUrl: string; created: string[] };
 }
 
 export default function CohortCreateModal() {
@@ -51,6 +54,7 @@ export default function CohortCreateModal() {
   const [mode, setMode] = useState<Mode>("create");
   const [templateSheetId, setTemplateSheetId] = useState(DEFAULT_COHORT_TEMPLATE_ID);
   const [rootFolderId, setRootFolderId] = useState("");
+  const [orgFolderName, setOrgFolderName] = useState(DEFAULT_OPS_ORG_FOLDER);
   const [rosterSheetId, setRosterSheetId] = useState("");
   const [courseStartISO, setCourseStartISO] = useState("");
   // ADR-0038 4단계: 시트 없이 만들기(숫자 기수·DB 정본 기수만 — 서버가 최종 판정).
@@ -81,6 +85,7 @@ export default function CohortCreateModal() {
     setMode("create");
     setTemplateSheetId(DEFAULT_COHORT_TEMPLATE_ID);
     setRootFolderId("");
+    setOrgFolderName(DEFAULT_OPS_ORG_FOLDER);
     setRosterSheetId("");
     setCourseStartISO("");
     setMembersText("");
@@ -147,7 +152,7 @@ export default function CohortCreateModal() {
           noSheet: sheetless || undefined,
           config:
             mode === "create" && !sheetless
-              ? { templateSheetId, rootFolderId, rosterSheetId }
+              ? { templateSheetId, rootFolderId, rosterSheetId, orgFolderName: isArena ? undefined : orgFolderName }
               : undefined,
         }),
       });
@@ -162,6 +167,7 @@ export default function CohortCreateModal() {
         failed: d.failed ?? [],
         pending: d.pending ?? [],
         dates: d.dates ?? [],
+        folders: d.folders,
       });
       router.refresh();
     } catch (e) {
@@ -278,10 +284,28 @@ export default function CohortCreateModal() {
                 <input
                   value={rootFolderId}
                   onChange={(e) => setRootFolderId(e.target.value)}
-                  placeholder="이름 폴더들이 들어있는 상위 폴더 ID"
+                  placeholder="비우면 운영폴더에 자동으로 만들어요"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
+              {!isArena && !rootFolderId.trim() && (
+                <div>
+                  <label htmlFor="ops-org-folder" className="mb-1 block text-xs font-bold text-slate-700">
+                    조직 폴더
+                  </label>
+                  <input
+                    id="ops-org-folder"
+                    value={orgFolderName}
+                    maxLength={OPS_ORG_FOLDER_MAX}
+                    onChange={(e) => setOrgFolderName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    경영일지 운영폴더 › {orgFolderName.trim() || "조직 폴더"} › {parsed?.display ?? "N기"} 에 만들어요.
+                    루트 폴더가 이미 저장된 기수는 그 폴더를 씁니다.
+                  </p>
+                </div>
+              )}
               {isArena && (
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
@@ -340,8 +364,10 @@ export default function CohortCreateModal() {
             <p className="mt-1 text-xs text-slate-500">
               {mode === "create" && noSheet && !isArena
                 ? "이름만 적으면 돼요. 본인이 로그인해 기수·이름을 입력하면 연결돼요."
-                : mode === "create"
+                : mode === "create" && isArena
                 ? "이름과 같은 폴더가 루트 폴더 안에 있어야 합니다."
+                : mode === "create"
+                ? "이름 폴더가 없으면 이름 폴더와 01 피드백업체 폴더를 같이 만들어요."
                 : "형식: 이름, 시트URL"}
             </p>
           </div>
@@ -373,6 +399,15 @@ export default function CohortCreateModal() {
                 {report.skipped.length} · 대기 {report.pending.length} · 실패{" "}
                 {report.failed.length}
               </div>
+              {report.folders && (
+                <div className="text-slate-700">
+                  📁 저장 위치:{" "}
+                  <a href={report.folders.cohortFolderUrl} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">
+                    기수 폴더 열기
+                  </a>
+                  {report.folders.created.length > 0 && <> · 새로 만든 폴더: {report.folders.created.join(", ")}</>}
+                </div>
+              )}
               {report.created.length > 0 && (
                 <div className="text-green-700">
                   ✅ 생성: {report.created.map((c) => c.name).join(", ")}

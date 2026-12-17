@@ -9,6 +9,7 @@ import { google, type drive_v3 } from "googleapis";
 import { serviceAccount, authConfig, adminDriveRefreshToken } from "@/config";
 import { pickSheetFromCandidates } from "./sheet-title-match";
 import { shareWithServiceAccount } from "./drive-sa-share";
+import { OPS_ROOT_FOLDER_NAME, OPS_ROOT_MARKER } from "@/config/ops-folders";
 
 let cached: drive_v3.Drive | null = null;
 let cachedCreator: drive_v3.Drive | null = null;
@@ -66,7 +67,7 @@ export async function copyTemplateSheet(
   return id;
 }
 
-// 지정 부모(아레나 companyParentFolderId) 하위에 새 폴더 생성 (ADR-0012/0015). 반환=folderId.
+// 지정 부모 하위에 새 폴더 생성 (ADR-0012/0015 아레나 업체관리, ADR-0043 운영폴더 하위). 반환=folderId.
 export async function createFolder(
   name: string,
   parentId: string,
@@ -82,7 +83,26 @@ export async function createFolder(
   });
   const id = res.data.id;
   if (!id) throw new Error("[createFolder] 생성 결과 id 없음");
-  console.warn("[arena-create] createFolder " + JSON.stringify({ name, parentId, newId: id }));
+  console.warn("[drive] createFolder " + JSON.stringify({ name, parentId, newId: id }));
+  return id;
+}
+
+// 경영일지 운영폴더(ADR-0043) — 관리자 계정 「내 드라이브」 맨 위에 앱 표식과 함께 만들고
+// 서비스계정에만 공유한다(링크 공유 없음). 찾기는 drive-ops-folders.ts.
+export async function createOpsRootFolder(): Promise<string> {
+  const client = driveCreatorClient();
+  const res = await client.files.create({
+    requestBody: {
+      name: OPS_ROOT_FOLDER_NAME,
+      mimeType: "application/vnd.google-apps.folder",
+      appProperties: { [OPS_ROOT_MARKER.key]: OPS_ROOT_MARKER.value },
+    },
+    fields: "id",
+  });
+  const id = res.data.id;
+  if (!id) throw new Error("[createOpsRootFolder] 생성 결과 id 없음");
+  console.warn("[drive] 운영폴더 생성 " + JSON.stringify({ id }));
+  await shareWithServiceAccount(client, id);
   return id;
 }
 
