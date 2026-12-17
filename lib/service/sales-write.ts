@@ -161,6 +161,23 @@ async function isBeyondSheetPhysicalLimit(spreadsheetId: string, dateISO: string
  *  🔧 BBE-49: pilotDb 가 아니어도 물리 상한 밖 날짜는 DB 로 우회(위 isBeyondSheetPhysicalLimit).
  *  persistProductionCell/persistMeetingReservationCount 는 건드리지 않는다 — 그쪽은 무필터 집계
  *  오염 방지를 위해 11주+ 를 의도적으로 제외하는 별개 설계라 이 우회를 공유하면 안 된다. */
+// 미러 큐에 넣을지(시트 좌표 안인가)만 가르는 수강 시작일 — 저장마다 시트 O1 을 읽어 일일 기록 저장이
+// 보통 1.1초였다(2026-12-18 운영 로그, 그중 시트 1.0초). 시작일은 거의 안 바뀌고, 틀려도 미러 큐 판단만
+// 어긋날 뿐(정본 DB 는 이미 기록) 수렴 잡이 바로잡으니 30분 기억한다. 실패는 기억하지 않는다.
+const COURSE_START_TTL_MS = 30 * 60_000;
+const courseStartMemo = new Map<string, { at: number; value: Date }>();
+async function cachedCourseStart(spreadsheetId: string): Promise<Date | undefined> {
+  const hit = courseStartMemo.get(spreadsheetId);
+  if (hit && Date.now() - hit.at < COURSE_START_TTL_MS) return hit.value;
+  const value = await readCourseStart(spreadsheetId).catch(() => undefined);
+  if (value) courseStartMemo.set(spreadsheetId, { at: Date.now(), value });
+  return value;
+}
+/** 테스트 전용. */
+export function _resetCourseStartMemo(): void {
+  courseStartMemo.clear();
+}
+
 export async function persistSalesRows(
   cohort: string,
   email: string,
@@ -196,7 +213,7 @@ export async function persistSalesRows(
     // 같은 spreadsheetId 안에서 courseStart 는 불변이므로 루프 밖에서 1회만 읽어 재사용 —
     // 실패해도 undefined 로 두면 isWithinSalesWindow 가 그 행에 한해 기존처럼 직접 읽는다
     // (동작·에러 흡수 의미 불변, 성공 경로만 4회→1회로 준다).
-    const windowCourseStart = await readCourseStart(spreadsheetId).catch(() => undefined);
+    const windowCourseStart = await cachedCourseStart(spreadsheetId);
     for (const r of rows) {
       // R4 W1-1: 11주+(시트 좌표 없음)는 **미러 큐에 넣지 않는다** — 넣어도 수렴 잡이 no-op 이지만
       // 매 저장마다 무의미한 시트 read 를 지불하고, 실패 시 mirror_pending 에 **영원히 수렴 못 할

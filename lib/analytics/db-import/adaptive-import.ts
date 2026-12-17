@@ -124,6 +124,20 @@ export function splitInlineLabelLines(text:string):string {
  return out.join('\n');
 }
 /**
+ * 「·」로 이은 한 줄 알림(belie 2026-12-18 리베이스 DB 카톡): `[Rebase DB] 지역: 충청북도 · 업종: 건설업 · …` —
+ * 줄 앞 [공급처] 꼬리표를 떼고, 「항목: 값」 조각이 둘 이상이면 조각마다 한 줄로 나눈다.
+ * 띄어 쓴 · • | 만 나눈다(「체납·연체」처럼 붙은 · 는 항목 이름의 일부).
+ */
+export function splitDotLabels(text:string):string {
+ const piece=/^[^:：]{1,20}[:：]/;
+ return text.split('\n').map(line=>{
+  const body=line.replace(/^[ \t]*\[[^\]\n]{1,30}\][ \t]*(?=[^:：\n]{1,20}[:：])/,'');
+  const parts=body.split(/[ \t]+[·•|][ \t]+/).map(p=>p.trim()).filter(Boolean);
+  if(parts.length>=2&&parts.filter(p=>piece.test(p)).length>=2)return parts.join('\n');
+  return body;
+ }).join('\n');
+}
+/**
  * 줄머리 표시 떼기(belie 2026-12-06 카톡 「▶ 회사명: …」 배정 알림): ▶·•·※ 같은 기호 뒤에 「항목: 값」이 오면 기호만 지운다.
  */
 export function stripLabelBullets(text:string):string {
@@ -132,7 +146,7 @@ export function stripLabelBullets(text:string):string {
 export function analyzeImport(text:string,mode:'auto'|'yes'|'no'='auto',rules:Rules={}):Analysis {
  // A tab is a column delimiter: trim() would shift only the first heading row.
  if(text.length>5*1024*1024)throw new Error('5MB 이하 내용을 가져와 주세요.');
- const cleaned=joinLabelValueLines(splitInlineLabelLines(stripLabelBullets(normalizeImportText(text))));if(blankImportText(cleaned))throw new Error('파일을 선택하거나 내용을 붙여넣어 주세요.');
+ const cleaned=joinLabelValueLines(splitInlineLabelLines(stripLabelBullets(splitDotLabels(normalizeImportText(text)))));if(blankImportText(cleaned))throw new Error('파일을 선택하거나 내용을 붙여넣어 주세요.');
  const normalized=mode==='no'?cleaned:skipImportPreamble(cleaned);
  const {separator,firstRecord,offset,unterminated}=importTextFormat(normalized);
  const raw=normalized.slice(offset);

@@ -7,6 +7,7 @@
  * 자체가 실패하면 기존과 동일하게 4섹션 전체 union 폴백(정합성 100% 유지).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { _resetPresenceThrottle } from "@/service/presence-throttle";
 
 const findUserByEmail = vi.fn();
 const dbEnabled = vi.fn(() => true);
@@ -60,6 +61,7 @@ const SHEET = "sheet-1";
 const row = (row: number, extra: Record<string, unknown> = {}) => ({ row, ...extra });
 
 beforeEach(() => {
+  _resetPresenceThrottle(); // 10분 확인 기록이 시험 사이에 남지 않게
   findUserByEmail.mockReset().mockResolvedValue({ spreadsheetId: SHEET, cohort: "8" });
   dbEnabled.mockReset().mockReturnValue(true);
   readDbTabFromDb.mockReset();
@@ -159,5 +161,21 @@ describe("loadDBOverview — 비파일럿", () => {
     expect(out.purchases).toEqual([row(6)]);
     expect(readDbTabFromDb).not.toHaveBeenCalled();
     expect(readPurchaseFilledRows).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadDBOverview — 시트 확인은 10분에 한 번(presence-throttle, 2026-12-17 시트 읽기 한도)", () => {
+  it("빈틈 없음을 확인한 뒤 10분 안에 다시 열면 시트 확인 4번을 건너뛴다", async () => {
+    const db = { purchases: [row(6)], productions: [row(7)], banners: [row(8)], leads: [row(9)] };
+    readDbTabFromDb.mockResolvedValue(db);
+    readPurchaseFilledRows.mockResolvedValue(new Set([6]));
+    readProductionFilledRows.mockResolvedValue(new Set([7]));
+    readBannerFilledRows.mockResolvedValue(new Set([8]));
+    readLeadFilledRows.mockResolvedValue(new Set([9]));
+    await loadDBOverview("u@x.y");
+    expect(await loadDBOverview("u@x.y")).toEqual(db);
+    expect(readPurchaseFilledRows).toHaveBeenCalledTimes(1);
+    expect(readLeadFilledRows).toHaveBeenCalledTimes(1);
+    expect(readDbTabFromDb).toHaveBeenCalledTimes(2);
   });
 });
