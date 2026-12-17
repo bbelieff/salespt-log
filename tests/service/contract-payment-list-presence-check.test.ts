@@ -135,6 +135,18 @@ describe("loadContractPayments — 시트 확인은 10분에 한 번(presence-th
     expect(readContractsFromDb).toHaveBeenCalledTimes(2);
   });
 
+  it("확인 직후 DB를 읽지 못하면 시트 조회로 바뀐 사실을 알려 연결 저장을 막는다", async () => {
+    const onSheetSource = vi.fn();
+    readContractsFromDb.mockResolvedValueOnce([dbRow(6)]).mockRejectedValueOnce(new Error("db down"));
+    readFilledRowNumbers.mockResolvedValue(new Set([6]));
+    readAll.mockResolvedValue([dbRow(6)]);
+    await loadContractPayments("u@x.y", onSheetSource);
+    expect(onSheetSource).not.toHaveBeenCalled();
+    expect(await loadContractPayments("u@x.y", onSheetSource)).toEqual([dbRow(6)]);
+    expect(onSheetSource).toHaveBeenCalledTimes(1);
+    expect(readFilledRowNumbers).toHaveBeenCalledTimes(1);
+  });
+
   it("빈틈을 찾은 경우엔 기록하지 않아 다음 열기도 다시 확인한다", async () => {
     readContractsFromDb.mockResolvedValue([dbRow(6)]);
     readFilledRowNumbers.mockResolvedValue(new Set([6, 8]));

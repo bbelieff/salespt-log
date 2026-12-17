@@ -5,7 +5,8 @@ import AppToast from "@/components/ui/AppToast";
 import PageContainer from "@/components/PageContainer";
 import usePcBreakpoint from "./_components/usePcBreakpoint";
 
-import MobileRecord, {useRecordView, pair, countCompanyWorks} from "./MobileRecord";
+import MobileWork from "./_mobile/MobileWork";
+import {useRecordView, pair, countCompanyWorks} from "./MobileRecord";
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useGuardedNav } from "@/components/DirtyGuard";
 import { useRouter } from "next/navigation";
@@ -123,12 +124,12 @@ export default function PaymentPage() {
     setTimeout(() => setToast(current => current === notice ? null : current), 2500);
   };
 
-  const handleSave = async (next: ContractPayment, opts?: { quiet?: boolean }) => {
+  const handleSave = async (next: ContractPayment, opts?: { quiet?: boolean }, freshMobile = false) => {
     if (!next.row) return;
     setPendingRow(next.row);
     // 업체 상태(진행/장기관리)는 배너 토글만 바꾼다 — 상세 카드의 오래된 초안이 되돌리지 않게 최신 저장값을 씌운다.
     const saved = list.data?.rows.find((r) => r.row === next.row);
-    const data = saved ? { ...next, 관리상태: saved.관리상태, 관리상태진행건: saved.관리상태진행건 } : next;
+    const data = saved && !freshMobile ? { ...next, 관리상태: saved.관리상태, 관리상태진행건: saved.관리상태진행건 } : next;
     try {
       await patch.mutateAsync({ row: next.row, data });
       // 수납을 다 받아 저절로 장기관리가 되면 목록에서 빠진다 — 사라진 줄 모르게 알린다(2026-10-27).
@@ -355,10 +356,9 @@ export default function PaymentPage() {
             });
           }}
         />;
-  if(!full && (editing || (phone && !isPc && !focusPayment && !safeFocusTodoId && !list.isError && rows.length))) return <>
-    {header}
-    <MobileRecord onEditing={setEditing} companies={companyItems} todos={allTodos.data?.todos??[]} loading={list.isLoading} summary={summary}
-      save={async (record,opts)=>{if(!rows.some(r=>r.row===record.row && r.업체명===record.업체명 && r.계약일===record.계약일)) throw Error("changed");await handleSave(record,opts);await list.refetch()}}
+  if(!full && (editing || (phone && list.data?.linkedRecords!==false && !isPc && !focusPayment && !safeFocusTodoId && !list.isError && rows.length))) return <>
+    <MobileWork taskError={allTodos.isError} retryTasks={()=>void allTodos.refetch()} onEditing={setEditing} companies={companyItems} todos={allTodos.data?.todos??[]} loading={list.isLoading||allTodos.isLoading} summary={summary}
+      save={async (record,opts)=>{if(!rows.some(r=>r.row===record.row && r.업체명===record.업체명 && r.계약일===record.계약일)) throw Error("changed");await handleSave(record,opts,!!opts?.quiet);await list.refetch()}}
       full={work=>{setEditing(false);showFull(true);window.scrollTo(0,0);if(work?.row){
         dispatch({type:"focusTarget",row:work.row,companyKey:work.contractKey});scrollToPaymentSlot(work.row,work.slot);
       }}}/>
@@ -371,7 +371,7 @@ export default function PaymentPage() {
         <PageContainer width="fluid" className="min-[1280px]:flex min-[1280px]:h-full min-[1280px]:min-h-0 min-[1280px]:flex-col min-[1280px]:overflow-clip">
         {list.data && <FirstStepTourOffer tour="payment" available={allRows.length > 0}
           alreadyDone={allRows.some((r) => [r.수납1, r.수납2, r.수납3, ...(r.추가진행 ?? [])].some((s) => (s?.수납액 ?? 0) > 0))} />}
-        {phone && rows.length>0 && <button className="rawback" onClick={()=>guardedNav(()=>{clearPaymentFocus();setCompanyQuery("");showFull(false);window.scrollTo(0,0)})}>← 간편 기록으로 돌아가기</button>}
+        {phone && list.data?.linkedRecords!==false && rows.length>0 && <button className="rawback" onClick={()=>guardedNav(()=>{clearPaymentFocus();setCompanyQuery("");showFull(false);window.scrollTo(0,0)})}>← 진행 기록으로 돌아가기</button>}
         {summary}
         {isPc ? <DriveLinkBar /> : <MobileTools {...searchProps} onNews={() => guardedNav(() => router.push("/payment/news"))} />}
         {/* 업체 검색·정렬: PC 는 아래 작업판과 같은 칸 나눔 — 검색은 목록 칸 폭(업체/진행기관 상자와 양끝 맞춤),
