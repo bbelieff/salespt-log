@@ -136,7 +136,7 @@ describe("프로토콜", () => {
     expect((await call(t, rpc("ping"), { "mcp-protocol-version": "2025-11-25" })).status).toBe(200);
   });
   it("tools/list 는 권한별 — 조회 도구(읽기 전용)는 records:read 없는 연결엔 없다(쓰기 도구는 2026-12-15 비서 1차 포함)", async () => {
-    const READ = ["find_company", "today_brief", "company_detail", "my_stats", "list_contracts"];
+    const READ = ["find_company", "today_brief", "company_detail", "my_stats", "list_contracts", "research_company", "grant_matches", "policy_news", "training_log", "work_tools"];
     const WRITE = ["add_db", "log_contact", "book_meeting", "meeting_result", "reschedule_meeting", "add_contract", "add_payment", "add_todo", "update_company", "delete_company", "remove_todo"];
     const r = await (await call(await tokenFor(me), rpc("tools/list"))).json();
     const tools = r.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];

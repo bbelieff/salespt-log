@@ -160,8 +160,8 @@ async function writes(): Promise<{ tool: string; step: number }[]> {
 }
 
 describe("도구 목록", () => {
-  const READ_TOOLS = ["find_company", "today_brief", "company_detail", "my_stats", "list_contracts"];
-  it("쓰기 권한이 있으면 17개(confirm 없음), 읽기만 있으면 조회 5개", async () => {
+  const READ_TOOLS = ["find_company", "today_brief", "company_detail", "my_stats", "list_contracts", "research_company", "grant_matches", "policy_news", "training_log", "work_tools"];
+  it("쓰기 권한이 있으면 21개(confirm 없음), 읽기만 있으면 조회·업무도구 10개", async () => {
     const names = (await rpc(myToken, "tools/list")).result.tools!.map((t) => t.name);
     expect(names.sort()).toEqual([...READ_TOOLS, "add_db", "log_contact", "book_meeting", "meeting_result", "reschedule_meeting", "add_contract", "add_payment", "add_todo", "update_company", "delete_company", "remove_todo"].sort());
     const readOnly = await tokenFor(me, "records:read");
