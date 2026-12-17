@@ -80,6 +80,7 @@ export {
   removeContractPaymentWithCascade,
   terminateContract,
 } from "./contract-payment";
+export { attachMeetingTerms, syncContractMemoFor } from "./contract-memo-sync";
 // 「영업기록 없이 추가」 업체 ↔ 미팅 연결 (contract-meeting-link, 2026-09-29)
 export {
   ContractLinkError,

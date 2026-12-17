@@ -37,3 +37,4 @@ worktree: .claude/worktrees/determined-davinci-5bf7d5 (feat/schedule-phone-day-d
 ## Log
 - 2026-12-17 목업 승인 → 구현 시작
 - 2026-12-17 구현·합성 화면 확인. 일정이 많아 펼친 카드가 화면을 넘는 날은 밀기를 끄고 화면 스크롤(아래 미팅까지 내려 볼 수 있게) — 목업에 없던 경우라 추가.
+- 2026-12-17 #1548 병합(ef465618) · Deploy to VPS 성공 · health 200 → completed.
