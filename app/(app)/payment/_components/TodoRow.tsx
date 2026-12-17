@@ -60,7 +60,7 @@ const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ri
   };
   const canNext = !!onCreateNext && done;
   const tint = ring ? "ring-2 ring-inset ring-blue-400" : fresh ? "bg-blue-50" : "";
-  const when = `${t.예정일자.slice(5).replace("-", "/")}${t.예정시각 ? ` ${t.예정시각}` : ""}`;
+  const when = !t.예정일자 ? "일정 미정" : `${t.예정일자.slice(5).replace("-", "/")}${t.예정시각 ? ` ${t.예정시각}` : ""}`;
   return (
     <div ref={ref} data-todo-id={t.id} className={`px-2 py-1.5 transition-colors duration-700 ${tint}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -101,7 +101,7 @@ const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ri
           autoFocus
           aria-label="결과 메모"
           value={draft}
-          maxLength={200}
+          maxLength={300}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
