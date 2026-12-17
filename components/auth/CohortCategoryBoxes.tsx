@@ -12,9 +12,10 @@ import { cohortCategory, COHORT_CATEGORY_ORDER } from "@/types";
 import { COHORT_GRID, CohortSection, type Trainee, type Trainer } from "./AdminUserPickerSections";
 import ArenaSeasonGroups from "./ArenaSeasonGroups";
 
-const STYLE: Record<string, [string, string]> = {
+const STYLE: Record<(typeof COHORT_CATEGORY_ORDER)[number], [string, string]> = {
   수강생: ["border-blue-200", "text-blue-800"],
   아레나: ["border-purple-200", "text-purple-800"],
+  조직: ["border-emerald-200", "text-emerald-800"], // 상시형 조직(ADR-0044) — 마스터 관리자에게만 보인다
   테스트: ["border-slate-200", "text-slate-600"],
 };
 
@@ -54,7 +55,7 @@ export default function CohortCategoryBoxes({
       {COHORT_CATEGORY_ORDER.map((cat) => {
         const groups = activeGroups.filter(([k]) => cohortCategory(k) === cat);
         if (groups.length === 0) return null;
-        const [box, head] = STYLE[cat]!;
+        const [box, head] = STYLE[cat];
         const cnt = groups.reduce((s, [, l]) => s + l.length, 0);
         return (
           <div key={cat} className={`rounded-2xl border-2 ${box} p-3`}>

@@ -10,6 +10,12 @@ import { signIn } from "next-auth/react";
 import WebviewWarning from "./WebviewWarning";
 import LoginParallaxStage from "./LoginParallaxStage";
 import { safeLoginReturn } from "@/util/login-return";
+import { BRAND_ASSETS, PRE_LOGIN_BRAND } from "@/config/brand";
+
+/** 로그인 화면 브랜드 — 누가 들어오는지 모르는 화면이라 PRE_LOGIN_BRAND(ADR-0044). */
+const LOGIN = BRAND_ASSETS[PRE_LOGIN_BRAND];
+const LOGIN_GLOW = PRE_LOGIN_BRAND === "gyeongyeong" ? "rgba(29,78,216,0.12)" : "rgba(215,22,23,0.10)";
+const LOGIN_WELCOME = PRE_LOGIN_BRAND === "gyeongyeong" ? "경영일지에" : "세일즈피티 경영일지에";
 
 const FLUENT = "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets";
 const EMOJIS = [
@@ -160,8 +166,8 @@ export default function LoginScene({
           {/* logo */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/salespt-logo.png"
-            alt="세일즈PT"
+            src={LOGIN.logo}
+            alt={LOGIN.alt}
             className="login-anim relative z-10"
             style={{
               translate: depth(4),
@@ -170,7 +176,7 @@ export default function LoginScene({
               maxWidth: 220,
               height: "auto",
               filter:
-                "drop-shadow(0 12px 32px rgba(215,22,23,0.10)) drop-shadow(0 4px 12px rgba(0,0,0,0.05))",
+                `drop-shadow(0 12px 32px ${LOGIN_GLOW}) drop-shadow(0 4px 12px rgba(0,0,0,0.05))`,
               animation: "logoBreathe 5s ease-in-out infinite",
             }}
           />
@@ -179,7 +185,7 @@ export default function LoginScene({
         {/* welcome */}
         <div className="text-center">
           <h1 className="text-px-22 font-bold leading-snug tracking-tight text-slate-900">
-            세일즈피티 경영일지에
+            {LOGIN_WELCOME}
             <br />
             오신 걸 환영합니다
           </h1>
@@ -210,7 +216,7 @@ export default function LoginScene({
         <Link href="/trainer/apply" className="mt-4 block text-center text-sm font-bold text-brand-red">트레이너 신청하기 →</Link>
 
         <div className="mt-4 text-center text-px-11 text-slate-400">
-          세일즈피티 경영일지 · v1.0
+          {PRE_LOGIN_BRAND === "gyeongyeong" ? "경영일지" : "세일즈피티 경영일지"} · v1.0
         </div>
       </div>
     </main>

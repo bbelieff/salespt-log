@@ -14,6 +14,7 @@ import { listDistinctUsers } from "@/repo/users";
 import { listCohorts, type CohortStatus } from "@/repo/cohorts";
 import { countPendingCohortCreates } from "@/repo/db/cohort-pending";
 import CohortMgmtPanel from "@/components/auth/CohortMgmtPanel";
+import { isOrgCohortLabel } from "@/types";
 
 export const revalidate = 30;
 
@@ -22,7 +23,9 @@ export default async function AdminCohortsPage() {
   if (!sessionEmail || !(await canViewAdminPages(sessionEmail))) redirect("/");
   const viewOnly = !isAdminEmail(sessionEmail);
 
-  const all = await listDistinctUsers();
+  // 상시형 조직(ADR-0044)은 마스터 관리자만 본다 — 관리부서(보기 전용)는 세일즈PT 기수 그대로.
+  const hideOrg = <T,>(rows: T[], label: (r: T) => string) => (viewOnly ? rows.filter((r) => !isOrgCohortLabel(label(r))) : rows);
+  const all = hideOrg(await listDistinctUsers(), (u) => u.cohort);
   // trainee 들이 사용 중인 cohort label 집합.
   const usedLabels = Array.from(
     new Set(
@@ -35,7 +38,7 @@ export default async function AdminCohortsPage() {
 
   // 읽기 실패(예: Sheets 429)는 여기서 합성/재시도하지 않는다. GET 이 실패해도
   // 탭·헤더·데이터를 쓰지 않는 것이 admin 운영 데이터에 대한 안전한 경계다.
-  const cohortRows = await listCohorts();
+  const cohortRows = hideOrg(await listCohorts(), (c) => c.label);
 
   // 표시: 시트에 있는 row + 시트엔 없지만 trainee 가 쓰는 label (default active) 도 노출.
   const knownLabels = new Set(cohortRows.map((c) => c.label));

@@ -677,19 +677,24 @@ body {
   backdrop-filter: blur(2px);
 }
 .lo-card {
+  /* 링·점·광선 색 — 세일즈PT 빨강 기본, 상시형 조직(경영일지 로고)은 파랑(ADR-0044). */
+  --lo-accent: 215 22 23;
   background: rgba(255, 255, 255, 0.82);
   backdrop-filter: blur(12px);
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.06),
-    0 8px 40px rgba(215, 22, 23, 0.18);
+    0 8px 40px rgb(var(--lo-accent) / 0.18);
   overflow: hidden;
+}
+.lo-card[data-brand="gyeongyeong"] {
+  --lo-accent: 29 78 216;
 }
 .lo-ring-spin {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
-    rgba(215, 22, 23, 0.15) 200deg,
-    #d71617 320deg,
+    rgb(var(--lo-accent) / 0.15) 200deg,
+    rgb(var(--lo-accent)) 320deg,
     transparent 360deg
   );
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
@@ -712,8 +717,8 @@ body {
   height: 7px;
   margin-left: -3.5px;
   border-radius: 9999px;
-  background: #d71617;
-  box-shadow: 0 0 8px rgba(215, 22, 23, 0.8);
+  background: rgb(var(--lo-accent));
+  box-shadow: 0 0 8px rgb(var(--lo-accent) / 0.8);
 }
 .lo-core {
   animation: lo-breathe 1.8s ease-in-out infinite;
@@ -732,7 +737,7 @@ body {
   left: -40%;
   width: 40%;
   height: 2px;
-  background: linear-gradient(90deg, transparent, #d71617, transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--lo-accent)), transparent);
   animation: lo-sweep 1.4s ease-in-out infinite;
 }
 @keyframes lo-spin {
@@ -777,7 +782,7 @@ body {
     animation: none !important;
   }
   .lo-ring-spin {
-    background: conic-gradient(from 0deg, #d71617 0deg 90deg, rgba(215, 22, 23, 0.15) 90deg 360deg);
+    background: conic-gradient(from 0deg, rgb(var(--lo-accent)) 0deg 90deg, rgb(var(--lo-accent) / 0.15) 90deg 360deg);
   }
   .lo-progress {
     left: 30%;
