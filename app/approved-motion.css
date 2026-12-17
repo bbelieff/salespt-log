@@ -1,0 +1,108 @@
+/* v5.1. 업무 상태와 수치는 DOM에 즉시 반영하고 장식만 재생한다. */
+.nav-symbol { display: contents; }
+.nav-symbol > .nav-action, .motion-ticks, .motion-loading, .motion-lights, .motion-drops { display: none; }
+
+@media (min-width: 1024px) {
+  .app-toast[data-static-notice] { animation: none; }
+  .motion-loading { display: inline-flex; pointer-events: none; align-items: center; justify-content: center;
+    gap: 6px; min-height: 22px; vertical-align: middle; padding: 0 10px; animation: motion-query .15s step-end; }
+  @keyframes motion-query { from { visibility: hidden; } to { visibility: visible; } }
+  .motion-loading i { width: 7px; height: 7px; border-radius: 50%; background: #3157ec; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .motion-loading i { animation: motion-bounce .86s ease-in-out 5; }
+  .motion-loading i:nth-child(2) { animation-delay: .105s; }
+  .motion-loading i:nth-child(3) { animation-delay: .21s; }
+  .nav-symbol { display: inline-grid; position: relative; place-items: center; flex-shrink: 0; --mark-light: #4287ff; --mark-ink: #204fbe; }
+  .nav-symbol[data-page="/db-sheet"] { --mark-light: #04a67e; --mark-ink: #047456; }
+  .nav-symbol[data-page="/schedule"] { --mark-light: #9160ff; --mark-ink: #6038bf; }
+  .nav-symbol[data-page="/payment"] { --mark-light: #fa5075; --mark-ink: #b51c47; }
+  .nav-symbol[data-page="/weekly-goals"] { --mark-light: #fe8532; --mark-ink: #b6411b; }
+  .nav-symbol[data-page="/calendar"] { --mark-light: #339cea; --mark-ink: #125abd; }
+  .nav-symbol > :first-child { visibility: hidden; }
+  .nav-symbol > .nav-action { display: block; position: absolute; width: 34px; height: 34px; overflow: visible; pointer-events: none; }
+  [data-step-panel] .nav-symbol > .nav-action { width: 38px; height: 38px; }
+  .nav-action :is(.badge,.hand,.page,.target,.flip,.spark) { transform-box: fill-box; transform-origin: center; }
+  .nav-action .badge, .nav-action .target { animation: motion-pop .25s ease-out; }
+  .nav-action .hand { animation: motion-hand .28s ease-out; }
+  .nav-action .signal path { stroke-dasharray: 25; animation: motion-ink .21s .05s backwards; }
+  .nav-action .signal path + path { animation-delay: .115s; }
+  .nav-action .echo path, .nav-action .spark { animation: motion-flash .22s .15s; }
+  .nav-action .page { animation: motion-paper .25s; }
+  .nav-action .tick, .nav-action .pen { stroke-dasharray: 1; animation: motion-check .22s .085s backwards; }
+  .nav-action .pen { animation: motion-pen .28s; }
+  .nav-symbol[data-page="/payment"] .badge { animation: motion-coin .26s linear; }
+  .nav-action .rim { animation: motion-rim .26s; }
+  .nav-action .tiles rect { animation: motion-up .18s backwards; }
+  .nav-action .tiles rect:nth-child(2) { animation-delay: 45ms; }
+  .nav-action .tiles rect:nth-child(3) { animation-delay: 90ms; }
+  .nav-action .tiles rect:nth-child(4) { animation-delay: 135ms; }
+  .nav-action .flip { transform-origin: top; animation: motion-leaf .25s; }
+  .nav-action .arrow { animation: motion-arrow .25s; }
+  button[data-new-event]::before, button[data-new-event]::after {
+    content: ""; pointer-events: none; position: absolute; inset: 0 50% 0 0;
+    transform-origin: left; background: linear-gradient(130deg,#637bff,#87e8ff);
+    animation: motion-curtain .42s ease-out both;
+  }
+  button[data-new-event]::after { inset: 0 0 0 50%; transform-origin: right; }
+}
+@media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
+  .company-flight { position: fixed; pointer-events: none; top: 0; left: 0; z-index: 45; offset-rotate: 0deg;
+    min-width: 20px; height: 20px; padding: 0 4px; text-align: center; font-size: 11px; line-height: 20px; font-weight: 700;
+    color: white; background: #1d4ed8; box-shadow: 0 2px 8px #3157ec40; border-radius: 12px; }
+  .motion-ticks { display: grid; grid-template-columns: repeat(10,1fr); gap: 3px; pointer-events: none; position: absolute; inset: auto 0 -3px; }
+  .motion-ticks i { background: #3157ec; height: 5px; border-radius: 2px; animation: motion-tick .36s both; }
+  .motion-ticks i:nth-child(n+8) { background:#03b7bc; }
+  [data-receipt-entry] { animation: motion-up .21s ease-out; }
+  .motion-amount { position: relative; }
+  .motion-amount:focus-within::after { content: ""; pointer-events: none; position: absolute; bottom: 5px;
+    left: 6px; right: 6px; height: 7px; background: #04c6a966; border-radius: 3px; transform-origin: left; animation: motion-underline .48s both; }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .tz-lead-acts .wb-act[aria-pressed=true] { animation: motion-switch .32s ease-out; }
+  .mr [data-record-open="list"] h1 { position: relative; animation: motion-paper .36s ease-out; }
+  .mr [data-record-open="list"] h1::before, .mr [data-record-open="list"] h1::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 7px; transform-origin: bottom center;
+    background: linear-gradient(130deg,#8852f6,#537bff); animation: motion-stack .41s ease-out both;
+  }
+  .mr [data-record-open="list"] h1::after { background: linear-gradient(130deg,#03b7bc,#537bff); animation-delay: 56ms; --side: 1; }
+  .mr [data-record-open="next"] { transform-origin: top; animation: motion-turn .36s ease-out; }
+  .mr [data-record-saved] { position: relative; overflow: visible; animation: motion-pop .35s ease-out; }
+  .motion-lights, .motion-drops { position: absolute; pointer-events: none; display: grid; place-items: center; inset: 0; }
+  .motion-lights i, .motion-drops i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #3157ec; animation: motion-drop .55s ease-out both; }
+  .motion-lights i { animation-direction: reverse; }
+  :is(.motion-drops,.motion-lights) i:nth-child(even) { background: #03b7bc; animation-delay: 35ms; }
+  :is(.motion-drops,.motion-lights) i:nth-child(3n) { background: #8852f6; animation-delay: 60ms; }
+  .motion-drops::before, .mr [data-record-saved="repeat"]::after {
+    content: ""; pointer-events: none; position: absolute; inset: 2px; border: 2px solid #03b7bc; border-radius: 50%; animation: motion-ring .44s both;
+  }
+  .motion-drops::before { inset: -6px; }
+  .mr [data-record-saved="repeat"]::after { animation-delay: .08s; }
+  .app-dialog[open] .app-dialog-panel, .sheet-mobile-options, dialog[aria-labelledby="rs-drawer-title"][open], .sheet-overlay > .sheet-dialog, .sheet-detail-overlay[open] .db-detail-shell,
+  .wb-sheet[role=dialog], .sheet-mobile-filter-menu, .fx-sheet-wrap > .fx-sheet {
+    transform-origin: top; animation: motion-fold .26s ease-out;
+  }
+}
+@keyframes motion-bounce { 0%,55%,100% { transform: translateY(0); } 27% { transform: translateY(-7px); } }
+@keyframes motion-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes motion-ink { from { stroke-dashoffset: 25; } to { stroke-dashoffset: 0; } }
+@keyframes motion-pen { from { stroke-dashoffset: 1; opacity: 1; } 65% { stroke-dashoffset: 0; opacity: 1; } to { opacity: 0; } }
+@keyframes motion-hand { from { transform: translate(-1px,3px) rotate(-26deg); } 52% { transform: translateY(-3px) rotate(15deg); } }
+@keyframes motion-flash { from { transform: rotate(-22deg) scale(.7); } 50% { opacity: 1; transform: scale(1.25); } }
+@keyframes motion-paper { from { transform: translateY(6px) rotate(-6deg) scale(.94); } 55% { transform: translateY(-2px) rotate(2deg); } }
+@keyframes motion-coin { 0%,100% { transform: scale(1); } 50% { transform: scale(.12,1.16); } }
+@keyframes motion-rim { 30%,66% { opacity: 1; } }
+@keyframes motion-arrow { from { transform: translate(8px,-9px); opacity: 0; } }
+@keyframes motion-leaf { from { transform: perspective(70px) rotateX(0); opacity: 1; } to { transform: perspective(70px) rotateX(174deg); opacity: 0; } }
+@keyframes motion-stack { from { opacity: 0; transform: translate(calc(var(--side,-1) * 21px),8px) rotate(calc(var(--side,-1) * 9deg)) scale(.8); } 42% { opacity: .32; } to { transform: none; opacity: 0; } }
+@keyframes motion-turn { from { transform: perspective(450px) rotateX(-60deg); } 65% { transform: perspective(450px) rotateX(5deg); } }
+@keyframes motion-fold { from { transform: perspective(1050px) rotateX(-9deg); } 70% { transform: perspective(1050px) rotateX(1deg); } }
+@keyframes motion-pop { from { transform: scale(.76); } 54% { transform: scale(1.14); } to { transform: scale(1); } }
+@keyframes motion-drop { from { transform: translateY(-7px) scale(.4); opacity: 0; } 45% { opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
+@keyframes motion-ring { from { transform: scale(.3); opacity: .95; } to { transform: scale(1.65); opacity: 0; } }
+@keyframes motion-curtain { from { transform: scaleX(1); opacity: .64; } to { transform: scaleX(0); opacity: 0; } }
+@keyframes motion-switch { 25% { transform: perspective(135px) rotateX(28deg) scale(.86); } 65% { transform: perspective(135px) rotateX(-8deg) scale(1.08); } }
+@keyframes motion-up { from { transform: translateY(8px); opacity: .5; } }
+@keyframes motion-tick { from { transform: scaleY(.1); opacity: 0; } 48% { transform: scaleY(1.25); opacity: 1; } to { opacity: 0; } }
+@keyframes motion-underline { from { transform: scaleX(0); opacity: 1; } 60% { transform: scaleX(1); opacity: 1; } to { opacity: 0; } }

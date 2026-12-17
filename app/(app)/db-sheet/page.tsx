@@ -1,4 +1,6 @@
 "use client";
+import QueryDots from "@/components/ui/QueryDots";
+import { stretchFilter } from "@/components/ui/click-motion";
 import DisclosureChevron from '@/components/ui/DisclosureChevron';
 import {DirectInputDialog} from './_components/DirectInputDialog';
 import {RecordingDialog} from './_components/RecordingDialog';
@@ -130,12 +132,13 @@ export default function DbSheetPage(){
    <button className={`sheet-btn${summaryOpen?' is-on':''}`} aria-expanded={summaryOpen} aria-controls="db-supplier-summary" onClick={()=>toggleSummary(!summaryOpen)}><span className="app-header-pill sheet-toolbar-pill">공급처별 성과 <DisclosureChevron open={summaryOpen} /></span></button>
    <button className={`sheet-btn${settings?' is-on':''}`} aria-expanded={settings} aria-controls="db-visible-fields" onClick={()=>setSettings(!settings)}><span className="app-header-pill sheet-toolbar-pill">보여줄 항목 <DisclosureChevron open={settings} /></span></button>
   </div>;
+ const statusText=data.loading?'불러오는 중…':data.pending?'저장중..':data.error?'오류':'저장됨';
  const summary=summaryOpen&&<SupplierSummary leads={rows} from={rangeFrom} to={rangeTo} selected="" selectedSuppliers={selectedSuppliers} loading={data.loading} error={data.error} onSelect={pickSupplier} onResetRange={()=>{setFrom('');setTo('');setPeriod('all');}} onClose={()=>toggleSummary(false)}/>;
  const dateFilter=<div className="sheet-filter-group sheet-date-group rounded-xl border border-slate-200/80 bg-slate-200/65 p-2 shadow-inner shadow-white/70">
  <InflowPeriod period={period} from={from} to={to} onPeriod={setPeriod} onFrom={setFrom} onTo={setTo}/></div>;
  const statusFilter=<div className="sheet-filter-group sheet-status-group rounded-xl border border-slate-200/80 bg-slate-200/65 p-2 shadow-inner shadow-white/70"><div className="sheet-status-filter-row">
   <span className="sheet-status-filter-label">상태</span>
-  <div className="sheet-status-filter-chips" role="group" aria-label="DB 상태 필터">
+  <div className="sheet-status-filter-chips" onClickCapture={stretchFilter} role="group" aria-label="DB 상태 필터">
    {STATUS_FILTERS.map(filter=>{const pressed=selectedStatuses.includes(filter.id);return <button key={filter.id} type="button" className="sheet-status-chip" aria-pressed={pressed} onClick={()=>setSelectedStatuses(current=>toggleStatusFilter(current,filter.id))}>{filter.label}</button>;})}
    <SupplierFilter options={suppliers} selected={selectedSuppliers} onChange={setSelectedSuppliers}/>
   </div>
@@ -148,7 +151,7 @@ export default function DbSheetPage(){
  {data.error&&<div role="alert" className="rounded border border-red-300 bg-red-50 p-3 mb-2 text-sm text-red-700">{data.error} <button onClick={()=>window.location.reload()}>새로고침</button></div>}
  <section className="sheet-panel db-sheet-panel">
  <div className="sheet-panel-head">
-  <div className="sheet-list-title"><h2><span className="sr-only">DB 목록 </span>전체<span>{rows.length}</span></h2><span aria-live="polite" className={`sheet-save-status${data.error?' is-error':''}`}>{data.loading?'불러오는 중…':data.pending?'저장중..':data.error?'오류':'저장됨'}</span></div>
+  <div className="sheet-list-title"><h2><span className="sr-only">DB 목록 </span>전체<span>{rows.length}</span></h2><span aria-live="polite" className={`sheet-save-status${data.error?' is-error':''}`}>{data.loading?<><span className="pc:hidden">{statusText}</span><QueryDots /></>:statusText}</span></div>
   <div className="sheet-filters">
    <input aria-label="DB 검색" className="sheet-input search" placeholder={mobile?'검색':'업체·대표자·전화번호'} value={search} onChange={e=>setSearch(e.target.value)}/>
    {mobile&&<><button ref={dateTrigger} type="button" className={`sheet-btn sheet-mobile-date-trigger${period!=='all'?' is-on':''}`} aria-label={`유입일 필터${period!=='all'?' 선택됨':''}`} aria-haspopup="dialog" aria-expanded={mobileFilter==='date'} onClick={()=>setMobileFilter(mobileFilter==='date'?null:'date')}>유입일<DisclosureChevron open={mobileFilter==='date'} /></button><button ref={statusTrigger} type="button" className={`sheet-btn sheet-mobile-status-trigger${selectedStatuses.length||selectedSuppliers.length?' is-on':''}`} aria-label={`상태 필터${selectedStatuses.length||selectedSuppliers.length?' 선택됨':''}`} aria-haspopup="dialog" aria-expanded={mobileFilter==='status'} onClick={()=>setMobileFilter(mobileFilter==='status'?null:'status')}>상태<DisclosureChevron open={mobileFilter==='status'} /></button></>}

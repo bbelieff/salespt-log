@@ -64,6 +64,7 @@ function DailyRecordPage() {
   const draftConfirm = useDraftRemoveConfirm();
   const [date, setDate] = useState<string>(TODAY_ISO);
   const [activeChannel, setActiveChannel] = useState<Channel>("매입DB");
+  const [staticNotice, setStaticNotice] = useState(false);
   const [toast, setToast] = useState<string>("");
   const [newSlots, setNewSlots] = useState<NewSlot[]>([]);
   const [pickerMeetings, setPickerMeetings] = useState<Meeting[] | null>(null);
@@ -106,6 +107,7 @@ function DailyRecordPage() {
     clearRegisterErrors();
     const bad = channelConsistencyWarnings(server);
     if (bad.length > 0) {
+      setStaticNotice(true);
       setToast("⚠ 시트 일관성 경고: " + bad.join(", ") + ". '−' 버튼으로 정정 가능");
       setTimeout(() => setToast(""), 5000);
     }
@@ -128,7 +130,8 @@ function DailyRecordPage() {
     newSlots.filter((s) => s.channel === ch);
   const meetingCardCount = (ch: Channel) =>
     savedByChannel[ch].length + newSlotsForChannel(ch).length;
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, quiet = false) => {
+    setStaticNotice(quiet);
     setToast(msg);
     setTimeout(() => setToast(""), 2200);
   };
@@ -270,7 +273,7 @@ function DailyRecordPage() {
       await removeMeeting.mutateAsync({ date: dateAtClick, id: meeting.id });
       showToast(hasContract ? "미팅 + 계약카드를 삭제했어요." : "미팅을 삭제했어요. 유입·컨택 기록은 유지돼요.");
     } catch (e) {
-      showToast(`삭제 실패: ${(e as Error).message}`);
+      showToast(`삭제 실패: ${(e as Error).message}`, true);
     }
   };
 
@@ -480,7 +483,7 @@ function DailyRecordPage() {
       {receipt && <RecordMoveReceipt receipt={receipt} onClose={clearReceipt} />}
 
       {toast && (
-        <AppToast raised>{toast}</AppToast>
+        <AppToast staticNotice={staticNotice} raised>{toast}</AppToast>
       )}
 
       <ContactResultModals

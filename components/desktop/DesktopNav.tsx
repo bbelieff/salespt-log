@@ -24,6 +24,7 @@ import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, workToolGroupsF
 import { useMe } from "@/query/me-hook";
 import { useMcpConnections } from "@/query/mcp-hooks";
 import StepBadge, { type StepId } from "@/components/ui/StepBadge";
+import NavSymbol from "./NavSymbol";
 import SideIdentity from "./SideIdentity";
 import { isOrgCohortLabel } from "@/types";
 import { MOBILE_NAV_ID, claimEdgeTouch, edgeTapTarget, getMobileNavOpen, setMobileNavOpen, swipeBlocked, swipeIntent, swipeSkipped, useMobileNavOpen, viewportWidth } from "./mobile-nav";
@@ -340,16 +341,16 @@ export default function DesktopNav() {
           label="대시보드"
           compact={compact}
         >
-          <LayoutDashboard className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <NavSymbol page="/dashboard" active={pathname.startsWith("/dashboard")}><LayoutDashboard className="h-5 w-5 shrink-0" aria-hidden="true" /></NavSymbol>
           {!compact && "대시보드"}
         </SideLink>
         <SideLink href={"/calendar" as Route} active={pathname.startsWith("/calendar")} label="캘린더" compact={compact}>
-          <CalendarDays className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <NavSymbol page="/calendar" active={pathname.startsWith("/calendar")}><CalendarDays className="h-5 w-5 shrink-0" aria-hidden="true" /></NavSymbol>
           {!compact && "캘린더"}
         </SideLink>
         {/* 주간목표 — 캘린더 바로 아래(belie 2026-10-09). 수강생 주간목표·PT과제 화면(/weekly-goals). */}
         <SideLink href={"/weekly-goals" as Route} active={pathname.startsWith("/weekly-goals")} label="주간목표" compact={compact}>
-          <Target className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <NavSymbol page="/weekly-goals" active={pathname.startsWith("/weekly-goals")}><Target className="h-5 w-5 shrink-0" aria-hidden="true" /></NavSymbol>
           {!compact && "주간목표"}
         </SideLink>
         {mcpOn && (
@@ -369,7 +370,7 @@ export default function DesktopNav() {
                 aria-hidden="true"
                 className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tab.match(pathname) ? "bg-white shadow-sm" : ""}`}
               >
-                <tab.Icon active={tab.match(pathname)} />
+                <NavSymbol page={tab.href} active={tab.match(pathname)}><tab.Icon active={tab.match(pathname)} /></NavSymbol>
                 {compact && <span className={`absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-white text-px-10 font-bold ${STEP_BADGE[tab.color] ?? "bg-slate-100 text-slate-600"}`}>{tab.step}</span>}
               </span>
               {!compact && <><StepBadge aria-hidden step={String(tab.step) as StepId} /><span className="truncate">{tab.label}</span></>}

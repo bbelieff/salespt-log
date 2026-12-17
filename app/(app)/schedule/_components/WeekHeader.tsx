@@ -9,6 +9,7 @@
  */
 "use client";
 
+import { moveDayLine } from "@/components/ui/click-motion";
 import { addDays, fmtMD, parseISO } from "../_lib/week";
 import { DAY_KO as JS_DAY_KO } from "@/util/week";
 
@@ -129,7 +130,8 @@ export default function WeekHeader({
             <button
               key={iso}
               type="button"
-              onClick={() => onClickDay(i)}
+              data-today={isToday || undefined}
+              onClick={(event) => { moveDayLine(event.currentTarget); onClickDay(i); }}
               /* 2026-05-18 [1]: 모든 cell pt-3.5 (TODAY strip 영역 reserve) → 주차 간 cell 높이 동일. */
               className={`relative flex flex-col items-center justify-center rounded-xl pb-1.5 pt-3.5 transition-all active:scale-95 ${
                 isToday
@@ -138,6 +140,7 @@ export default function WeekHeader({
               }`}
               aria-label={`${d.getDate()}일${isToday ? " · 오늘" : ""}${count > 0 ? ` · 미팅 ${count}건` : ""}`}
             >
+              <span aria-hidden data-day-line className="pointer-events-none absolute inset-x-1 bottom-0 h-1 rounded-full bg-violet-600 opacity-0" />
               {/* 2026-05-18: TODAY 라벨을 두꺼운 위 테두리 영역 내부에 — 검은 strip + 흰 글자. */}
               {isToday && (
                 /* 2026-05-18 fix: 뱃지에 안 가리도록 텍스트 왼쪽 정렬 + 우측 padding 으로 뱃지 영역 회피. */
