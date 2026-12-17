@@ -27,6 +27,8 @@ const pctText = (n: number) => `${n.toFixed(1)}%`;
 
 interface Props {
   weeks?: number;
+  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 「최근 8주」(ADR-0045). */
+  windowLabel?: string;
   /** 배치용 추가 클래스(예: 넓은 화면에서 옆 카드 높이에 맞춰 늘리기). */
   className?: string;
   matrix: DashboardChannelMatrix[];
@@ -36,7 +38,7 @@ function ratio(a: number, b: number): number {
   return b > 0 ? (a / b) * 100 : 0;
 }
 
-export default function ProductivityIndicators({ matrix, weeks = STATS_WEEKS, className = "" }: Props) {
+export default function ProductivityIndicators({ matrix, weeks = STATS_WEEKS, windowLabel, className = "" }: Props) {
   const sum = (key: keyof DashboardChannelMatrix) =>
     matrix.reduce(
       (s, m) => s + (typeof m[key] === "number" ? (m[key] as number) : 0),
@@ -62,7 +64,7 @@ export default function ProductivityIndicators({ matrix, weeks = STATS_WEEKS, cl
       <div className="section-head mb-3">
         <h2>생산성 지표</h2>
         <HintTooltip label="생산성 지표 계산 안내" text="각 항목의 도착 단계 건수 ÷ 시작 단계 건수입니다. 아래에 실제 건수를 표시하며, 분모가 0이면 계산할 기록이 없어 —로 표시합니다." />
-        <span className="ml-auto text-px-11 text-slate-600">{weeks}주 누적</span>
+        <span className="ml-auto text-px-11 text-slate-600">{windowLabel ?? `${weeks}주 누적`}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-2">

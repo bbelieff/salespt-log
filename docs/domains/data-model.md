@@ -304,7 +304,7 @@ formatDisplay(cohort, name) = "{cohort} {name} 대표님"
 
 - 조직 = 명단 cohort 칸 라벨 `"{조직 이름}(조직)"` (`ORG_LABEL_SUFFIX`). 기수 type 은 `cohort` 그대로, 라벨 모양으로 판별(`isOrgCohortLabel`, 끝의 「기」 하나는 무시). 조직 이름 2~20자(`ORG_NAME_MIN`·`ORG_NAME_MAX`, `orgNameProblem`), `normalizeOrgName`·`orgCohortLabel`·`orgNameFromLabel`.
 - `Brand = "salespt" | "gyeongyeong"`, `brandForCohort(cohort)` — 조직이면 경영일지, 아니면 세일즈PT. 로고 파일·대체 글은 `lib/config/brand.ts` `BRAND_ASSETS`, 로그인 전 화면은 `PRE_LOGIN_BRAND`.
-- 조직원 명단 행: ADR-0038 시트 없는 사전등록 행(`local:` 번호). **`team` = 부서**, `courseStartISO` = 등록한 주의 월요일(내부 기준일), `graduationISO` = 빈칸, `feedbackFolderId` = `운영폴더 › 조직 › (부서) › 이름 › 01 피드백업체`, `driveLinkStatus` = ok, `driveParentPath` = 그 경로 글. cohorts 레지스트리 행은 만들지 않는다.
+- 조직원 명단 행: ADR-0038 시트 없는 사전등록 행(`local:` 번호). **`team` = 부서**, `courseStartISO` = 등록한 금~목 주의 금요일(내부 기준일, ADR-0045 — 처음엔 월요일이었다), `graduationISO` = 빈칸, `feedbackFolderId` = `운영폴더 › 조직 › (부서) › 이름 › 01 피드백업체`, `driveLinkStatus` = ok, `driveParentPath` = 그 경로 글. cohorts 레지스트리 행은 만들지 않는다.
 - `cohortCategory` 에 「조직」 추가(`COHORT_CATEGORY_ORDER` = 수강생·아레나·조직·테스트). `isDbReadPilot`·`isClaimableCohort` 가 조직 라벨을 받는다.
 
 ### D-day 계산 규칙 (DDayBadge)

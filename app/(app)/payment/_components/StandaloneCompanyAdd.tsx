@@ -17,6 +17,8 @@ interface Props {
   listMode: "company" | "institution";
   onCreated: (row: number) => void;
   className?: string;
+  /** 상시형 조직(ADR-0044) — 지난 과정이 없어 이월 안내를 뺀다(ADR-0045). */
+  standing?: boolean;
 }
 
 /** 서버·네트워크 원문(HTTP 500·unauthenticated·영문 예외) 대신 수강생에게 보이는 고정 문구. */
@@ -26,7 +28,7 @@ function newRequestKey(): string {
   return crypto.randomUUID();
 }
 
-export default function StandaloneCompanyAdd({ listMode, onCreated, className = "" }: Props) {
+export default function StandaloneCompanyAdd({ listMode, onCreated, className = "", standing = false }: Props) {
   const add = useAddStandaloneContract();
   const [open, setOpen] = useState(false);
   const [requestKey, setRequestKey] = useState("");
@@ -106,7 +108,7 @@ export default function StandaloneCompanyAdd({ listMode, onCreated, className = 
               placeholder="0" onChange={(e) => set수임비(e.target.value)} name="수임비" />
           </label>
         </div>
-        <p className="text-xs text-slate-500">계약일이 수강 시작일보다 앞이면 이월로, 이후면 이번 과정 매출로 잡혀요.</p>
+        {!standing && <p className="text-xs text-slate-500">계약일이 수강 시작일보다 앞이면 이월로, 이후면 이번 과정 매출로 잡혀요.</p>}
         {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => { setOpen(false); setRefocus(true); }} disabled={pending}

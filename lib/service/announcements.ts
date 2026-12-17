@@ -21,7 +21,7 @@ import {
 } from "@/repo/announcements";
 import { uploadNoticeImage } from "@/repo/drive-txt";
 import { findUserByEmail } from "@/repo/users";
-import { Notice, UpdateItem } from "@/types";
+import { Notice, UpdateItem, isOrgCohortLabel } from "@/types";
 import { sanitizeNoticeHtml } from "@/lib/notice-html";
 import { todayKST } from "@/util/week";
 import { groupUpdates } from "./update-groups";
@@ -160,6 +160,8 @@ export async function listNoticesArchiveFor(email: string): Promise<Notice[]> {
     cachedTabs(),
     findUserByEmail(email).catch(() => null),
   ]);
+  // 공지는 세일즈PT 수강생 대상이다 — 상시형 조직(ADR-0044)은 받지 않는다(ADR-0045, 조직 대상 공지는 아직 없음).
+  if (isOrgCohortLabel(user?.cohort ?? "")) return [];
   const isArena = isArenaAudienceCohort(user?.cohort);
   return filterNoticesArchiveFor(tabs.notices, { isArena, today: todayKST() });
 }
@@ -192,7 +194,7 @@ export async function getAnnouncementsFor(email: string): Promise<AnnouncementsV
   ]);
   const isArena = isArenaAudienceCohort(user?.cohort);
   const today = todayKST();
-  const notices = filterNoticesFor(tabs.notices, { isArena, today });
+  const notices = isOrgCohortLabel(user?.cohort ?? "") ? [] : filterNoticesFor(tabs.notices, { isArena, today });
   const updates = pickVisibleUpdates(tabs.updates);
   const latestPr = tabs.updates.reduce((m, u) => (u.visible && u.pr > m ? u.pr : m), 0);
   const activeAnchor = pickActiveAnchor(tabs.updates, { today, anchors: ANCHORS });

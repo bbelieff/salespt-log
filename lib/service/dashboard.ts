@@ -39,7 +39,8 @@ import {
 import { findUserByEmail } from "@/repo/users";
 import { ceremonyISO, courseWeeksForCohort } from "@/config/cohort-dates";
 import { isValidISODate, todayKST } from "@/util/week";
-import { buildRecentTrend, readRecentTrendForSource, recentTrendPeriod, unavailableRecentTrend, type RecentTrend } from "./dashboard-recent-trend";
+import { buildRecentTrend, readRecentTrendForSource, recentTrendPeriod, statsAnchorISO, unavailableRecentTrend, type RecentTrend } from "./dashboard-recent-trend";
+import { isOrgCohortLabel } from "@/types";
 import { resolveOwnArenaSheetId } from "@/repo/users-arena";
 import { readDashboard } from "@/repo/dashboard";
 import { readBanners, readProductions, readPurchases } from "@/repo/db";
@@ -197,7 +198,8 @@ async function loadDashboardFromDb(
     ? new Date(`${courseStartISOCache}T00:00:00`)
     : profile!.courseStart;
   const courseStartISO = toISODate(courseStart);
-  if (!profile && !isValidISODate(ceremonyISO(courseStartISO, cohort) || graduationISOCache || "")) {
+  // 조직(ADR-0044)은 수료일이 원래 없다 — 시트 없는 번호라 프로필 시트를 찾지 않는다.
+  if (!profile && !isOrgCohortLabel(cohort ?? "") && !isValidISODate(ceremonyISO(courseStartISO, cohort) || graduationISOCache || "")) {
     try { profile = await readProfileBundle(sheetId); }
     catch { captureServerEvent("dashboard_recent_graduation_unavailable", { count: 1 }); }
   }
@@ -208,9 +210,12 @@ async function loadDashboardFromDb(
     readContractsFromDb(sheetId),
     readDbTabFromDb(sheetId),
   ]);
-  const agg = computeDbAggregates(salesRows, meetings, contracts, courseStart, courseStartISO, { cohort, spreadsheetId: sheetId });
+  // 8주 누적 통계의 기준일 — 조직은 「최근 8주」 첫날(ADR-0045), 기수는 수강 시작일 그대로.
+  const statsStart = new Date(`${statsAnchorISO(cohort, courseStartISO, todayKST())}T00:00:00`);
+  const agg = computeDbAggregates(salesRows, meetings, contracts, statsStart, toISODate(statsStart), { cohort, spreadsheetId: sheetId });
   const view = assembleView({
-    courseStartISO,
+    // 채널별 성과 카드 비용 = 통계 창과 같은 범위 — 조직은 최근 8주 첫날부터(ADR-0045).
+    courseStartISO: isOrgCohortLabel(cohort ?? "") ? toISODate(statsStart) : courseStartISO,
     fee: agg.누적수임비,
     channelMatrix: agg.channelMatrix,
     weeklyContracts: agg.weeklyContracts,
@@ -231,7 +236,7 @@ async function loadDashboardFromDb(
   return {
     view,
     termByChannel: term.byChannel,
-    termByWeek: terminatedByWeek(contracts, courseStart, courseWeeksForCohort(cohort)),
+    termByWeek: terminatedByWeek(contracts, statsStart, courseWeeksForCohort(cohort)),
     recentTrend: period ? buildRecentTrend(period, salesRows, meetings, contracts) : undefined,
   };
 }

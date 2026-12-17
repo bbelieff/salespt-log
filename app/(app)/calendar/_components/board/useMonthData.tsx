@@ -9,6 +9,7 @@ import type { Meeting, Todo } from "@/types";
 import { useMeetingDeleteConfirm } from "@/components/meeting-safety/use-meeting-delete-confirm";
 import { useMonthMeetings, useWeekMeetings } from "@/query/contact-hooks";
 import { useSaveScheduleNote, useScheduleNotes } from "@/query/schedule-notes-hooks";
+import { useStandingOrg } from "@/query/me-hook";
 import type { DayOrder } from "../../../schedule/_lib/board";
 import { addDays, fmtISO, friOf, parseISO, weekIndexOf } from "../../../schedule/_lib/week";
 import { useManualLinkPrompt } from "../../../schedule/_lib/use-manual-link-prompt";
@@ -43,6 +44,8 @@ export function useMonthData({ yyyyMM, selected, todayISO, order }: { yyyyMM: st
   const prev = useMonthMeetings(startISO.slice(0, 7) === prevYM ? prevYM : "");
   const next = useMonthMeetings(endISO.slice(0, 7) === nextYM ? nextYM : "");
   const courseStart = useWeekMeetings(fmtISO(friOf(parseISO(todayISO)))).data?.courseStart;
+  // 상시형 조직(ADR-0044)은 수강 주가 없다 — 줄 이름은 날짜, 「수강 N주」 없음(ADR-0045).
+  const standing = useStandingOrg();
   const notes = useScheduleNotes(startISO, fmtISO(friOf(start)), weeks * 7);
   const saveNote = useSaveScheduleNote();
   const memos = notes.data?.memos ?? {};
@@ -68,7 +71,7 @@ export function useMonthData({ yyyyMM, selected, todayISO, order }: { yyyyMM: st
     return out.sort((a, b) => a.time.localeCompare(b.time));
   };
 
-  const cs = courseStart ? parseISO(courseStart) : null;
+  const cs = courseStart && !standing ? parseISO(courseStart) : null;
   const rows: MonthRow[] = Array.from({ length: weeks }, (_, r) => {
     const ws = addDays(start, r * 7), we = addDays(ws, 6);
     const a = cs ? weekIndexOf(ws, cs) : 0, z = cs ? weekIndexOf(we, cs) : 0;

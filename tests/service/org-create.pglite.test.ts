@@ -97,10 +97,10 @@ describe("명단 글 읽기", () => {
     const { problems } = parseOrgMembers(`김 영업\n박서준 ${"부".repeat(21)}`);
     expect(problems).toHaveLength(2);
   });
-  it("내부 기준일 = 그 주 월요일(일요일은 6일 전)", () => {
-    expect(orgAnchorISO("2026-12-17")).toBe("2026-12-14");
-    expect(orgAnchorISO("2026-12-14")).toBe("2026-12-14");
-    expect(orgAnchorISO("2026-12-20")).toBe("2026-12-14");
+  it("내부 기준일 = 그 금~목 주의 금요일(ADR-0045)", () => {
+    expect(orgAnchorISO("2026-12-17")).toBe("2026-12-11"); // 목 → 지난 금
+    expect(orgAnchorISO("2026-12-18")).toBe("2026-12-18"); // 금 당일
+    expect(orgAnchorISO("2026-12-21")).toBe("2026-12-18"); // 월 → 지난 금
   });
 });
 
@@ -125,7 +125,7 @@ describe("새 조직 만들기", () => {
     expect(list).toHaveLength(3);
     const sky = list.find((x) => x.name === "김하늘")!;
     expect(sky).toMatchObject({
-      email: "", team: "영업1부", course_start_iso: "2026-12-14", graduation_iso: "",
+      email: "", team: "영업1부", course_start_iso: "2026-12-11", graduation_iso: "",
       feedback_folder_id: "root>한빛영업>영업1부>김하늘>01 피드백업체", drive_link_status: "ok",
       drive_parent_path: "경영일지 운영폴더 › 한빛영업 › 영업1부 › 김하늘",
     });
@@ -145,7 +145,7 @@ describe("새 조직 만들기", () => {
     expect(r.created.map((c) => c.name)).toEqual(["정하린"]);
     expect(r.skipped.map((s) => s.name)).toEqual(["김하늘"]);
     expect(fx.made.length - before).toBe(2); // 정하린 폴더 + 01 피드백업체
-    expect((await rows()).find((x) => x.name === "정하린")!.course_start_iso).toBe("2026-12-21");
+    expect((await rows()).find((x) => x.name === "정하린")!.course_start_iso).toBe("2026-12-18");
   });
 });
 

@@ -22,6 +22,8 @@ import { isDbReadPilot, sourceCohort } from "@/service/daily-source";
 import { dbEnabled } from "@/repo/db/client";
 import { profileStatsFromDb } from "./profile-stats-db";
 import { readBundle } from "./profile-bundle-cache";
+import { statsAnchorISO } from "./dashboard-recent-trend";
+import { todayKST } from "@/util/week";
 // 계측/테스트 전용 export — 이 파일의 소비처(호출부)를 그대로 유지하기 위해 재수출(BBE-249).
 export {
   _resetSheetBundleFetchCount,
@@ -73,6 +75,7 @@ const isArenaReg = (c: string) => /^A\d+-/.test(String(c ?? "").trim());
 const isCoupleName = (n: string) => String(n ?? "").includes("(");
 
 function toISO(d: Date): string {
+  if (Number.isNaN(d.getTime())) return ""; // 조직(ADR-0044)은 수료일이 없다
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
@@ -309,7 +312,8 @@ export async function enrichUsersWithStats<
       await Promise.all([...grouped].map(async ([weeks, indices]) => {
         const items = indices.map((i) => ({
           spreadsheetId: pilot[i]!.spreadsheetId,
-          courseStart: parseISOLocal(pilot[i]!.courseStartISO!.trim()),
+          // 조직은 「최근 8주」(ADR-0045), 기수는 수강 시작일부터.
+          courseStart: parseISOLocal(statsAnchorISO(pilot[i]!.cohort, pilot[i]!.courseStartISO!.trim(), todayKST())),
         }));
         const stats = weeks === STATS_WEEKS
           ? await profileStatsFromDb(items)

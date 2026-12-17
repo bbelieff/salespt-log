@@ -16,6 +16,7 @@ import CountUp from "@/components/motion/CountUp";
  *   5. (할 일 구역 개편, 2026-11-24) 폰도 한 줄 — 주차·진행률·진행바·D-day. 「M/D 시작」·「종강총회」 글과 폰의 오늘 날짜는 뺐다.
  *   6. (2026-12-04 belie 「배지 알림은 배너로」) D-day 앞에 배지 알약(badge 칸 — 대시보드가 BadgeChip pill 을 넘긴다).
  *      폰은 진행바 자리를 남기려고 「50% 진행」의 「진행」 글자를 뺀다.
+ *   7. (ADR-0045, 2026-12-17) 상시형 조직 사람(standing)은 수강 기간이 없다 — 오늘 날짜와 배지만, 주차·진행바·D-day 없음.
  *
  * SSOT: docs/design/components.md §9-1
  */
@@ -35,6 +36,8 @@ interface Props {
   graduationISO?: string;
   /** D-day 바로 앞에 놓을 배지 알약. */
   badge?: ReactNode;
+  /** 상시형 조직 사람(ADR-0044) — 오늘 날짜와 배지만. */
+  standing?: boolean;
 }
 
 export default function DashboardProgressBanner({
@@ -47,10 +50,22 @@ export default function DashboardProgressBanner({
   progressPercent,
   graduationISO,
   badge,
+  standing = false,
 }: Props) {
   const pct = Math.max(0, Math.min(100, progressPercent));
   // 열 때마다: 진행바가 왼쪽부터 차고, 지금 위치 점이 세 번 맥박친다(belie 2026-10-09).
   const play = usePlayOnOpen("progress-banner");
+
+  if (standing) {
+    return (
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+        <span className="text-sm font-extrabold text-slate-900 pc:text-base" style={{ fontVariantNumeric: "tabular-nums" }}>
+          현재 {today} ({weekday})
+        </span>
+        {badge && <div className="flex shrink-0 items-center gap-2">{badge}</div>}
+      </div>
+    );
+  }
 
   if (!hasDates) {
     // 진행도 데이터가 없으면 헤더만 보여주고 D-day는 그대로 표시 (R4 W1-3 — 매출/비용·경비장부 진입점 보호)

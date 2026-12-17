@@ -15,7 +15,7 @@ worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-m
 
 ## Acceptance Criteria (수용 기준) — 2단계-1 (이 PR)
 - [x] 「이름(조직)」 라벨 판별·브랜드·카테고리·클레임·DB 정본 (tests/types/org-cohort)
-- [x] 새 조직 만들기: DB 명단 사전등록(부서=team, `local:` 번호, 기준일=그 주 월요일), 운영폴더 › 조직 › 부서 › 이름 › 01 피드백업체, 이미 있는 이름·중복 건너뜀, 시트 쓰기 0 (tests/service/org-create.pglite)
+- [x] 새 조직 만들기: DB 명단 사전등록(부서=team, `local:` 번호, 기준일=그 주 월요일 → 2단계-2 에서 금요일), 운영폴더 › 조직 › 부서 › 이름 › 01 피드백업체, 이미 있는 이름·중복 건너뜀, 시트 쓰기 0 (tests/service/org-create.pglite)
 - [x] 마스터 관리자만 — 401/403/400/502 (tests/api/create-org-members)
 - [x] 조직 + 이름으로 연결하면 사전등록 행에 이메일이 채워진다, 다른 조직 이름으로는 안 된다 (org-create.pglite)
 - [x] 세피 트레이너는 수석이어도 조직 사람을 열 수 없다 (tests/auth/trainer-student-access)
@@ -27,10 +27,16 @@ worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-m
 - [ ] 운영 확인: 배포 후 belie 가 첫 조직을 만들어 드라이브 폴더·연결을 확인(운영 데이터라 개발 세션이 대신 만들지 않음)
 - [ ] 첫 조직을 받을 때 `PRE_LOGIN_BRAND` 를 `"gyeongyeong"` 으로(한 줄 PR) — 로그인·연결 화면 경영일지 통일
 
-## 2단계-2 (다음 PR)
-- 조직 사람 화면의 주차·수료·D-day 문구 제거, 달력 주·월 표기
-- 통계 구간을 수강 시작 8주 → 달력 월
-- 같은 기수 동료가 보이는 수강생 화면(순위·동기 목록 등)의 조직 격리 점검
+## 2단계-2 (worktree 같은 곳, 브랜치 feat/org-member-calendar-view)
+결정 [ADR-0045](../decisions/0045-org-member-recent-window.md): 조직 사람의 8주 통계는 등록한 주가 아니라 **최근 8주**(금~목 8주, 이번 주 포함) — 졸업생 「지난 8주간 추이」와 같은 창. 돈(매출·비용)은 이미 기간 칩(이번 달 등).
+- [x] 서버: 대시보드 퍼널·채널·추이·해지 차감, 관리자 수강생 카드 퍼널, 시트 없는 bundle 통계가 「최근 8주」 (`statsAnchorISO`·`recentTrendPeriod`)
+- [x] 수료일 없는 조직원도 내 정보가 등록한 주를 시작일로 돌려준다(전에는 bundle 오류로 시작일까지 비었음)
+- [x] 대시보드 제목·「성과」 옆 글 「최근 8주」
+- [x] 조직 사람 화면의 주차·수료·D-day 문구 제거 — 대시보드 진행 줄(오늘 날짜·배지만)·카드 「최근 8주」, 컨택·일정 머리 날짜 범위·「이번 주 합계」, PC 주간 보드·달력 「수강 N주」 없음, 주간 목표 PT과제·주차 번호 없음, 배지 졸업생 묶음·실무 이월 없음
+- [x] 내부 기준일 월요일 → 금요일(금~목 화면 주와 맞춤, 컨택 주 합계 어긋남 해결)
+- [x] 동료가 보이는 수강생 화면 점검 — 순위·동기 목록 없음(순위표는 관리자만). 대신 찾은 구멍: 숫자 든 조직 이름이 세일즈PT 기수 트레이닝일지로 읽힘 → 조직은 트레이닝일지 없음
+- [x] 세일즈PT 전용 노출 차단 — 공지(팝업·지난 공지), 업무도구 트레이닝일지·카페, 트레이너 신청, 메뉴 바닥 「© SalesPT」
+- [x] 시험: 조직원 화면 함수 시트 호출 0 + 최근 8주만 셈(tests/service/sheetless-screens.pglite), 창 계산(dashboard-recent-trend), 트레이닝일지·공지·도구·트레이너 신청 격리, 기준일 금요일(org-create.pglite)
 
 ## 범위 밖
 - 조직 관리자(3단계) — 인원 추가·삭제·부서·담당 지정 권한
