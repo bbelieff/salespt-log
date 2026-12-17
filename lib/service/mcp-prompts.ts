@@ -1,6 +1,6 @@
 /**
  * MCP 바로가기 메뉴(prompts) — Claude·ChatGPT 의 메뉴에서 눌러 쓰는 정해진 부탁 3개(2026-12-15 belie 「A~Z 비서」 1차).
- * 서버는 문장만 건넨다. 실제 조회·기록은 AI 가 도구(today_brief · my_stats · company_detail)로 한다.
+ * 서버는 문장만 건넨다. 실제 조회·기록은 AI 가 도구(today_brief · my_stats · company_detail · research_company)로 한다.
  * 스펙: MCP 2025-11-25 server/prompts.
  */
 type PromptArg = { name: string; description: string; required?: boolean };
@@ -24,7 +24,7 @@ export const MCP_PROMPTS: McpPrompt[] = [
     title: "전화·미팅 전 준비",
     description: "업체 기록을 요약하고 첫마디를 제안",
     arguments: [{ name: "company", description: "업체명", required: true }],
-    text: (a) => `경영일지에서 「${a.company ?? ""}」를 find_company 로 찾고 company_detail 로 기록을 읽어 줘. 지난 통화·부재 시각·미팅·계약 상황을 다섯 줄 안으로 요약하고, 이번에 전화(또는 미팅)할 때 첫마디와 꼭 확인할 것 두 가지를 제안해 줘. 기록에 없는 내용은 지어내지 마.`,
+    text: (a) => `경영일지에서 「${a.company ?? ""}」를 find_company 로 찾고 company_detail 로 기록을 읽고, research_company(leadId, parts: business·grants·companyNews)로 사업자 상태·최근 뉴스·맞는 공고도 찾아 줘. 지난 통화·부재 시각·미팅·계약 상황을 다섯 줄 안으로 요약하고, 대화 재료가 될 뉴스·공고를 두세 개 골라 주고, 이번에 전화(또는 미팅)할 때 첫마디와 꼭 확인할 것 두 가지를 제안해 줘. 기록에 없는 내용은 지어내지 마.`,
   },
 ];
 

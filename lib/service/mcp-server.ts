@@ -11,6 +11,7 @@ import {
   AddContractInput, AddDbInput, AddPaymentInput, AddTodoInput, BookMeetingInput, CompanyDetailInput, DeleteCompanyInput, FindCompanyInput,
   ListContractsInput, LogContactInput, MCP_TOOL_STEP, MeetingResultInput, MyStatsInput, RemoveTodoInput, RescheduleMeetingInput,
   TodayBriefInput, UpdateCompanyInput, type McpScope, type McpWriteTool,
+  GrantMatchesInput, MCP_RESEARCH_PARTS, PolicyNewsInput, ResearchCompanyInput, TrainingLogInput, WorkToolsInput,
 } from "@/types/mcp";
 import { recordMcpWrite } from "@/repo/db/mcp-oauth";
 import type { McpCaller } from "./mcp-oauth";
@@ -19,6 +20,7 @@ import { addDb, addTodo, logContact } from "./mcp-write";
 import { addContract, addPayment, bookMeeting, meetingResult } from "./mcp-records";
 import { companyDetail, listContracts, myStats, todayBrief } from "./mcp-assist";
 import { deleteCompany, removeTodo, rescheduleMeeting, updateCompany } from "./mcp-edit";
+import { grantMatches, policyNews, researchCompany, trainingLog, workTools } from "./mcp-worktools";
 import { getMcpPrompt, MCP_PROMPTS } from "./mcp-prompts";
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
@@ -43,6 +45,8 @@ const str = (max: number, description: string) => ({ type: "string", maxLength: 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+/** 맞춤검색엔진은 바깥(국세청·국민연금·뉴스)을 조회한다 — 읽기 전용이지만 열린 세계. */
+const LOOKUP = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EDIT = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 const leadIdProp = { type: "string", format: "uuid", description: "find_company 의 leadId" };
 
@@ -256,6 +260,56 @@ const TOOLS: ToolDef[] = [
     annotations: READ,
     run: tool(ListContractsInput, "unpaidOnly 는 true·false 로 넣어 주세요.", (c, i) => listContracts(c.email, i)),
   },
+  {
+    name: "research_company",
+    title: "업체 조사(맞춤검색엔진)",
+    description: "업무도구 맞춤검색엔진. 업체 하나의 사업자 상태(국세청)·국민연금 가입 인원·관련 뉴스·맞는 정책공고를 찾는다. 내 DB 업체면 find_company 의 leadId 를 넣는다(업체정보의 지역·업종·개업일로 공고를 판정). 아니면 company·bizNo. parts 로 분야를 고른다(기본 business·grants·companyNews·industryNews). 미팅 준비·「이 회사 알아봐 줘」에 쓴다. 저장 안 함.",
+    scope: "records:read",
+    inputSchema: obj({
+      leadId: leadIdProp,
+      company: str(100, "업체명(leadId 가 없을 때)"),
+      bizNo: str(20, "사업자번호 10자리(leadId 가 없을 때)"),
+      parts: { type: "array", items: { type: "string", enum: [...MCP_RESEARCH_PARTS] }, minItems: 1, description: "business=사업자정보 · grants=지자체·정부지원·정책자금 공고 · companyNews=이 회사 · industryNews=업계 동향 · regionNews=지역이슈 · policyNews=정부 시각 · costNews=원가 부담 · riskNews=위험 신호 · opinionNews=여론·소비자" },
+    }, []),
+    annotations: LOOKUP,
+    run: tool(ResearchCompanyInput, "leadId·company·bizNo 중 하나와 parts 를 확인해 주세요.", (c, i) => researchCompany(c.email, i)),
+  },
+  {
+    name: "grant_matches",
+    title: "내 계약 업체 맞춤공고",
+    description: "내 계약 업체마다 업체정보로 판정한 맞는 정책공고(실무/수납 맞춤공고와 같은 판정). company 를 주면 그 업체만. 「○○에 맞는 정책자금 있어?」에 쓴다.",
+    scope: "records:read",
+    inputSchema: obj({ company: str(100, "업체명 일부(비우면 전체)") }, []),
+    annotations: READ,
+    run: tool(GrantMatchesInput, "company 를 확인해 주세요.", (c, i) => grantMatches(c.email, i)),
+  },
+  {
+    name: "policy_news",
+    title: "정책자금뉴스",
+    description: "업무도구 정책자금뉴스 — 최근 올라온 정책자금·지원사업 공고 중 마감 안 지난 것, 새로 올라온 순. keyword 로 좁힌다(예: 청년·경기·소상공인).",
+    scope: "records:read",
+    inputSchema: obj({ keyword: str(30, "찾을 말(비우면 전체)"), limit: { type: "integer", minimum: 1, maximum: 30, description: "기본 10" } }, []),
+    annotations: READ,
+    run: tool(PolicyNewsInput, "keyword·limit 을 확인해 주세요.", (_c, i) => policyNews(i)),
+  },
+  {
+    name: "training_log",
+    title: "내 트레이닝일지",
+    description: "업무도구 트레이닝일지 — logId 없이 부르면 내 일지 목록(주차 순), logId 를 넣으면 그 일지 본문(트레이너 피드백). 「지난주 피드백 뭐였지?」에 쓴다.",
+    scope: "records:read",
+    inputSchema: obj({ logId: { type: "string", description: "목록이 돌려준 logId(비우면 목록)" } }, []),
+    annotations: READ,
+    run: tool(TrainingLogInput, "logId 를 확인해 주세요.", (c, i) => trainingLog(c.email, i)),
+  },
+  {
+    name: "work_tools",
+    title: "업무도구 바로가기",
+    description: "업무도구 9개(맞춤검색엔진·정책자금뉴스·간편인증·공동인증·사업계획서·구글드라이브·트레이닝일지·업무매뉴얼·카페)의 설명과 여는 주소. 간편·공동인증 서류 조회와 사업계획서는 화면에서 하므로 주소를 안내한다.",
+    scope: "records:read",
+    inputSchema: obj({}, []),
+    annotations: READ,
+    run: tool(WorkToolsInput, "입력이 필요 없어요.", (c) => workTools(c.email)),
+  },
 ];
 
 const INSTRUCTIONS = [
@@ -263,6 +317,7 @@ const INSTRUCTIONS = [
   "업체를 언급하면 find_company 로 먼저 찾아 leadId·meetingId·contractRow 를 확인한다. 없으면 add_db 로 추가한다. 여러 업체를 한 번에 말하면 업체마다 도구를 부른다.",
   "기록 도구는 바로 저장된다. 저장 뒤 돌려준 summary 를 사용자에게 보여 주고, 잘못이면 update_company·reschedule_meeting·remove_todo 로 바로잡는다. 지우기(delete_company)만 내용을 보여 주고 「지워」라는 답을 받은 뒤 확정한다.",
   "「오늘 뭐 해?」는 today_brief, 실적은 my_stats, 아직 돈 안 들어온 곳은 list_contracts(unpaidOnly), 전화·미팅 준비는 company_detail.",
+  "업무도구: 업체 조사(사업자 상태·뉴스·공고)는 research_company, 내 계약 업체에 맞는 공고는 grant_matches, 새 정책자금 공고는 policy_news, 트레이너 피드백은 training_log, 그 밖의 도구(간편·공동인증 서류, 사업계획서, 드라이브, 매뉴얼, 카페)는 work_tools 로 주소를 안내한다.",
   "날짜는 한국 날짜, 금액은 원 단위(부가세 제외). 모르는 값은 지어내지 말고 묻는다.",
 ].join(" ");
 

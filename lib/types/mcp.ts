@@ -173,6 +173,29 @@ export const RescheduleMeetingInput = z.object({
 /** 할 일 지우기(휴지통으로). */
 export const RemoveTodoInput = z.object({ todoId: z.string().min(1).max(100) });
 
+/* ── 업무도구(2026-12-16 belie 「mcp가 업무도구에도 접근」) — 모두 읽기 전용 ── */
+
+/** 맞춤검색엔진이 찾는 분야 — 사업자정보·공고·뉴스 칸(lib/types/research.ts ResearchFetch 와 같은 이름). */
+export const MCP_RESEARCH_PARTS = ["business", "grants", "companyNews", "industryNews", "regionNews", "policyNews", "costNews", "riskNews", "opinionNews"] as const;
+/** 업체 조사 — 내 DB 업체(leadId) 또는 업체명·사업자번호. 둘 다 없으면 거절. */
+export const ResearchCompanyInput = z.object({
+  leadId: leadId.optional(),
+  company: z.string().trim().max(100).default(""),
+  bizNo: z.string().trim().max(20).default(""),
+  parts: z.array(z.enum(MCP_RESEARCH_PARTS)).min(1).max(MCP_RESEARCH_PARTS.length).default(["business", "grants", "companyNews", "industryNews"]),
+}).refine((v) => !!v.leadId || !!v.company || !!v.bizNo, { message: "leadId·company·bizNo 중 하나는 필요해요" });
+/** 내 계약 업체별 맞춤공고 — company 를 주면 그 업체(이름 일부)만. */
+export const GrantMatchesInput = z.object({ company: z.string().trim().max(100).default("") });
+/** 정책자금뉴스 — 최근 공고, keyword 로 좁힘. */
+export const PolicyNewsInput = z.object({
+  keyword: z.string().trim().max(30).default(""),
+  limit: z.number().int().min(1).max(30).default(10),
+});
+/** 트레이닝일지 — logId 없으면 목록, 있으면 그 일지 본문. */
+export const TrainingLogInput = z.object({ logId: z.string().regex(/^[0-9a-f-]{32,36}$/i).optional() });
+/** 업무도구 바로가기 목록(입력 없음). */
+export const WorkToolsInput = z.object({});
+
 /**
  * 확인이 필요한 쓰기 = 지우기뿐(2026-12-15 belie 「확인 단계 줄이기」 — D4 를 바꿈). 미팅·계약·수납도 바로 저장하고,
  * 잘못 넣으면 고치기·지우기·일정 변경으로 되돌린다. 지우기는 두 번 부른다(내용 확인 → confirmRevision).

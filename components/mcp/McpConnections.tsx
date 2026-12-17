@@ -74,6 +74,7 @@ const SAYINGS: { title: string; lines: string[] }[] = [
   { title: "물어보기", lines: ["오늘 뭐 해야 돼?", "이번 주 실적 알려줘", "아직 돈 안 들어온 곳 있어?", "한빛상사 전화 전에 정리해줘"] },
   { title: "기록하기", lines: ["한빛상사 부재, 내일 다시 걸게", "한빛상사 금요일 3시 사무실에서 미팅 잡았어", "한빛상사 500만 원에 계약했어", "한빛상사 오늘 300만 원 입금됐어", "(명함 사진 올리고) DB에 넣어줘"] },
   { title: "고치기", lines: ["한빛상사 미팅 다음 주 월요일로 미뤄", "한빛상사 전화번호 010-1234-5678로 고쳐", "방금 넣은 업체 지워 — 한 번 더 물어봐요"] },
+  { title: "업무도구", lines: ["한빛상사 미팅 전에 알아봐줘", "내 계약 업체에 맞는 정책자금 있어?", "이번 주 새로 나온 청년 정책자금 보여줘", "지난주 트레이닝 피드백 뭐였지?"] },
 ];
 const SHORTCUTS = ["아침 브리핑", "주간 회고", "전화 전 준비"];
 
@@ -81,7 +82,7 @@ function Usage() {
   return (
     <section aria-labelledby="mcp-usage" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/5">
       <h2 id="mcp-usage" className="font-semibold text-slate-900">이렇게 말해 보세요</h2>
-      <div className="mt-3 grid gap-4 sm:grid-cols-3">
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
         {SAYINGS.map((g) => (
           <div key={g.title}>
             <h3 className="text-xs font-bold text-slate-500">{g.title}</h3>
