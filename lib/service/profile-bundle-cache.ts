@@ -35,6 +35,8 @@ import { profileStatsFromDb } from "./profile-stats-db";
 import { statsAnchorISO } from "./dashboard-recent-trend";
 import { isOrgCohortLabel } from "@/types";
 import { todayKST } from "@/util/week";
+import { usesDbStorage } from "./daily-source";
+import { dbEnabled } from "@/repo/db/client";
 
 const FRESH_MS = 600_000; // 10분 — 기존 TTL 과 동일(신선 판정)
 const GRACE_MS = 30 * 60_000; // 30분 — 이 안이면 무조건 즉시 응답(약간 낡아도)
@@ -68,6 +70,11 @@ async function fetchBundle(spreadsheetId: string): Promise<Bundle> {
     if (await isSheetDetached(spreadsheetId)) {
       try { return await readSheetlessBundle(spreadsheetId); } catch { /* 아래 시트 경로 */ }
     }
+    // DB 기수 — 기록의 정본이 DB 라 통계도 DB 로(2026-12-17 시트 읽기 한도 초과 매일 300~500번의 큰 몫이
+    // 20분마다 전원 시트를 다시 읽는 이 갱신이었다). DB 에 수강 날짜가 없으면 아래 시트 경로(날짜는 시트에).
+    if (dbEnabled() && (await isDbCohortSheet(spreadsheetId))) {
+      try { return await readSheetlessBundle(spreadsheetId); } catch { /* 아래 시트 경로 */ }
+    }
     _sheetBundleFetchCount++;
     return readProfileBundle(spreadsheetId);
   })();
@@ -76,6 +83,16 @@ async function fetchBundle(spreadsheetId: string): Promise<Bundle> {
     return await p;
   } finally {
     bundleInFlight.delete(spreadsheetId);
+  }
+}
+
+/** 이 시트의 수강생이 DB 기수인가(users 행의 기수로 판정). DB 를 못 읽으면 false — 시트 경로 그대로. */
+async function isDbCohortSheet(spreadsheetId: string): Promise<boolean> {
+  try {
+    const profile = await readSheetlessProfileFromDb(spreadsheetId);
+    return !!profile && usesDbStorage(profile.cohort);
+  } catch {
+    return false;
   }
 }
 

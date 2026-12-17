@@ -32,6 +32,7 @@ import { readMeetingsFromDb } from "@/repo/db/read-daily";
 import { readAllMeetings } from "@/repo/meetings";
 import { chooseDailySource, chooseWriteSource, sourceCohort, usesDbStorage } from "./daily-source";
 import { backfillMissingRows } from "./sheet-backfill";
+import { markPresenceVerified, needsPresenceCheck } from "./presence-throttle";
 import { sumChannelInflowOverPeriod } from "@/repo/sales";
 import { persistProductionCell, type SalesCtx } from "./sales-write"; // R3⑤ 생산(E) DB 정본
 import { selectLeadsForPicker, type LeadForPicker } from "./lead-list"; // 발굴 조회 PR-2
@@ -133,6 +134,16 @@ export async function loadDBOverview(email: string): Promise<DBOverview> {
   if (!usesDbStorage(user)) {
     return readAllSheetSections(spreadsheetId);
   }
+  // 최근 10분 안에 빈틈 없음을 확인했으면 시트 확인 4번을 건너뛴다(presence-throttle — 시트 읽기 한도).
+  const presenceKey = `db:${spreadsheetId}`;
+  if (!needsPresenceCheck(presenceKey)) {
+    try {
+      return await readDbTabFromDb(spreadsheetId);
+    } catch (e) {
+      Sentry.captureException(e, { tags: { where: "loadDBOverview-db-read" } });
+      return readAllSheetSections(spreadsheetId);
+    }
+  }
   const [dbSettled, presence] = await Promise.all([
     readDbTabFromDb(spreadsheetId).then(
       (value) => ({ ok: true, value }) as const,
@@ -157,6 +168,7 @@ export async function loadDBOverview(email: string): Promise<DBOverview> {
     coversAllPresent(db.banners, pBanner) &&
     coversAllPresent(db.leads, pLead)
   ) {
+    markPresenceVerified(presenceKey);
     return db; // 4섹션 전부 빈틈 없음 확인됨 — 전체 시트 fetch 생략(BBE-259)
   }
   try {
