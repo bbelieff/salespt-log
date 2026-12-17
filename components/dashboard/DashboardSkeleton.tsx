@@ -4,6 +4,8 @@
  * 화면 마감 v2 (2026-11-10): 구역은 상자 대신 「제목 + 아래 선」, 매출·비용·영업이익 자리는 맨 위 요약 띠 안
  * (HeroFinanceSkeleton — page 의 .surface-hero 안에서 그린다).
  */
+import QueryDots from "@/components/ui/QueryDots";
+
 const Bar = ({ className }: { className: string }) => <div className={`fx-skeleton rounded-md ${className}`} />;
 
 function Section({ rows = 4 }: { rows?: number }) {
@@ -39,6 +41,7 @@ export function HeroFinanceSkeleton() {
 export default function DashboardSkeleton() {
   return (
     <div aria-busy="true" aria-label="대시보드 불러오는 중">
+      <QueryDots />
       <div className="grid gap-6 pc:grid-cols-3 pc:gap-8">
         <Section rows={5} />
         <div className="space-y-6"><Section rows={4} /><Section rows={2} /></div>

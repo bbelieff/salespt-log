@@ -129,6 +129,7 @@ export default function PaymentSlotForm({
   const waiting = slot.진행률 === WAITING_PROGRESS;
   const [open, setOpen] = useState(autoOpen);
   // 승인·수납 칸은 돈이 나오기 전엔 의미가 없다(belie 2026-12-12) — 진행률 100% 이거나 돈 값이 하나라도 있으면 보이고, 그 전엔 「＋ 승인·수납 적기」로 연다.
+  const [pickedProgress, setPickedProgress] = useState<string>();
   const [moneyOpen, setMoneyOpen] = useState(false);
   const [resetAsk, setResetAsk] = useState(false);
   // 진행건 초기화(belie 2026-12-12) — 칸만 비우고 진행건·할 일 기록은 남긴다. 적힌 게 없으면 버튼도 없다.
@@ -211,7 +212,7 @@ export default function PaymentSlotForm({
       {open && (
         <div className="card-open-anim space-y-1.5">
           {/* 돈 칸이 맨 위 — 돈이 나온 진행건은 펼치자마자 수납을 적는다. 430px 미만은 두 칸씩(잘림 방지 2026-11-07). */}
-          {showMoney ? <div data-payment-slot-money className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-2 lg:grid-cols-3">
+          {showMoney ? <div data-receipt-entry={pickedProgress === "100%" || undefined} data-payment-slot-money className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-2 lg:grid-cols-3">
             <FieldMoney
               label="승인금액 (원)"
               value={slot.승인금액}
@@ -230,18 +231,31 @@ export default function PaymentSlotForm({
               onChange={(v) => set("수납액", v)}
             />
           </div> : pct === 100 && (
-            <div className="flex justify-end">
+            <div data-receipt-entry={pickedProgress === "100%" || undefined} className="flex justify-end">
               <button type="button" onClick={() => setMoneyOpen(true)} className="hit-44-y rounded px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">＋ 승인·수납 적기</button>
             </div>
           )}
           {/* 진행률은 여기 한 곳(옛 진행도 막대는 같은 값을 두 번 보여 줘 뺐다). 중도중지·조건 대기도 이 칸에서. */}
           <div className="grid grid-cols-2 gap-2">
-            <FieldSelect
-              label="진행률"
-              value={slot.진행률}
-              options={PROGRESS_OPTIONS}
-              onChange={(v) => {if(v!=="100%")setMoneyOpen(false);onChange(v === WAITING_PROGRESS ? { ...slot, 진행률: v, 대기기간: slot.대기기간 ?? "단기" } : { ...slot, 진행률: v as Progress })}}
-            />
+            <div className="relative">
+              <FieldSelect
+                label="진행률"
+                value={slot.진행률}
+                options={PROGRESS_OPTIONS}
+                onChange={(v) => {
+                  setPickedProgress(v);
+                  if (v !== "100%") setMoneyOpen(false);
+                  onChange(v === WAITING_PROGRESS
+                    ? { ...slot, 진행률: v, 대기기간: slot.대기기간 ?? "단기" }
+                    : { ...slot, 진행률: v as Progress });
+                }}
+              />
+              {pickedProgress === slot.진행률 && pct > 0 && (
+                <span aria-hidden className="motion-ticks" key={pickedProgress}>
+                  {Array.from({ length: Math.round(pct / 10) }, (_, i) => <i key={i} style={{ animationDelay: i * 27 + "ms" }} />)}
+                </span>
+              )}
+            </div>
             <FieldText
               label="현황"
               value={slot.현황}
@@ -426,7 +440,7 @@ function FieldMoney({
   onChange: (v: number) => void;
 }) { const id = useId();
   return (
-    <div>
+    <div className="motion-amount">
       <label htmlFor={id} className={FIELD_LABEL_CLASS}>{label}</label>
       <MoneyInput id={id}
         value={value}

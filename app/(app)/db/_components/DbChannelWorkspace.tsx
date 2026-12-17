@@ -68,6 +68,7 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
   const [expandedRow, setExpandedRow] = useState<number | null>(null);
   const [listOpen, setListOpen] = useState(true);
   const [pendingRow, setPendingRow] = useState<number | "add" | null>(null);
+  const [staticNotice, setStaticNotice] = useState(false);
   const [toast, setToast] = useState("");
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
   // 2026-05-17 [DB-1/DB-2]: 목록 추가 후 「다음에 뭘 해야 하는지」 안내.
@@ -86,7 +87,8 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
   const patch = usePatchDB();
   const remove = useRemoveDB();
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, quiet = false) => {
+    setStaticNotice(quiet);
     setToast(msg);
     setTimeout(() => setToast(""), 2400);
   }, []);
@@ -242,7 +244,7 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
       setExpandedRow(null);
       showToast("삭제되었습니다 🗑");
     } catch (e) {
-      showToast(`삭제 실패: ${(e as Error).message}`);
+      showToast(`삭제 실패: ${(e as Error).message}`, true);
     } finally {
       setPendingRow(null);
     }
@@ -465,7 +467,7 @@ export default function DbChannelWorkspace({ activeCh }: { activeCh: ChannelKey 
       {activeCh === "purchase" && dbSheet.data && <SupplierCostPanel purchases={rows} leads={dbSheet.data.leads} />}
       {/* 토스트 */}
       {toast && (
-        <AppToast>{toast}</AppToast>
+        <AppToast staticNotice={staticNotice}>{toast}</AppToast>
       )}
 
       {/* 삭제 확인 모달 */}

@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { signOut } from "next-auth/react";
 import { guideUrl } from "@/config";
+import { consumeSignIn } from "./ui/motion-once";
 import { useMe } from "@/query/me-hook";
 import { forgetPushOnThisDevice, usePushState } from "@/query/push-hooks";
 import { useInbox } from "@/query/inbox-hooks";
@@ -135,6 +136,10 @@ export default function TopHeader({
     : formatDisplay(me.data?.cohort ?? "", me.data?.name ?? "");
   const [popupOpen, setPopupOpen] = useState(false);
   const logoRef = useRef<HTMLButtonElement>(null);
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if ((me.data || sessionIdentity) && consumeSignIn()) setWelcome(true);
+  }, [me.data, sessionIdentity]);
   const [popupPosition, setPopupPosition] = useState({ left: 8, top: 56 });
   const positionPopup = () => {
     const rect = logoRef.current?.getBoundingClientRect();
@@ -215,8 +220,11 @@ export default function TopHeader({
     <>
       <header className="desktop-glass-header sticky top-0 z-50 h-app-header border-b border-slate-100 bg-white">
         <PageContainer width="wide" className="flex h-full flex-nowrap items-center gap-x-1 px-2 sm:gap-x-2 sm:px-3">
-          <button ref={logoRef} type="button" onClick={()=>{ positionPopup(); setPopupOpen(v=>!v); }} className="order-1 flex h-14 shrink-0 items-center" aria-label="계정 메뉴 열기" aria-expanded={popupOpen}>
+          <button ref={logoRef} type="button" onClick={()=>{ positionPopup(); setPopupOpen(v=>!v); }} className="relative order-1 flex h-14 shrink-0 items-center" aria-label="계정 메뉴 열기" aria-expanded={popupOpen}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
+            {welcome && <span aria-hidden className="motion-lights" onAnimationEnd={() => setWelcome(false)}>
+              {Array.from({ length: 14 }, (_, i) => <i key={i} style={{ rotate: i * 360 / 14 + "deg" }} />)}
+            </span>}
             <img src={BRAND_ASSETS[brand].logo} alt={BRAND_ASSETS[brand].alt} className="h-5 w-auto sm:h-6" />
             {dotLabel && <span className="h-2 w-2 rounded-full bg-brand-red" aria-label={dotLabel} />}
           </button>

@@ -6,6 +6,7 @@
 "use client";
 
 import Link from "next/link";
+import { markSignIn } from "@/components/ui/motion-once";
 import { signIn } from "next-auth/react";
 import WebviewWarning from "./WebviewWarning";
 import LoginParallaxStage from "./LoginParallaxStage";
@@ -200,7 +201,7 @@ export default function LoginScene({
         {/* google button */}
         <button
           type="button"
-          onClick={() => signIn("google", { callbackUrl: safeLoginReturn(returnTo) ?? "/" })}
+          onClick={() => { markSignIn(); void signIn("google", { callbackUrl: safeLoginReturn(returnTo) ?? "/" }); }}
           className="mt-8 inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-slate-300 bg-white text-px-15 font-medium text-slate-800 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md active:scale-[0.99]"
           style={{ height: 52, fontFamily: "Roboto, 'Noto Sans KR', sans-serif" }}
         >
