@@ -194,9 +194,9 @@ export default function OrgManageView({ org = "" }: { org?: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="break-words text-lg font-black text-slate-900">{view.orgName}</h1>
-          <p className="text-xs tabular-nums text-slate-500">
-            {players.length}명 · 연결 {connected}명
+          <h1 className="break-words text-2xl font-black leading-tight text-slate-900">{view.orgName}</h1>
+          <p className="mt-1 text-xs tabular-nums text-slate-500">
+            조직 · {players.length}명 · 연결 {connected}명
             {managersOnly.length > 0 ? ` · 관리만 ${managersOnly.length}명` : ""}
             {archived.length > 0 ? ` · 보관 ${archived.length}명` : ""}
           </p>

@@ -29,13 +29,11 @@ function Dash() {
   });
   const period: DashboardView["weeklyTrendPeriod"] = { kind: "org", startISO: w.startISO, endISO: w.endISO, status: "available", quarterNo: w.quarterNo, currentQuarterNo: w.currentQuarterNo, orgStartISO: ORG_START };
   const current = points.findIndex((p) => p.startISO <= TODAY && TODAY <= p.endISO) + 1 || undefined;
-  const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
-  const label = w.quarterNo === 0 ? `${md(w.startISO)}~${md(w.endISO)}` : w.quarterNo === w.currentQuarterNo ? "이번 분기" : `${w.quarterNo}분기`;
   return (
     <div className="flex flex-col gap-4 p-3">
       {/* app/(app)/dashboard/page.tsx 의 「성과」 줄과 같은 마크업 */}
-      <div className="dash-after flex flex-wrap items-center justify-between gap-2 px-1">
-        <h2 className="section-head">성과 <small className="text-xs font-medium text-slate-500">{label}</small></h2>
+      <div className="dash-after flex flex-wrap items-start justify-between gap-2 px-1">
+        <h2 className="section-head">성과</h2>
         <OrgPeriodSelect view={{ orgStartISO: ORG_START, quarterNo: w.quarterNo, currentQuarterNo: w.currentQuarterNo, periodFrom: w.startISO, periodTo: w.endISO }} onPick={setPick} />
       </div>
       <div className="surface-panel min-w-0 pc:max-w-md">

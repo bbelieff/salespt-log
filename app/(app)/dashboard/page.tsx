@@ -195,8 +195,8 @@ export default function DashboardPage() {
             {meetingResult.elements}{leadContact.elements}{stalledWork.elements}{todoWork.elements}
             <PushPrompt />
             {orgPeriod ? (
-              <div className="dash-after flex flex-wrap items-center justify-between gap-2 px-1" data-tz-after="2">
-                <h2 className="section-head">성과 <small className="text-xs font-medium text-slate-500">{windowLabel}</small></h2>
+              <div className="dash-after flex flex-wrap items-start justify-between gap-2 px-1" data-tz-after="2">
+                <h2 className="section-head">성과</h2>
                 <OrgPeriodSelect
                   view={{ orgStartISO: orgPeriod.orgStartISO ?? orgPeriod.startISO, quarterNo: orgPeriod.quarterNo ?? 0, currentQuarterNo: orgPeriod.currentQuarterNo ?? 1, periodFrom: orgPeriod.startISO, periodTo: orgPeriod.endISO }}
                   onPick={setOrgPick}
