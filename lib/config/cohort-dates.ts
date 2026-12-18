@@ -11,6 +11,8 @@
  *  (옛 **정책 상한** 편집 유예 +69일은 ADR-0031 로 폐지 — 수료 후에도 계속 입력한다. 상수도 2026-10-15 삭제.)
  */
 
+import { isOrgCohortLabel, type OrgPeriodPick } from "@/types";
+
 /**
  * 종강총회 offset (7기+ 현행): O2 = O1 + 50일. ADR-0005.
  * production 은 시트 O2 **직접값**이 진실 — 이 상수는 fixture/진단 전용.
@@ -41,6 +43,7 @@ export function parseNumericCohort(cohort: string | null | undefined): number | 
   return Number.isSafeInteger(n) ? n : null;
 }
 export function courseWeeksForCohort(cohort: string | null | undefined): number {
+  if (isOrgCohortLabel(cohort)) return ORG_QUARTER_WEEKS; // 상시형 조직 = 분기 12주(ADR-0046)
   const n = parseNumericCohort(cohort);
   return n !== null && n >= EXTENDED_COHORT_MIN ? EXTENDED_COURSE_WEEKS : STATS_WEEKS;
 }
@@ -80,4 +83,59 @@ export function ceremonyISO(start: string, cohort?: string | null): string {
     if (d.getUTCDay() === 6) return toISODateUTC(d);
   }
   return "";
+}
+
+/** 상시형 조직 통계 기간(ADR-0046) — 조직을 시작한 금요일부터 12주씩 끊은 「분기」. 새 분기는 0 에서 다시 센다.
+ * 시작 금요일 = 조직 행들의 가장 이른 기준일(나중에 더한 사람은 기준일이 늦다 — repo readOrgStartISO). */
+export const ORG_QUARTER_WEEKS = 12;
+const QUARTER_DAYS = ORG_QUARTER_WEEKS * 7;
+const DAY_MS = 86_400_000;
+const isoMs = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+const msISO = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** 그 날짜가 든 분기 번호(1부터). 조직 시작 전 날짜는 1분기. */
+export function orgQuarterNo(orgStartISO: string, dateISO: string): number {
+  const days = Math.round((isoMs(dateISO) - isoMs(orgStartISO)) / DAY_MS);
+  return days < 0 ? 1 : Math.floor(days / QUARTER_DAYS) + 1;
+}
+
+/** N분기의 첫날·마지막 날(금~목, ISO). */
+export function orgQuarterRange(orgStartISO: string, no: number): { startISO: string; endISO: string } {
+  const start = isoMs(orgStartISO) + (no - 1) * QUARTER_DAYS * DAY_MS;
+  return { startISO: msISO(start), endISO: msISO(start + (QUARTER_DAYS - 1) * DAY_MS) };
+}
+
+/** 직접 설정 기간의 최대 길이(일). */
+export const ORG_PERIOD_MAX_DAYS = 366;
+
+function isRealISO(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  return msISO(isoMs(iso)) === iso;
+}
+
+/**
+ * 조직 통계 기간 — 분기 번호(0·범위 밖 = 이번 분기) 또는 직접 설정(양끝 포함). 직접 설정이 틀리면 error 글.
+ * 조직 관리 화면과 조직원 대시보드가 같은 기간 규칙을 쓴다(ADR-0046).
+ */
+export function orgPeriodWindow(
+  orgStartISO: string,
+  todayISO: string,
+  pick: OrgPeriodPick,
+): { startISO: string; endISO: string; quarterNo: number; currentQuarterNo: number } | { error: string } {
+  const current = orgQuarterNo(orgStartISO, todayISO);
+  if ("from" in pick) {
+    const { from, to } = pick;
+    if (!isRealISO(from) || !isRealISO(to)) return { error: "날짜를 다시 골라 주세요." };
+    if (from > to) return { error: "시작일이 종료일보다 늦어요." };
+    if ((isoMs(to) - isoMs(from)) / DAY_MS > ORG_PERIOD_MAX_DAYS) return { error: "기간은 1년까지 고를 수 있어요." };
+    return { startISO: from, endISO: to, quarterNo: 0, currentQuarterNo: current };
+  }
+  const q = Number.isInteger(pick.quarter) && pick.quarter >= 1 && pick.quarter <= current ? pick.quarter : current;
+  const r = orgQuarterRange(orgStartISO, q);
+  return { startISO: r.startISO, endISO: r.endISO, quarterNo: q, currentQuarterNo: current };
+}
+
+/** 기간(양끝 포함)을 금~목 주로 나눈 칸 수 — 마지막 주는 덜 찰 수 있다. */
+export function periodWeekCount(startISO: string, endISO: string): number {
+  return Math.max(1, Math.ceil((Math.round((isoMs(endISO) - isoMs(startISO)) / DAY_MS) + 1) / 7));
 }

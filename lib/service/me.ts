@@ -22,8 +22,10 @@ import { isDbReadPilot, sourceCohort } from "@/service/daily-source";
 import { dbEnabled } from "@/repo/db/client";
 import { profileStatsFromDb } from "./profile-stats-db";
 import { readBundle } from "./profile-bundle-cache";
-import { statsAnchorISO } from "./dashboard-recent-trend";
+import { statsAnchorISO, statsStartBaseISO } from "./dashboard-recent-trend";
 import { todayKST } from "@/util/week";
+import { findOrgManagerByEmail } from "@/repo/db/org-manage";
+import { isOrgCohortLabel } from "@/types";
 // 계측/테스트 전용 export — 이 파일의 소비처(호출부)를 그대로 유지하기 위해 재수출(BBE-249).
 export {
   _resetSheetBundleFetchCount,
@@ -57,6 +59,8 @@ export interface MeProfile {
   driveLinkStatus?: string;
   /** 아레나 회장이 맡은 cohort (registry R, 정규화). 빈값=일반. "기수임원" 진입점 노출용. */
   captainOf?: string;
+  /** 상시형 조직 관리자가 영업 없이 관리만 하는가(users.org_manage_only, ADR-0046) — 사이드탭을 조직 관리만 남긴다. */
+  orgManageOnly?: boolean;
   /** 이전 기수(archived) 일지 — "이전 N기 일지 보기(읽기전용)" 링크 (carryover §1). */
   archivedCohort?: string;
   archivedSpreadsheetId?: string;
@@ -309,11 +313,20 @@ export async function enrichUsersWithStats<
         grouped.set(weeks, [...(grouped.get(weeks) ?? []), i]);
       });
       dbStats = new Array(pilot.length);
+      // 조직은 조직 전체의 첫 기준일로 분기를 센다 — 조직마다 한 번만 읽는다(ADR-0046).
+      const orgBase = new Map<string, Promise<string>>();
+      const baseOf = (u: T) => {
+        const start = u.courseStartISO!.trim();
+        if (!isOrgCohortLabel(u.cohort)) return Promise.resolve(start);
+        if (!orgBase.has(u.cohort)) orgBase.set(u.cohort, statsStartBaseISO(u.cohort, start));
+        return orgBase.get(u.cohort)!;
+      };
+      const bases = await Promise.all(pilot.map(baseOf));
       await Promise.all([...grouped].map(async ([weeks, indices]) => {
         const items = indices.map((i) => ({
           spreadsheetId: pilot[i]!.spreadsheetId,
-          // 조직은 「최근 8주」(ADR-0045), 기수는 수강 시작일부터.
-          courseStart: parseISOLocal(statsAnchorISO(pilot[i]!.cohort, pilot[i]!.courseStartISO!.trim(), todayKST())),
+          // 조직은 이번 분기 첫날(ADR-0046), 기수는 수강 시작일부터.
+          courseStart: parseISOLocal(statsAnchorISO(pilot[i]!.cohort, bases[i]!, todayKST())),
         }));
         const stats = weeks === STATS_WEEKS
           ? await profileStatsFromDb(items)
@@ -433,6 +446,7 @@ export async function loadMe(
     feedbackFolderId: user.feedbackFolderId,
     driveLinkStatus: user.driveLinkStatus,
     captainOf,
+    ...(isOrgCohortLabel(captainOf ?? "") && (await findOrgManagerByEmail(email).catch(() => null))?.manageOnly ? { orgManageOnly: true } : {}),
     archivedCohort: archived?.cohort,
     archivedSpreadsheetId: archived?.spreadsheetId,
     ownArenaSheetId,

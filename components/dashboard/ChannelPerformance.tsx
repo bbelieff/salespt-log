@@ -21,7 +21,7 @@ import type {
 
 interface Props {
   weeks?: number;
-  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 「최근 8주」(ADR-0045). */
+  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 고른 기간(「이번 분기」 등, ADR-0046). */
   windowLabel?: string;
   costBreakdown: DashboardCostBreakdown[]; // 3 (매입DB/직접생산/현수막)
   matrix: DashboardChannelMatrix[]; // 4 채널 (유입 추출)

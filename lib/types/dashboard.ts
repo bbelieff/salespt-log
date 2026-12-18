@@ -63,10 +63,15 @@ export interface DashboardView {
   channelMatrix: DashboardChannelMatrix[]; // 길이 4
   weeklyTrend: DashboardWeeklyPoint[]; // 길이 8
   weeklyTrendPeriod?: {
-    kind: "recent";
+    /** recent = 수료 뒤 최근 8주, org = 상시형 조직의 고른 기간(기본 이번 분기 12주, ADR-0046). */
+    kind: "recent" | "org";
     startISO: string;
     endISO: string;
     status: "available" | "unavailable";
+    /** kind=org — 고른 분기 번호(0 = 직접 설정)·오늘이 든 분기·조직 시작 금요일. */
+    quarterNo?: number;
+    currentQuarterNo?: number;
+    orgStartISO?: string;
   };
   costBreakdown: DashboardCostBreakdown[]; // 길이 3
   /** 콜·지·기·소 수임비 별도 (도넛 외부 표시) */

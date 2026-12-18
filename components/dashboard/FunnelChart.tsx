@@ -23,7 +23,7 @@ import { useCountUp } from "@/components/motion/CountUp";
 
 interface Props {
   weeks?: number;
-  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 「최근 8주」(ADR-0045). */
+  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 고른 기간(「이번 분기」 등, ADR-0046). */
   windowLabel?: string;
   matrix: DashboardChannelMatrix[]; // 4 채널
 }

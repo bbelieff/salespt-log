@@ -4,8 +4,7 @@
  * 흐름: Google 로그인 후 registry 미등록 사용자가 들어옴.
  *  - 수강생(일반 기수): 기수(숫자) + 이름 → cohort = 숫자.
  *  - 아레나: 시즌(A{n}) + 자기기수({m}기) + 이름 → cohort = "A{n}-{m}기".
- *  - 상시형 조직(ADR-0044): 조직 이름 + 이름 → cohort = "{조직 이름}(조직)". 관리자가 「새 조직 만들기」로
- *    사전등록한 시트 없는 명단 행에 이메일을 채운다.
+ *  - 상시형 조직은 여기서 연결하지 않는다 — 사람마다 한 번 쓰는 연결 링크(/join, ADR-0046)로만.
  *    아레나는 prep 등록(create-arena-members) 전제 — registry (A{n}-{m}기, 이름)
  *    매칭으로 본인 시트 연결. 라벨 포맷이 prep 과 동일해야 매칭됨.
  * POST /api/claim → 매칭 시트 자동 연결 → /dashboard.
@@ -18,11 +17,10 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useGlobalLoading } from "@/components/ui/LoadingProvider";
 import { isClaimableCohort } from "@/service/cohort-token";
-import { orgCohortLabel, orgNameProblem } from "@/types";
 import { BRAND_ASSETS, PRE_LOGIN_BRAND } from "@/config/brand";
 import { apiErrorMessage } from "@/lib/util/api-error-message";
 
-type Mode = "cohort" | "arena" | "org";
+type Mode = "cohort" | "arena";
 
 export default function ClaimPage() {
   const router = useRouter();
@@ -32,8 +30,6 @@ export default function ClaimPage() {
   // 아레나
   const [season, setSeason] = useState("");
   const [gisu, setGisu] = useState("");
-  // 상시형 조직
-  const [orgName, setOrgName] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,18 +56,14 @@ export default function ClaimPage() {
         : null,
     [seasonNum, gisuNum],
   );
-  const orgOk = orgNameProblem(orgName) === null;
-  const effectiveCohort =
-    mode === "arena" ? (arenaCohort ?? "") : mode === "org" ? (orgOk ? orgCohortLabel(orgName) : "") : cohort;
+  const effectiveCohort = mode === "arena" ? (arenaCohort ?? "") : cohort;
 
   const valid =
     name.trim().length >= 2 &&
     (mode === "arena"
       ? arenaCohort !== null
-      : mode === "org"
-        ? orgOk && isClaimableCohort(effectiveCohort)
-        : // 수강생(숫자)·트레이너("T")·연습(온보딩) — /api/claim 게이트와 동일 함수 공유.
-          isClaimableCohort(cohort));
+      : // 수강생(숫자)·트레이너("T")·연습(온보딩) — /api/claim 게이트와 동일 함수 공유.
+        isClaimableCohort(cohort));
 
   async function handleSubmit() {
     setLoading(true);
@@ -87,9 +79,7 @@ export default function ClaimPage() {
       if (!res.ok) {
         if (data.error === "not_found") {
           setError(
-            mode === "org"
-              ? `등록된 명단에서 찾지 못했어요.\n조직 이름과 본인 이름이 관리자가 등록한 것과 같은지 확인해 주세요.`
-              : mode === "arena"
+            mode === "arena"
               ? `매칭되는 아레나 시트를 찾지 못했습니다.\n` +
                   `시즌·본인 기수·이름이 정확한지, 운영자가 아레나 명단(${effectiveCohort})에 본인을 등록했는지 확인해 주세요.`
               : `매칭되는 시트를 찾지 못했습니다.\n` +
@@ -97,9 +87,7 @@ export default function ClaimPage() {
           );
         } else if (data.error === "invalid_input") {
           setError(
-            mode === "org"
-              ? "조직 이름과 이름을 정확히 입력해 주세요."
-              : mode === "arena"
+            mode === "arena"
               ? "시즌·본인 기수·이름을 정확히 입력해 주세요."
               : "기수와 이름을 정확히 입력해 주세요.",
           );
@@ -128,7 +116,7 @@ export default function ClaimPage() {
     "w-full appearance-none rounded-xl border-[1.5px] border-slate-200 bg-white px-4 text-px-15 font-semibold text-slate-900 outline-none focus:border-brand-red focus:ring-4 focus:ring-red-100";
 
   return (
-    <><TopHeader pageEmoji="" pageTitle={mode === "org" ? "내 정보 연결" : "수강 정보 연결"} brand={PRE_LOGIN_BRAND} />
+    <><TopHeader pageEmoji="" pageTitle="수강 정보 연결" brand={PRE_LOGIN_BRAND} />
     <main className="relative min-h-dvh bg-white">
       {/* subtle bg */}
       <div
@@ -155,21 +143,18 @@ export default function ClaimPage() {
             거의 다 왔습니다
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            {mode === "org"
-              ? "조직 이름과 본인 이름을 입력해 주세요."
-              : mode === "arena"
+            {mode === "arena"
               ? "시즌·본인 기수·이름을 입력해 주세요."
               : "기수와 본인 이름을 입력해 주세요."}
           </p>
         </div>
 
         {/* 모드 토글 */}
-        <div className="mt-6 grid grid-cols-3 gap-1 rounded-full bg-slate-100 p-1">
+        <div className="mt-6 grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1">
           {(
             [
               ["cohort", "수강생"],
               ["arena", "아레나"],
-              ["org", "조직"],
             ] as [Mode, string][]
           ).map(([m, label]) => (
             <button
@@ -191,25 +176,7 @@ export default function ClaimPage() {
         </div>
 
         <div className="mt-7 space-y-5">
-          {mode === "org" ? (
-            <div>
-              <label htmlFor="claim-org" className="mb-1.5 block text-px-11 font-extrabold uppercase tracking-wider text-slate-500">
-                조직 이름
-              </label>
-              <input
-                id="claim-org"
-                type="text"
-                spellCheck={false}
-                maxLength={20}
-                placeholder="관리자에게 받은 조직 이름"
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-                className={inputCls}
-                style={{ height: 52 }}
-                autoComplete="organization"
-              />
-            </div>
-          ) : mode === "cohort" ? (
+          {mode === "cohort" ? (
             <div>
               <label htmlFor="claim-cohort" className="mb-1.5 block text-px-11 font-extrabold uppercase tracking-wider text-slate-500">
                 기수
@@ -283,9 +250,9 @@ export default function ClaimPage() {
                 id="claim-name"
               type="text"
               placeholder={
-                mode === "cohort"
-                  ? "수강생 성명을 입력하세요"
-                  : "본인 성명을 입력하세요"
+                mode === "arena"
+                  ? "본인 성명을 입력하세요"
+                  : "수강생 성명을 입력하세요"
               }
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -295,7 +262,7 @@ export default function ClaimPage() {
             />
           </div>
 
-          {mode === "org" ? null : mode === "arena" ? (
+          {mode === "arena" ? (
             <div className="space-y-2">
               {arenaCohort && (
                 <p className="text-sm font-bold text-brand-red">

@@ -174,7 +174,7 @@ describe("dashboard is read-only", () => {
 
 // ── 테스트 4: Drive 쓰기 화이트리스트 (ADR-0011/0012) ──────────
 describe("drive write whitelist (ADR-0011/0012)", () => {
-  it("Drive files.delete 전면 금지 + files.update 는 drive-txt.ts(TXT 덮어쓰기, ADR-0016)만", () => {
+  it("Drive files.delete 전면 금지 + files.update 는 drive-txt.ts(TXT 덮어쓰기, ADR-0016)·drive-ops-move.ts(운영폴더 안 폴더 옮기기·이름, ADR-0046)만", () => {
     const dir = join(ROOT, "lib/repo");
     const bad: string[] = [];
     for (const file of walk(dir)) {
@@ -182,14 +182,15 @@ describe("drive write whitelist (ADR-0011/0012)", () => {
       if (/\.files\.delete\s*\(/.test(src)) {
         bad.push(relative(ROOT, file) + " (files.delete)");
       }
-      if (/\.files\.update\s*\(/.test(src) && !file.endsWith("drive-txt.ts")) {
+      if (/\.files\.update\s*\(/.test(src) && !file.endsWith("drive-txt.ts") && !file.endsWith("drive-ops-move.ts")) {
         bad.push(relative(ROOT, file) + " (files.update)");
       }
     }
     expect(
       bad,
       `Drive files.delete 전면 금지 (ADR-0011). files.update 는 drive-txt.ts 의 ` +
-        `업체정보 TXT(자기 생성 text/plain) 1본 덮어쓰기 전용 (ADR-0016) — 시트 파일 수정 금지.\n` +
+        `업체정보 TXT(자기 생성 text/plain) 1본 덮어쓰기 전용 (ADR-0016)과 drive-ops-move.ts 의 ` +
+        `운영폴더 안 폴더 옮기기·이름 바꾸기(폴더인지 먼저 확인, ADR-0046) — 시트 파일 수정 금지.\n` +
         bad.map((b) => "  • " + b).join("\n"),
     ).toEqual([]);
   });

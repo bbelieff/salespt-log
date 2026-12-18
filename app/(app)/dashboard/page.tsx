@@ -9,7 +9,8 @@ import "@/components/dashboard/dashboard-action-overview.css";
 
 import { useMemo, useState } from "react";
 import { courseWeeksForCohort } from "@/config/cohort-dates";
-import { isOrgCohortLabel } from "@/types";
+import { isOrgCohortLabel, type DashboardView, type OrgPeriodPick } from "@/types";
+import OrgPeriodSelect from "@/components/org/OrgPeriodSelect";
 import { todayKST, DAY_KO as KO_DAY } from "@/util/week";
 import { computeCourseBanner } from "./_lib/course-banner";
 import { useFollowUpMeetingResult } from "./_lib/useFollowUpMeetingResult";
@@ -44,11 +45,24 @@ function fmtMD(iso: string): string {
   return `${m}/${d}`;
 }
 
+type OrgTrendPeriod = NonNullable<DashboardView["weeklyTrendPeriod"]>;
+
+/** 상시형 조직 통계 기간 이름 — 「이번 분기」·「2분기」·「3/7~4/2」(ADR-0046). */
+function orgWindowLabel(p: OrgTrendPeriod | undefined): string {
+  if (!p || p.quarterNo === undefined) return "이번 분기";
+  if (p.quarterNo === 0) return `${fmtMD(p.startISO)}~${fmtMD(p.endISO)}`;
+  return p.quarterNo === p.currentQuarterNo ? "이번 분기" : `${p.quarterNo}분기`;
+}
+
 
 export default function DashboardPage() {
   // 원장 창 요약 = 비용 칸과 같은 기간·같은 계산(화석 B5). 아직 계산 전이면 서버 값으로.
   const me = useMe();
-  const dash = useDashboard();
+  // 상시형 조직(ADR-0044)은 수강 기간이 없다 — 숫자는 고른 기간(기본 이번 분기 12주, ADR-0046).
+  const standing = isOrgCohortLabel(me.data?.cohort ?? "");
+  const [orgPick, setOrgPick] = useState<OrgPeriodPick>({ quarter: 0 });
+  const dash = useDashboard(standing ? orgPick : undefined);
+  const orgPeriod = standing && dash.data?.weeklyTrendPeriod?.kind === "org" ? dash.data.weeklyTrendPeriod : undefined;
 
   const today = todayKST();
   const meetingResult = useFollowUpMeetingResult(today);
@@ -56,10 +70,12 @@ export default function DashboardPage() {
   const stalledWork = useFollowUpStalledWork();
   const todoWork = useFollowUpTodo();
   const phoneOf = useFollowUpPhones();
-  const weeks = courseWeeksForCohort(me.data?.cohort);
-  // 상시형 조직(ADR-0044)은 수강 기간이 없어 8주 통계가 「최근 8주」다(ADR-0045).
-  const standing = isOrgCohortLabel(me.data?.cohort ?? "");
-  const windowLabel = standing ? `최근 ${weeks}주` : `${weeks}주 누적`;
+  const weeks = orgPeriod && dash.data ? dash.data.weeklyTrend.length : courseWeeksForCohort(me.data?.cohort);
+  const windowLabel = standing ? orgWindowLabel(orgPeriod) : `${weeks}주 누적`;
+  // 조직 기간 차트의 이번 주 칸(오늘이 든 금~목 주, 1부터) — 지난 기간이면 없음.
+  const orgCurrentWeek = orgPeriod && dash.data
+    ? dash.data.weeklyTrend.findIndex((p) => !!p.startISO && p.startISO <= today && today <= (p.endISO ?? "")) + 1 || undefined
+    : undefined;
 
   // 진행도 라벨 — 더미 날짜 fallback 은 G5 가드 위반이라 제거(R4 W1-3).
   // ⚠️ 날짜가 없어도 **배너 자체는 렌더**한다(hasDates=false 로 진행도 줄만 숨김) — me 시트 read 가
@@ -178,7 +194,18 @@ export default function DashboardPage() {
             <DashboardFollowUps todayISO={today} trackHandled={Boolean(me.data?.email) && !me.data?.impersonating} handledScope={me.data?.email} renderInline={item => meetingResult.render(item) ?? leadContact.render(item) ?? stalledWork.render(item) ?? todoWork.render(item)} phoneOf={phoneOf} />
             {meetingResult.elements}{leadContact.elements}{stalledWork.elements}{todoWork.elements}
             <PushPrompt />
-            <h2 className="section-head dash-after px-1" data-tz-after="2">성과 <small className="text-xs font-medium text-slate-500">{windowLabel}</small></h2>
+            {orgPeriod ? (
+              <div className="dash-after flex flex-wrap items-start justify-between gap-2 px-1" data-tz-after="2">
+                <h2 className="section-head">성과</h2>
+                <OrgPeriodSelect
+                  view={{ orgStartISO: orgPeriod.orgStartISO ?? orgPeriod.startISO, quarterNo: orgPeriod.quarterNo ?? 0, currentQuarterNo: orgPeriod.currentQuarterNo ?? 1, periodFrom: orgPeriod.startISO, periodTo: orgPeriod.endISO }}
+                  onPick={setOrgPick}
+                  loading={dash.isFetching}
+                />
+              </div>
+            ) : (
+              <h2 className="section-head dash-after px-1" data-tz-after="2">성과 <small className="text-xs font-medium text-slate-500">{windowLabel}</small></h2>
+            )}
             <div className="dash-after" data-tz-after="3">
               <DashboardActionOverview matrix={dash.data.channelMatrix} weeks={weeks} windowLabel={windowLabel}
                 todayISO={today} courseStartISO={me.data?.courseStartISO} graduated={graduated} />
@@ -188,9 +215,9 @@ export default function DashboardPage() {
 
             {hasDashboardChartRecords(dash.data) ? <div className="dash-after space-y-3 pc:grid pc:grid-cols-3 pc:items-stretch pc:gap-4 pc:space-y-0" data-tz-after="4">
               {/* 1024 미만: 차트 3종을 옆으로 넘기는 카드(인터랙션 ②, 2026-10-09). PC 는 래퍼가 풀려 그리드 칸 그대로. */}
-              <MobileChartCarousel labels={dash.data.weeklyTrendPeriod?.kind === 'recent' ? ['영업 퍼널', '지난 8주간 추이', '채널별 성과'] : CHART_LABELS}>
+              <MobileChartCarousel labels={dash.data.weeklyTrendPeriod?.kind === 'recent' ? ['영업 퍼널', '지난 8주간 추이', '채널별 성과'] : orgPeriod ? ['영업 퍼널', '주별 추이', '채널별 성과'] : CHART_LABELS}>
                 <div className={CHART_SLIDE}><FunnelChart weeks={weeks} windowLabel={windowLabel} matrix={dash.data.channelMatrix} /></div>
-                <div className={CHART_SLIDE}><WeeklyDualChart points={dash.data.weeklyTrend} period={dash.data.weeklyTrendPeriod} currentWeek={banner.hasDates && !banner.graduated ? banner.currentWeek : undefined} onRetry={() => { void dash.refetch(); }} /></div>
+                <div className={CHART_SLIDE}><WeeklyDualChart points={dash.data.weeklyTrend} period={dash.data.weeklyTrendPeriod} currentWeek={orgPeriod ? orgCurrentWeek : banner.hasDates && !banner.graduated ? banner.currentWeek : undefined} onRetry={() => { void dash.refetch(); }} /></div>
                 <div className={CHART_SLIDE}>
                   <ChannelPerformance weeks={weeks} windowLabel={windowLabel}
                     costBreakdown={dash.data.costBreakdown}
@@ -198,7 +225,7 @@ export default function DashboardPage() {
                   />
                 </div>
               </MobileChartCarousel>
-            </div> : <section className="dash-after surface-panel flex flex-wrap items-center justify-between gap-3" aria-label="영업 분석 시작하기" data-tz-after="4"><div><h2 className="text-sm font-bold text-slate-900">{dash.data.weeklyTrendPeriod?.kind === 'recent' ? '최근 8주간 분석할 영업 기록이 없어요' : '아직 분석할 영업 기록이 없어요'}</h2><p className="mt-1 text-xs text-slate-600">DB를 등록하고 활동을 기록하면 퍼널·추이·채널별 성과가 표시됩니다.</p></div><Link href="/db-sheet" className="btn-depth-blue rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">DB 등록하기</Link></section>}
+            </div> : <section className="dash-after surface-panel flex flex-wrap items-center justify-between gap-3" aria-label="영업 분석 시작하기" data-tz-after="4"><div><h2 className="text-sm font-bold text-slate-900">{dash.data.weeklyTrendPeriod?.kind === 'recent' ? '최근 8주간 분석할 영업 기록이 없어요' : orgPeriod ? '이 기간에 분석할 영업 기록이 없어요' : '아직 분석할 영업 기록이 없어요'}</h2><p className="mt-1 text-xs text-slate-600">DB를 등록하고 활동을 기록하면 퍼널·추이·채널별 성과가 표시됩니다.</p></div><Link href="/db-sheet" className="btn-depth-blue rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">DB 등록하기</Link></section>}
             {/* 수료생 모바일: 주간 목표는 맨 아래, 기본 접힘(belie 2026-11-05). PC 는 위 개요 자리. */}
             {graduated && <div className="dashboard-goals-bottom dash-after surface-panel" data-tz-after="5"><CollapsibleGoalCard layout="mobile" /></div>}
           </>

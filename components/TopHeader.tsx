@@ -20,7 +20,7 @@ import { BADGES_SEEN_EVENT, newBadgeIds, readSeen } from "./badges/badge-seen";
 import { BADGES } from "@/lib/analytics/badge-catalog";
 import { todayKST } from "@/util/week";
 import { hasRealSheet } from "@/util/tenant-key"; // ADR-0038: 시트 없는 수강생은 「시트 열기」 링크 없음
-import { brandForCohort, orgNameFromLabel, type Brand } from "@/types";
+import { brandForCohort, isOrgCohortLabel, orgNameFromLabel, type Brand } from "@/types";
 import { BRAND_ASSETS } from "@/config/brand";
 import { rememberBrand, useRememberedBrand } from "./ui/brand-memory";
 import PageContainer from "./PageContainer";
@@ -417,7 +417,7 @@ export default function TopHeader({
                 </span>
               </a>
             )}
-            {me.data?.captainOf && (
+            {me.data?.captainOf && !isOrgCohortLabel(me.data.captainOf) /* 조직 관리자는 「조직 관리」로(ADR-0046) */ && (
               <Link
                 href="/captain"
                 onClick={() => setPopupOpen(false)}

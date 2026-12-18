@@ -27,7 +27,7 @@ const pctText = (n: number) => `${n.toFixed(1)}%`;
 
 interface Props {
   weeks?: number;
-  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 「최근 8주」(ADR-0045). */
+  /** 통계 창 이름 — 기본 「N주 누적」, 상시형 조직은 고른 기간(「이번 분기」 등, ADR-0046). */
   windowLabel?: string;
   /** 배치용 추가 클래스(예: 넓은 화면에서 옆 카드 높이에 맞춰 늘리기). */
   className?: string;

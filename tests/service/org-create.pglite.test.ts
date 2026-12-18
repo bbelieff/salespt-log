@@ -1,6 +1,7 @@
 /**
  * 상시형 조직 만들기(ADR-0044) — 시트 없이 DB 명단 사전등록 + 운영폴더 › 조직 › 부서 › 이름 › 01 피드백업체,
- * 본인 클레임(조직 이름 + 이름)까지 실제 SQL(PGlite)로 확인. 합성 이름·이메일만.
+ * 명단 행에 계정이 붙는지까지 실제 SQL(PGlite)로 확인. 합성 이름·이메일만.
+ * 화면에서 「조직 이름 + 이름」으로 잇는 길은 3단계에서 닫았다 — 연결 링크만(org-manage.pglite.test.ts, ADR-0046).
  */
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
@@ -149,7 +150,7 @@ describe("새 조직 만들기", () => {
   });
 });
 
-describe("본인 연결(조직 이름 + 이름)", () => {
+describe("명단 행에 계정 붙이기(레포 수준)", () => {
   it("사전등록 행에 이메일이 채워지고 로그인 조회가 된다", async () => {
     const sid = await findExistingSheetIdByCohortName(LABEL, "김하늘");
     expect(sid && isSheetlessTenantKey(sid)).toBe(true);
