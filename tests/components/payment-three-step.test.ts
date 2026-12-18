@@ -155,7 +155,7 @@ describe("⑤ 진행건 펼침 — 돈 칸이 맨 위, 진행률은 한 곳", ()
     expect(onChange).not.toHaveBeenCalled();
     expect([old.승인금액,old.수납액]).toEqual([30_000_000,10_000]);
   });
-  it("승인금액·수납일·수납액 → 진행률 → 진행기관 → 메모 → 할 일 순서, 진행도 막대 없음", () => {
+  it("제목줄에 진행기관·진행상품, 본문은 승인금액·수납일·수납액 → 메모 → 할 일 → 진행률 순서, 진행도 막대 없음(2026-12-18)", () => {
     mount(h(PaymentSlotForm, { index: 1, slot: slot({ 진행기관: "합성재단", 진행률: "100%" }), onChange: vi.fn(), autoOpen: true, contractRef: "2026-09-04|합성상사", companyName: "합성상사", savedInstitution: "합성재단", todos: [] }));
     expect(el!.querySelector("[data-payment-slot-money]")).toBeNull();
     const open = [...el!.querySelectorAll("button")].find((b) => b.textContent === "＋ 승인·수납 적기")!;
@@ -165,11 +165,14 @@ describe("⑤ 진행건 펼침 — 돈 칸이 맨 위, 진행률은 한 곳", ()
     expect(at("승인금액 (원)")).toBe(0);
     expect(at("수납일")).toBe(1);
     expect(at("수납액 (원)")).toBe(2);
-    expect(at("진행률")).toBeGreaterThan(at("수납액 (원)"));
-    expect(at("진행기관")).toBeGreaterThan(at("진행률"));
-    expect(at("메모")).toBeGreaterThan(at("진행기관"));
+    expect(at("메모")).toBeGreaterThan(at("수납액 (원)"));
+    const head = el!.querySelector("[data-payment-slot-head]")!;
+    expect((head.querySelector('[aria-label="진행 1 진행기관"]') as HTMLInputElement).value).toBe("합성재단");
+    expect(head.querySelector('[aria-label="진행 1 진행상품"]')).not.toBeNull();
     const todoTitle = el!.querySelector('[aria-label="기록 제목"]')!;
     expect(el!.querySelector("textarea")!.compareDocumentPosition(todoTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const progress = [...el!.querySelectorAll("label")].find((l) => l.textContent?.trim() === "진행률")!;
+    expect(todoTitle.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(el!.querySelector('[aria-label^="진행도"]')).toBeNull();
     expect(labels.filter((l) => l === "진행률")).toHaveLength(1);
   });
