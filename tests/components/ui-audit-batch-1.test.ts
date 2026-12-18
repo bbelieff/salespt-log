@@ -97,7 +97,7 @@ describe("자동 확인만 연결 실패 문구", () => {
 
 describe("이름표 연결", () => {
   it("수납 진행건·미팅 카드·계정 연결 입력칸에 htmlFor 가 있다", () => {
-    expect(read("app/(app)/payment/_components/PaymentSlotForm.tsx").match(/<label htmlFor=\{id\}/g)).toHaveLength(6);
+    expect(read("app/(app)/payment/_components/PaymentSlotForm.tsx").match(/<label htmlFor=\{id\}/g)).toHaveLength(5); // 진행기관 칸 이름표는 제목줄 aria-label 로(2026-12-18)
     expect(read("app/(app)/contact/_components/MeetingSlotForm.tsx").match(/<label htmlFor=\{id\}/g)).toHaveLength(2);
     // 기수·시즌·본인 기수·이름 + 조직 이름(ADR-0044 「조직」 모드)
     expect(read("app/claim/page.tsx").match(/htmlFor="claim-/g)).toHaveLength(5);

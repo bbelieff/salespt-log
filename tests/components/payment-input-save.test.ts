@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-it.each(["예: 소진공", "예: 혁신성장촉진자금 일반형", "예: 실사 진행 중", "이 기관 진행 메모", "전체 진행 로드맵", "계약 관련 특약·지급 조건"])("does not save while slowly typing into %s; saves the final value on field blur", async placeholder => {
+it.each(["진행기관", "진행상품", "예: 실사 진행 중", "이 기관 진행 메모", "전체 진행 로드맵", "계약 관련 특약·지급 조건"])("does not save while slowly typing into %s; saves the final value on field blur", async placeholder => {
   const input = field(placeholder);
   expect(input).not.toBeNull();
   act(() => input.focus());
@@ -49,14 +49,14 @@ it.each(["예: 소진공", "예: 혁신성장촉진자금 일반형", "예: 실�
     expect(save).not.toHaveBeenCalled();
   }
   expect(guard.save).toBeDefined();
-  blur(input, field("예: 혁신성장촉진자금 일반형")); await wait();
+  blur(input, field("진행상품")); await wait();
   expect(save).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(save.mock.calls[0]![0])).toContain("한글 완성");
   expect(input.value).toBe("한글 완성");
 });
 
 it("keeps a composed Korean draft unsent even across a long input pause", async () => {
-  const input = field("예: 소진공");
+  const input = field("진행기관");
   act(() => input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
   type(input, "소지"); await wait(5000); expect(save).not.toHaveBeenCalled();
   act(() => input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "소진공" })));
@@ -67,7 +67,7 @@ it("keeps a composed Korean draft unsent even across a long input pause", async 
 it("does not replace the next focused draft or cursor with an older save ACK/refetch", async () => {
   let finish!: () => void;
   save.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-  const first = field("예: 소진공"), second = field("예: 혁신성장촉진자금 일반형");
+  const first = field("진행기관"), second = field("진행상품");
   type(first, "기관 최종"); blur(first, second); await wait();
   expect(save).toHaveBeenCalledTimes(1);
   act(() => second.focus()); type(second, "다음 입력"); second.setSelectionRange(2, 2);
@@ -90,11 +90,11 @@ it("retains a failed draft and saves only after explicit retry", async () => {
 });
 
 it("flushes the final draft through the existing leave guard before switching company", async () => {
-  const input = field("예: 소진공"); type(input, "전환 전 최종 기관");
+  const input = field("진행기관"); type(input, "전환 전 최종 기관");
   await act(async () => { await guard.save!(); });
   expect(save).toHaveBeenCalledTimes(1); expect(save.mock.calls[0]![0].row).toBe(3);
   cp = contract({ row: 9, 업체명: "샘플 두 번째 업체" }); render();
-  expect(field("예: 소진공").value).toBe(""); await wait(); expect(save).toHaveBeenCalledTimes(1);
+  expect(field("진행기관").value).toBe(""); await wait(); expect(save).toHaveBeenCalledTimes(1);
 });
 
 it("continues autosaving discrete progress choices without typing", async () => {
