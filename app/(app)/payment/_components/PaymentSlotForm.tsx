@@ -161,9 +161,18 @@ export default function PaymentSlotForm({
           >
             {index}
           </div>
-          <span className="min-w-0 truncate text-sm font-semibold text-slate-800">
-            {`진행 ${index}`}{slot.진행상품 ? ` : ${slot.진행상품}` : ""}
-          </span>
+          {open ? (
+            // 펼치면 제목줄에서 기관·상품을 바로 고친다(칸 한 줄 절약, 2026-12-18 belie 목업 승인). 머리 접기와 분리.
+            // PC 진행건 칸은 220px 안팎으로 좁아 상품이 모자라면 아랫줄로 넘긴다.
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              <TitleInput ariaLabel={`진행 ${index} 진행기관`} value={slot.진행기관} placeholder="진행기관" options={institutionOptions ?? []} strong onChange={(v) => set("진행기관", v)} />
+              <TitleInput ariaLabel={`진행 ${index} 진행상품`} value={slot.진행상품} placeholder="진행상품" onChange={(v) => set("진행상품", v)} />
+            </div>
+          ) : (
+            <span className="min-w-0 truncate text-sm font-semibold text-slate-800">
+              {`진행 ${index}`}{slot.진행상품 ? ` : ${slot.진행상품}` : ""}
+            </span>
+          )}
           {/* 접힘 요약: 진행기관 · 진행률 · 수납/승인 */}
           {!open && (
             <span className="ml-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-slate-500">
@@ -185,15 +194,6 @@ export default function PaymentSlotForm({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {nextTodo && <WorkActivityBadge activity={{ activityKind: "todo", activityDate: nextTodo, activityLabel: activityLabel("todo", nextTodo, activityTodayISO()) }} />}
-          {/* [10] 주제 = 진행기관명 (펼침 시만; 접힘 땐 좌측 요약에 표시). */}
-          {open && slot.진행기관 && (
-            <span
-              className="max-w-[140px] truncate text-xs font-semibold text-slate-600"
-              title={slot.진행기관}
-            >
-              {slot.진행기관}
-            </span>
-          )}
           {removable && onRemove && (
             <button
               type="button"
@@ -235,7 +235,35 @@ export default function PaymentSlotForm({
               <button type="button" onClick={() => setMoneyOpen(true)} className="hit-44-y rounded px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">＋ 승인·수납 적기</button>
             </div>
           )}
-          {/* 진행률은 여기 한 곳(옛 진행도 막대는 같은 값을 두 번 보여 줘 뺐다). 중도중지·조건 대기도 이 칸에서. */}
+          <FieldTextarea
+            label="메모"
+            value={slot.메모}
+            placeholder="이 기관 진행 메모"
+            onChange={(v) => set("메모", v)}
+          />
+          {/* ToDo 섹션 (Scope 2) — 맨 아래, 이 기관(슬롯) 단위.
+              키는 저장본(cp) 진행기관 — draft(미저장)가 아니라 저장값과만 묶음.
+
+              2026-09-19: 공백만 달라도 ToDo 가 통째로 사라지던 것을 고쳤다 — 실제 사고.
+              슬롯 진행기관이 「신용보증기금 」(끝 공백 1개), ToDo 는 「신용보증기금」이라
+              `===` 가 어긋나 탭에서 안 보였다. 캘린더는 날짜로만 보니 계속 보여서
+              「캘린더엔 뜨는데 탭엔 안 뜬다」가 됐다. 눈에 보이지도 않는 차이로 기록이
+              사라지면 안 되므로 `sameInstitution` 으로 **양끝 공백을 무시하고** 비교한다. */}
+          {contractRef && (
+            <TodoSection
+              accentFamily={style.family}
+              contractRef={contractRef}
+              institutionRef={savedInstitution ?? ""}
+              draftInstitution={slot.진행기관}
+              companyName={companyName ?? ""}
+              onEnsureSaved={onEnsureSaved}
+              focusId={focusTodoId}
+              slot={index}
+              todos={slotTodos}
+              ambiguousIds={savedContract ? new Set((todos ?? []).filter((t) => todoSlotOf(savedContract, t).ambiguous).map((t) => t.id)) : undefined}
+            />
+          )}
+          {/* 진행률·현황은 할 일 아래(2026-12-18 belie). 진행률은 여기 한 곳(옛 진행도 막대는 같은 값을 두 번 보여 줘 뺐다). 중도중지·조건 대기도 이 칸에서. */}
           <div className="grid grid-cols-2 gap-2">
             <div className="relative">
               <FieldSelect
@@ -264,44 +292,12 @@ export default function PaymentSlotForm({
             />
           </div>
           {waiting && <ProgressWaitFields slot={slot} onChange={(patch) => onChange({ ...slot, ...patch })} />}
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,3.5fr)_minmax(0,6.5fr)]">
-            <FieldCombo label="진행기관" value={slot.진행기관} placeholder="예: 소진공" options={institutionOptions ?? []} onChange={(v) => set("진행기관", v)}/>
-            <FieldText label="진행상품" value={slot.진행상품} placeholder="예: 혁신성장촉진자금 일반형" onChange={(v) => set("진행상품", v)}/>
-          </div>
-          <FieldTextarea
-            label="메모"
-            value={slot.메모}
-            placeholder="이 기관 진행 메모"
-            onChange={(v) => set("메모", v)}
-          />
           {resettable && (
             <div className="flex justify-end">
               <button type="button" onClick={() => setResetAsk(true)} className="hit-44-y rounded px-1.5 py-0.5 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400">진행 {index} 초기화</button>
             </div>
           )}
           {resetAsk && <SlotDeleteConfirmModal action="reset" n={index} slot={slot} onCancel={() => setResetAsk(false)} onConfirm={() => { setResetAsk(false); setMoneyOpen(false); onChange(PaymentSlot.parse({})); }} />}
-          {/* ToDo 섹션 (Scope 2) — 맨 아래, 이 기관(슬롯) 단위.
-              키는 저장본(cp) 진행기관 — draft(미저장)가 아니라 저장값과만 묶음.
-
-              2026-09-19: 공백만 달라도 ToDo 가 통째로 사라지던 것을 고쳤다 — 실제 사고.
-              슬롯 진행기관이 「신용보증기금 」(끝 공백 1개), ToDo 는 「신용보증기금」이라
-              `===` 가 어긋나 탭에서 안 보였다. 캘린더는 날짜로만 보니 계속 보여서
-              「캘린더엔 뜨는데 탭엔 안 뜬다」가 됐다. 눈에 보이지도 않는 차이로 기록이
-              사라지면 안 되므로 `sameInstitution` 으로 **양끝 공백을 무시하고** 비교한다. */}
-          {contractRef && (
-            <TodoSection
-              accentFamily={style.family}
-              contractRef={contractRef}
-              institutionRef={savedInstitution ?? ""}
-              draftInstitution={slot.진행기관}
-              companyName={companyName ?? ""}
-              onEnsureSaved={onEnsureSaved}
-              focusId={focusTodoId}
-              slot={index}
-              todos={slotTodos}
-              ambiguousIds={savedContract ? new Set((todos ?? []).filter((t) => todoSlotOf(savedContract, t).ambiguous).map((t) => t.id)) : undefined}
-            />
-          )}
         </div>
       )}
     </div>
@@ -345,37 +341,43 @@ function FieldTextarea({ label, value, placeholder, onChange }: { label: string;
 }
 
 /** [3] 자유입력 + 과거값 자동완성(구글시트 드롭다운형). native datalist 사용. */
-function FieldCombo({
-  label,
+function TitleInput({
+  ariaLabel,
   value,
   placeholder,
   options,
+  strong,
   onChange,
 }: {
-  label: string;
+  ariaLabel: string;
   value: string;
-  placeholder?: string;
-  options: string[];
+  placeholder: string;
+  options?: string[];
+  strong?: boolean;
   onChange: (v: string) => void;
-}) { const id = useId();
+}) {
   const listId = useId();
   return (
-    <div>
-      <label htmlFor={id} className={FIELD_LABEL_CLASS}>{label}</label>
-      <input id={id}
+    <>
+      <input
         data-payment-draft-input type="text"
-        list={listId}
+        aria-label={ariaLabel}
+        list={options ? listId : undefined}
         value={value}
-        placeholder={placeholder ?? "-"}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={FIELD_INPUT_CLASS}
+        className={`h-8 min-w-0 rounded-none border-0 border-b border-dashed border-slate-300 bg-transparent px-0.5 transition-colors placeholder:font-medium placeholder:text-slate-400 focus:border-solid focus:border-blue-500 focus:bg-white focus:outline-none ${
+          strong ? "w-24 shrink-0 text-sm font-bold text-slate-800" : "min-w-24 flex-1 text-sm font-semibold text-slate-800"
+        }`}
       />
-      <datalist id={listId}>
-        {options.map((o) => (
-          <option key={o} value={o} />
-        ))}
-      </datalist>
-    </div>
+      {options && (
+        <datalist id={listId}>
+          {options.map((o) => (
+            <option key={o} value={o} />
+          ))}
+        </datalist>
+      )}
+    </>
   );
 }
 

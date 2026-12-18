@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>실무수납 진행건 카드 — 칸 순서 목업</title>
+<style>
+:root{--s50:#f8fafc;--s100:#f1f5f9;--s200:#e2e8f0;--s300:#cbd5e1;--s400:#94a3b8;--s500:#64748b;--s600:#475569;--s700:#334155;--s800:#1e293b;--s900:#0f172a;--b50:#eff6ff;--b100:#dbeafe;--b500:#3b82f6;--b700:#1d4ed8}
+*{box-sizing:border-box}body{margin:0;font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;background:var(--s100);color:var(--s800);padding:20px 12px 40px}
+h1{font-size:17px;margin:0 0 4px}p.sub{margin:0 0 18px;font-size:13px;color:var(--s500)}
+.row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.col{width:375px;max-width:100%}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;margin-bottom:8px}
+.tag.old{background:var(--s200);color:var(--s600)}.tag.new{background:var(--b700);color:#fff}
+.phone{background:var(--s50);border:1px solid var(--s200);border-radius:20px;padding:12px}
+.card{background:#fff;border:1px solid #bfdbfe;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:0 12px 12px;margin-bottom:10px}
+.head{display:flex;align-items:center;gap:6px;background:var(--b50);margin:0 -12px 10px;padding:10px 12px 8px;border-radius:10px 10px 0 0;min-height:44px}
+.card.closed{padding:10px 12px}.card.closed .head{background:none;margin:0;padding:0;min-height:0}
+.chip{width:20px;height:20px;border-radius:99px;background:var(--b700);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.ttl{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inst{font-size:12px;font-weight:600;color:var(--s600);margin-left:auto;white-space:nowrap}
+.chev{color:var(--s400);font-size:12px;flex:none}.x{color:var(--s400);font-size:12px;flex:none}
+.sum{font-size:12px;color:var(--s500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum b{color:var(--s600);font-weight:500}.pct{color:#047857;font-weight:600}
+.badge{font-size:11px;font-weight:600;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:99px;padding:1px 7px;flex:none}
+/* 제목줄 입력 */
+.tin{border:0;border-bottom:1px dashed var(--s300);background:transparent;font:inherit;padding:2px 1px;min-width:0;outline:none;border-radius:0}
+.tin:focus{border-bottom:1.5px solid var(--b500);background:#fff}
+.tin.inst-in{field-sizing:content;min-width:56px;max-width:130px;flex:none;font-size:13px;font-weight:700;color:var(--b700)}
+.tin.prod-in{flex:1;font-size:14px;font-weight:600;color:var(--s800)}
+.tin::placeholder{color:var(--s400);font-weight:500}
+.colon{color:var(--s400);flex:none}
+.dd{position:relative}
+.sugg{position:absolute;top:30px;left:0;width:170px;background:#fff;border:1px solid var(--s200);border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,.12);font-size:13px;z-index:2;padding:4px}
+.sugg div{padding:6px 8px;border-radius:6px}.sugg div.on{background:var(--b50);color:var(--b700);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.f label{display:block;font-size:12px;color:var(--s500);margin-bottom:2px}
+.f .in{height:32px;border:1px solid var(--s300);border-radius:6px;background:#fff;font-size:13px;padding:0 8px;display:flex;align-items:center;color:var(--s900)}
+.f .in.ph{color:var(--s400)}.f .ta{min-height:52px;align-items:flex-start;padding-top:6px}
+.money{border-bottom:1px solid var(--s100);padding-bottom:8px;margin-bottom:6px}
+.stack>*+*{margin-top:6px}
+.todo{border:1px solid var(--s200);border-radius:8px;padding:8px;background:var(--s50)}
+.todo h4{margin:0 0 6px;font-size:12px;color:var(--s600)}
+.ti{display:flex;gap:6px;align-items:center;font-size:13px;padding:4px 0}.ti i{width:14px;height:14px;border:1.5px solid var(--s300);border-radius:4px;flex:none}
+.ti span.d{margin-left:auto;font-size:12px;color:var(--s500)}
+.add{font-size:12px;color:var(--b700);font-weight:600;margin-top:4px}
+.mark{outline:2px solid #f59e0b;outline-offset:2px;border-radius:8px}
+.mark-new{outline:2px solid var(--b500);outline-offset:3px;border-radius:6px}
+.note{font-size:12.5px;color:var(--s600);margin:10px 2px 0;line-height:1.55}
+.note b{color:var(--s800)}
+.saved{font-size:12px;color:var(--s500);margin:4px 2px 0}
+</style></head><body>
+<h1>실무수납 진행건 카드 — 칸 순서 바꾸기</h1>
+<p class="sub">폰 375px · 예시 데이터 · 노란 테두리 = 옮기거나 없앨 칸, 파란 테두리 = 새 자리</p>
+
+<div class="row">
+  <div class="col">
+    <span class="tag old">지금</span>
+    <div class="phone">
+      <div class="card">
+        <div class="head"><span class="chip">1</span><span class="ttl">진행 1 : 혁신성장촉진자금</span><span class="inst">소진공</span><span class="badge">12/19</span><span class="x">✕</span><span class="chev">▲</span></div>
+        <div class="stack">
+          <div class="grid2 mark">
+            <div class="f"><label>진행률</label><div class="in">60%</div></div>
+            <div class="f"><label>현황</label><div class="in">실사 진행 중</div></div>
+          </div>
+          <div class="grid2 mark">
+            <div class="f"><label>진행기관</label><div class="in">소진공</div></div>
+            <div class="f"><label>진행상품</label><div class="in">혁신성장촉진자금</div></div>
+          </div>
+          <div class="f"><label>메모</label><div class="in ta">실사 12/19 오전 10시, 대표 동행</div></div>
+          <div class="todo"><h4>할 일</h4>
+            <div class="ti"><i></i>실사 준비 서류 챙기기<span class="d">12/19</span></div>
+            <div class="ti"><i></i>결과 확인 전화<span class="d">12/23</span></div>
+            <div class="add">＋ 할 일</div>
+          </div>
+        </div>
+      </div>
+      <div class="card closed"><div class="head"><span class="chip">2</span><span class="ttl">진행 2 : 운전자금</span><span class="sum"><b>신용보증기금</b> · <span class="pct">30%</span></span><span class="chev" style="margin-left:auto">▼</span></div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <span class="tag new">바꾼 안</span>
+    <div class="phone">
+      <div class="card">
+        <div class="head mark-new">
+          <span class="chip">1</span>
+          <span class="dd"><input class="tin inst-in" value="소진공" aria-label="진행기관"></span>
+          <span class="colon">·</span>
+          <input class="tin prod-in" value="혁신성장촉진자금" aria-label="진행상품">
+          <span class="badge">12/19</span><span class="x">✕</span><span class="chev">▲</span>
+        </div>
+        <div class="stack">
+          <div class="f"><label>메모</label><div class="in ta">실사 12/19 오전 10시, 대표 동행</div></div>
+          <div class="todo"><h4>할 일</h4>
+            <div class="ti"><i></i>실사 준비 서류 챙기기<span class="d">12/19</span></div>
+            <div class="ti"><i></i>결과 확인 전화<span class="d">12/23</span></div>
+            <div class="add">＋ 할 일</div>
+          </div>
+          <div class="grid2 mark-new">
+            <div class="f"><label>진행률</label><div class="in">60%</div></div>
+            <div class="f"><label>현황</label><div class="in">실사 진행 중</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="head">
+          <span class="chip">3</span>
+          <span class="dd"><input class="tin inst-in" value="신용" aria-label="진행기관" autofocus>
+            <div class="sugg"><div class="on">신용보증기금</div><div>신용보증재단</div></div></span>
+          <span class="colon">·</span>
+          <input class="tin prod-in" placeholder="진행상품" aria-label="진행상품">
+          <span class="x">✕</span><span class="chev">▲</span>
+        </div>
+        <div class="stack" style="margin-top:48px">
+          <div class="f"><label>메모</label><div class="in ph ta">이 기관 진행 메모</div></div>
+          <div class="todo"><h4>할 일</h4><div class="add">＋ 할 일</div></div>
+          <div class="grid2"><div class="f"><label>진행률</label><div class="in">0%</div></div><div class="f"><label>현황</label><div class="in ph">예: 실사 진행 중</div></div></div>
+        </div>
+      </div>
+      <div class="card closed"><div class="head"><span class="chip">2</span><span class="ttl">진행 2 : 운전자금</span><span class="sum"><b>신용보증기금</b> · <span class="pct">30%</span></span><span class="chev" style="margin-left:auto">▼</span></div></div>
+    </div>
+    <p class="note"><b>제목줄</b>: 펼치면 「기관 · 상품」을 제목에서 바로 고칩니다. 기관은 지금처럼 예전 이름이 떠서 고를 수 있습니다(진행 3).<br>
+    <b>순서</b>: 승인·수납(돈이 나온 건만) → 메모 → 할 일 → 진행률·현황.<br>
+    <b>접힌 카드</b>는 지금과 같습니다.<br>
+    칸 두 개(한 줄)가 줄어 폰에서 약 50px 짧아집니다.</p>
+  </div>
+</div>
+</body></html>
