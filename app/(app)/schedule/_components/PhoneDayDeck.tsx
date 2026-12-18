@@ -135,8 +135,8 @@ export default function PhoneDayDeck({ days, todayISO, now, sel, onSel, onCross,
       if (acc * d < 0) acc = 0; // 방향을 바꾸면 바로 반대로
       acc += d;
       while (Math.abs(acc) >= WHEEL_STEP) {
-        const dir = acc > 0 ? 1 : -1;
-        acc -= dir * WHEEL_STEP;
+        const dir = acc < 0 ? 1 : -1; // 손가락과 같은 방향 — 트랙패드로 아래로 쓸면 미래
+        acc += dir * WHEEL_STEP;
         const next = selRef.current + dir;
         if (next < 0 || next > 6) { acc = 0; crossRef.current(dir); break; }
         goRef.current(next);
@@ -153,12 +153,12 @@ export default function PhoneDayDeck({ days, todayISO, now, sel, onSel, onCross,
     const d = drag.current;
     if (!d || !fits) return;
     const dy = y - d.y0;
-    const want = d.sel0 + Math.trunc(-dy / DRAG_STEP);
+    const want = d.sel0 + Math.trunc(dy / DRAG_STEP); // 아래로 끌면 미래(2026-12-18 belie)
     const next = Math.max(0, Math.min(6, want));
     go(next);
-    const rest = -dy - (next - d.sel0) * DRAG_STEP; // 다음 칸까지 남은 거리(넘친 끝은 그대로)
+    const rest = dy - (next - d.sel0) * DRAG_STEP; // 다음 칸까지 남은 거리(넘친 끝은 그대로)
     const cur = secRefs.current[next];
-    if (cur && !reduced()) cur.style.translate = `0 ${Math.max(-24, Math.min(24, -rest * 0.3))}px`;
+    if (cur && !reduced()) cur.style.translate = `0 ${Math.max(-24, Math.min(24, rest * 0.3))}px`;
     setArm(want < 0 && rest < -SWIPE / 2 ? "up" : want > 6 && rest > SWIPE / 2 ? "dn" : null);
   };
   const dragEnd = () => {

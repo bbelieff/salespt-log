@@ -32,19 +32,19 @@ describe("PhoneDayDeck 피커 휠", () => {
   it("한 번 끄는 동안 끈 만큼 하루씩 넘어가고, 되돌리면 돌아온다", () => {
     act(() => root.render(h(Harness, { start: 2 })));
     touch("touchstart", 400);
-    touch("touchmove", 350); // 50px 위로 → 하루
-    touch("touchmove", 300); // 100px → 이틀
-    touch("touchmove", 350); // 되돌림 → 하루
-    touch("touchend", 350);
+    touch("touchmove", 450); // 50px 아래로 → 다음 날
+    touch("touchmove", 500); // 100px → 이틀 뒤
+    touch("touchmove", 450); // 되돌림 → 하루
+    touch("touchend", 450);
     expect(seen).toEqual([3, 4, 3]);
     expect(onCross).not.toHaveBeenCalled();
   });
 
-  it("월요일에서 더 아래로 끌고 놓으면 지난주로 한 번만", () => {
+  it("월요일에서 위로 끌고 놓으면 지난주로 한 번만", () => {
     act(() => root.render(h(Harness, { start: 0 })));
     touch("touchstart", 300);
-    touch("touchmove", 380);
-    touch("touchend", 380);
+    touch("touchmove", 220);
+    touch("touchend", 220);
     expect(seen).toEqual([]);
     expect(onCross).toHaveBeenCalledTimes(1);
     expect(onCross).toHaveBeenCalledWith(-1);
@@ -52,9 +52,9 @@ describe("PhoneDayDeck 피커 휠", () => {
 
   it("휠은 굴린 양만큼 하루씩(관성으로 많이 굴리면 여러 날)", () => {
     act(() => root.render(h(Harness, { start: 1 })));
-    act(() => { deck().dispatchEvent(new WheelEvent("wheel", { deltaY: 130, bubbles: true, cancelable: true })); });
+    act(() => { deck().dispatchEvent(new WheelEvent("wheel", { deltaY: -130, bubbles: true, cancelable: true })); });
     expect(seen).toEqual([2, 3]);
-    act(() => { deck().dispatchEvent(new WheelEvent("wheel", { deltaY: -60, bubbles: true, cancelable: true })); });
+    act(() => { deck().dispatchEvent(new WheelEvent("wheel", { deltaY: 60, bubbles: true, cancelable: true })); });
     expect(seen).toEqual([2, 3, 2]);
   });
 });
