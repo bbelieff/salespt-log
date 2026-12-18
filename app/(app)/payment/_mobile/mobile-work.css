@@ -689,3 +689,15 @@ body .desktop-shell .app-shell-main:has([data-mobile-work]){padding-bottom:0}
 @media(max-width:767px) and (prefers-reduced-motion:no-preference){
   .paymentStage [data-record-saved="repeat"]::after{content:"";pointer-events:none;position:absolute;inset:2px;border:2px solid #03b7bc;border-radius:50%;animation:motion-ring .44s both}
 }
+
+/* 로드맵·진행건 메모(2026-12-18) — PC 와 같은 칸. 로드맵은 업체 아래 노란 상자, 메모는 할 일 위. */
+:where(.paymentSpace) .phoneApp .caseNote{display:grid;gap:4px;margin:0 0 16px}
+:where(.paymentSpace) .phoneApp .caseNote label{margin:0;font-size:13px;font-weight:700;color:var(--heavy)}
+.paymentSpace .phoneApp .caseNote textarea,.paymentSpace .phoneApp .oneStep .caseNote textarea{min-height:46px;max-height:none;resize:none;overflow:hidden;font-size:16px;line-height:1.5;padding:10px 12px;border-radius:10px;white-space:pre-wrap}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap{margin:2px 16px 10px;padding:8px 10px 10px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap label{color:#92400e}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap textarea{background:#fff;border:1px solid #fcd34d}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap textarea:focus{border-color:#f59e0b;outline:none}
+:where(.paymentSpace) .phoneApp .caseNote small{font-size:12px;color:#63758d}
+:where(.paymentSpace) .phoneApp .caseNote small[role=alert]{color:#b32a23}
+:where(.paymentSpace) .phoneApp .caseNote small button{min-height:32px;text-decoration:underline;font-size:12px}
