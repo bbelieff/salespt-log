@@ -6,6 +6,7 @@ import { Time, CaseLabel } from "./RecordParts";
 import { ReadingContext } from "./RecordHistory";
 import { CompanyTitle, CompanyProfile } from "./CompanyPanel";
 import type { WorkspaceState } from "./useWorkspace";
+import { RoadmapNote, CaseMemo } from "./CaseNotes";
 
 export function RecordHome({ ui }: { ui: WorkspaceState }) {
   const {
@@ -58,6 +59,7 @@ export function RecordHome({ ui }: { ui: WorkspaceState }) {
                 more={pane === "record" ? () => setModal("actions") : null}
               />
             </div>
+            {pane === "record" && <RoadmapNote key={owner.id} cp={owner.cp} save={props.save} disabled={busy} />}
             {pane === "info" && <InfoSections book={book} companyId={work.companyId} main={body} />}
           </div>
           {pane === "record" && (
@@ -111,6 +113,9 @@ export function RecordHome({ ui }: { ui: WorkspaceState }) {
                 </div>
               )}
               {err && !sync.failure && !modal && !item && <p role="alert">{err}</p>}
+              {work.bank && !work.original.muted && (
+                <CaseMemo key={work.id} cp={owner.cp} slot={work.slot} save={props.save} disabled={busy} />
+              )}
               <ReadingContext work={work} current={item} lastDone={lastDone} journal={journal} memos={memos} busy={busy} />
               {props.loading ? (
                 <p role="status">할 일을 불러오는 중…</p>
