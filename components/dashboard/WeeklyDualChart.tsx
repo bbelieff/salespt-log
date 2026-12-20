@@ -3,6 +3,7 @@
  *
  * 기수 통계 창만큼 그린다 — 9기 이하·아레나 8주, 숫자 10기+ 12주(ADR-0032). points 길이를 그대로 쓴다.
  * 수료 후에는 서버가 보낸 최근 8주(이번 주 포함) 기록·날짜를 그린다.
+ * 상시형 조직(period.kind=org)은 고른 기간의 주 수만큼(분기 12칸) — 이번 주는 currentWeek 로 받는다(ADR-0046).
  *
  * SSOT: docs/design/components.md §9-6
  *
@@ -52,9 +53,11 @@ export default function WeeklyDualChart({ points, period, onRetry, currentWeek }
   // 열 때마다: 막대가 차례로 올라오고, 계약수 선이 왼쪽부터 그려지고, 점이 톡 나타난다(belie 2026-10-09).
   const play = usePlayOnOpen("weekly-trend");
   const recent = period?.kind === 'recent';
+  const org = period?.kind === 'org';
+  const range = recent || org ? period : undefined;
   const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
-  const title = recent ? '지난 8주간 추이' : '주차 추이';
-  const weeks = Math.max(STATS_WEEKS, points.length);
+  const title = recent ? '지난 8주간 추이' : org ? '주별 추이' : '주차 추이';
+  const weeks = org ? Math.max(1, points.length) : Math.max(STATS_WEEKS, points.length);
   const step = (X1 - X0) / weeks;
   const BAR_W = Math.min(24, step * 0.65);
   const xAt = (i: number) => X0 + step * (i + 0.5);
@@ -67,7 +70,7 @@ export default function WeeklyDualChart({ points, period, onRetry, currentWeek }
   const { current, isFuture } = weekSlots(data.length, recent, currentWeek);
   const shown = data.filter((_, i) => !isFuture(i));
   const contractSum = shown.reduce((sum, d) => sum + d.계약수, 0);
-  const summary = recent ? `지난 8주 계약 ${contractSum}건` : current >= 0 ? `${current + 1}주차까지 계약 ${contractSum}건` : `누적 계약 ${contractSum}건`;
+  const summary = recent ? `지난 8주 계약 ${contractSum}건` : org ? `계약 ${contractSum}건` : current >= 0 ? `${current + 1}주차까지 계약 ${contractSum}건` : `누적 계약 ${contractSum}건`;
 
   // 자동 스케일 (max 기준, 데이터 0이면 1로 fallback) — 아직 안 온 주는 값이 없으니 뺀다
   const actMax = Math.max(...shown.map((d) => d.활동량), 1);
@@ -91,7 +94,7 @@ export default function WeeklyDualChart({ points, period, onRetry, currentWeek }
       <div className="section-head mb-3 flex-wrap">
         <h2>{title}</h2>
         <span className="text-xs font-semibold tabular-nums text-slate-700" data-testid="weekly-trend-summary">{summary}</span>
-        {!recent && <span className="text-xs text-slate-600">코스 {weeks}주 기준</span>}
+        {!range && <span className="text-xs text-slate-600">코스 {weeks}주 기준</span>}
         <div className="ml-auto flex items-center gap-3 text-xs">
           <span className="flex items-center gap-1">
             <span className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-300" />
@@ -103,12 +106,12 @@ export default function WeeklyDualChart({ points, period, onRetry, currentWeek }
           </span>
         </div>
       </div>
-      {recent && <p className="mb-2 text-xs text-slate-600">{md(period.startISO)} ~ {md(period.endISO)} · 금~목 · 이번 주 포함</p>}
+      {range && <p className="mb-2 text-xs text-slate-600">{md(range.startISO)} ~ {md(range.endISO)} · 금~목{recent ? ' · 이번 주 포함' : ''}</p>}
 
       {/* chart-fill: 데스크탑에서만 카드의 남은 높이를 채운다(globals.css ④). 모바일 무변경. */}
-      {period?.status === 'unavailable' ? <div role="status" className="py-5 text-center text-sm text-slate-600"><p>최근 8주 기록을 불러오지 못했어요.</p>{onRetry && <button type="button" onClick={onRetry} className="mt-2 rounded-lg border border-slate-300 px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">다시 불러오기</button>}</div> : <>
+      {period?.status === 'unavailable' ? <div role="status" className="py-5 text-center text-sm text-slate-600"><p>{recent ? '최근 8주' : '이 기간'} 기록을 불러오지 못했어요.</p>{onRetry && <button type="button" onClick={onRetry} className="mt-2 rounded-lg border border-slate-300 px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">다시 불러오기</button>}</div> : <>
       <div className="chart-fill flex flex-1 items-center">
-      <svg role="img" viewBox="0 0 358 200" preserveAspectRatio="xMidYMid meet" className="weekly-trend-svg w-full" aria-label={recent ? `${title}, ${period.startISO}부터 ${period.endISO}까지` : `코스 ${weeks}주 주차 추이`}>
+      <svg role="img" viewBox="0 0 358 200" preserveAspectRatio="xMidYMid meet" className="weekly-trend-svg w-full" aria-label={range ? `${title}, ${range.startISO}부터 ${range.endISO}까지` : `코스 ${weeks}주 주차 추이`}>
         <title>{title}</title>
         <desc>{data.map((d, i) => `${d.startISO || `${d.주차}주`}${i === current ? '(이번 주)' : ''}: ${isFuture(i) ? '아직 안 옴' : `활동량 ${d.활동량}건, 계약 ${d.계약수}건`}`).join('; ')}</desc>
         {/* 가로 그리드 (활동량 50%, 100%) */}

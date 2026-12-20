@@ -40,7 +40,8 @@ describe("조직 라벨", () => {
     expect(brandForCohort("")).toBe("salespt");
     expect(cohortCategory("한빛영업(조직)")).toBe("조직");
     expect(cohortCategory("14")).toBe("수강생");
-    expect(isClaimableCohort("한빛영업(조직)")).toBe(true);
+    // 조직은 이름으로 연결하지 않는다 — 사람마다 한 번 쓰는 링크(/join)만(ADR-0046).
+    expect(isClaimableCohort("한빛영업(조직)")).toBe(false);
     expect(isClaimableCohort("한빛영업")).toBe(false);
     expect(isDbReadPilot("한빛영업(조직)")).toBe(true);
   });

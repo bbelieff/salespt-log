@@ -10,6 +10,7 @@
  * Impersonation (cookie `salespt_as`):
  *   - admin: 누구든 OK
  *   - trainer: 자기 담당 수강생만
+ *   - 조직 관리자: 「기록 보기」로 연 자기 조직원 한 사람만, 읽기만(쿠키 `salespt_org_view`, ADR-0046)
  *   - trainee: 불가
  */
 import { cookies, headers } from "next/headers";
@@ -20,6 +21,8 @@ import { isDevStubAuthed } from "@/auth/dev-stub";
 import { adminEmails } from "@/config";
 import { findUserByEmail, findTrainerByEmail, parseAssignedTrainers } from "@/repo/users";
 import { resolveOwnArenaIdentity } from "@/repo/users-arena";
+import { findOrgManagerByEmail } from "@/repo/db/org-manage";
+import { ORG_VIEW_COOKIE, ORG_VIEW_MAX_AGE } from "@/auth/org-view";
 import { canAccessManagedStudent } from "@/service/trainer-student-access";
 
 const AS_COOKIE = "salespt_as";
@@ -230,6 +233,7 @@ export async function canImpersonate(
 ): Promise<boolean> {
   if (sessionEmail.toLowerCase() === targetEmail.toLowerCase()) return true;
   if (isAdminEmail(sessionEmail)) return true;
+  if (operation === "read" && (await canOrgManagerView(sessionEmail, targetEmail))) return true;
   const session = await findTrainerByEmail(sessionEmail);
   if (!session || session.role !== "trainer" || session.status !== "active") return false;
   const target = await findUserByEmail(targetEmail, { fresh: true });
@@ -237,6 +241,52 @@ export async function canImpersonate(
   if (parseAssignedTrainers(target.assignedTrainer).includes(sessionEmail.toLowerCase())) return true;
   if (isAdminEmail(targetEmail) || (await findTrainerByEmail(targetEmail))) return false;
   return canAccessManagedStudent(sessionEmail, targetEmail, operation);
+}
+
+/** 「기록 보기」로 연 사람(보기 쿠키). 요청 밖이면 없음. */
+async function orgViewTarget(): Promise<string> {
+  try {
+    return ((await cookies()).get(ORG_VIEW_COOKIE)?.value ?? "").trim().toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 조직 관리자 보기 전용(ADR-0046) — 보기 쿠키가 가리키는 그 사람이고, 로그인한 본인이 그 사람 조직의
+ * 관리자일 때만(보관한 사람 기록도 본다). 쓰기 권한은 주지 않는다.
+ */
+async function canOrgManagerView(sessionEmail: string, targetEmail: string): Promise<boolean> {
+  const target = targetEmail.trim().toLowerCase();
+  if (!target || (await orgViewTarget()) !== target) return false;
+  const mgr = await findOrgManagerByEmail(sessionEmail);
+  if (!mgr) return false;
+  const row = await findUserByEmail(target, { fresh: true });
+  return !!row && row.cohort === mgr.label && row.role === "trainee";
+}
+
+/** 조직 관리자 「기록 보기」 시작·끝 — 대리 조회 쿠키와 보기 전용 표시 쿠키를 함께 건다. 권한은 호출부가 확인한다. */
+export async function setOrgView(target: string | null): Promise<void> {
+  const jar = await cookies();
+  if (!target) {
+    jar.delete(AS_COOKIE);
+    jar.delete(ORG_VIEW_COOKIE);
+    return;
+  }
+  const opts = {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: ORG_VIEW_MAX_AGE,
+  };
+  jar.set(AS_COOKIE, target.toLowerCase(), opts);
+  jar.set(ORG_VIEW_COOKIE, target.toLowerCase(), opts);
+}
+
+/** 보기 쿠키가 가리키는 사람 이메일("" = 보기 중 아님). 쿠키가 있는 동안은 쓰기가 막히므로 띠를 항상 보여 준다. */
+export async function currentOrgViewTarget(): Promise<string> {
+  return (await getSessionEmail()) ? orgViewTarget() : "";
 }
 
 /** 현재 작업 대상 — impersonation 적용. 미인증 시 throw. */

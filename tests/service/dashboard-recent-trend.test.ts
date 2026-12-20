@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContractPayment, Meeting } from "@/types";
 import { parseISO } from "@/util/week";
-import { buildRecentTrend, readRecentSheetTrend, readRecentTrendForSource, recentTrendPeriod, recentWindowStartISO, statsAnchorISO, unavailableRecentTrend } from "@/service/dashboard-recent-trend";
+import { buildRecentTrend, orgTrendPeriod, readRecentSheetTrend, readRecentTrendForSource, recentTrendPeriod, recentWindowStartISO, statsAnchorISO, unavailableRecentTrend } from "@/service/dashboard-recent-trend";
+import { courseWeeksForCohort, orgPeriodWindow, periodWeekCount } from "@/config/cohort-dates";
 
 const mocks = vi.hoisted(() => ({ readWeek: vi.fn(), readSalesRowsFromDb: vi.fn(), readMeetingsFromDb: vi.fn(), readContractsFromDb: vi.fn(), dbEnabled: vi.fn(), findByDateRange: vi.fn() }));
 vi.mock("@/repo/db/read-daily", async original => ({ ...await original<typeof import("@/repo/db/read-daily")>(), readMeetingsFromDb: mocks.readMeetingsFromDb, readContractsFromDb: mocks.readContractsFromDb }));
@@ -85,18 +86,53 @@ describe("graduated recent trend", () => {
   });
 });
 
-describe("상시형 조직의 통계 창 — 최근 8주(ADR-0045)", () => {
+describe("최근 8주 창(수료 뒤)", () => {
   it("최근 8주의 첫날은 이번 주(금~목) 금요일에서 7주 전 금요일", () => {
     expect(recentWindowStartISO("2026-11-10")).toBe("2026-09-18"); // 화 → 11/06 금 − 49일
     expect(recentWindowStartISO("2026-11-13")).toBe("2026-09-25"); // 금 당일이 새 주
   });
-  it("조직은 수료일이 없어도 늘 recent, 기수는 수료 전이면 없다", () => {
-    expect(recentTrendPeriod("2026-07-31", "", "합성영업(조직)", "2026-11-10")).toEqual({ kind: "recent", startISO: "2026-09-18", endISO: "2026-11-10", status: "available" });
+});
+
+// 합성 조직: 시작 금요일 2026-07-31 → 1분기 7/31~10/22, 2분기 10/23~2027-01-14.
+const ORG = "합성영업(조직)";
+describe("상시형 조직의 통계 기간 — 기본 이번 분기 12주, 고를 수 있다(ADR-0046)", () => {
+  it("조직은 수료일이 없어도 늘 기간이 있고 기본은 오늘이 든 분기, 기수는 수료 전이면 없다", () => {
+    expect(recentTrendPeriod("2026-07-31", "", ORG, "2026-11-10")).toEqual({
+      kind: "org", startISO: "2026-10-23", endISO: "2027-01-14", status: "available",
+      quarterNo: 2, currentQuarterNo: 2, orgStartISO: "2026-07-31",
+    });
     expect(recentTrendPeriod("2026-11-06", "2027-01-29", "15", "2026-11-10")).toBeUndefined();
   });
-  it("통계 기준일 — 조직은 최근 8주 첫날, 기수는 수강 시작일", () => {
-    expect(statsAnchorISO("합성영업(조직)", "2026-07-31", "2026-11-10")).toBe("2026-09-18");
+  it("통계 기준일 — 조직은 이번 분기 첫날, 기수는 수강 시작일", () => {
+    expect(statsAnchorISO(ORG, "2026-07-31", "2026-11-10")).toBe("2026-10-23");
+    expect(statsAnchorISO(ORG, "2026-07-31", "2026-10-22")).toBe("2026-07-31"); // 1분기 마지막 날
     expect(statsAnchorISO("15", "2026-11-06", "2026-11-10")).toBe("2026-11-06");
     expect(statsAnchorISO(undefined, "2026-11-06", "2026-11-10")).toBe("2026-11-06");
+  });
+  it("지난 분기·직접 설정을 고른다 — 아직 안 온 분기나 틀린 날짜는 이번 분기", () => {
+    expect(orgTrendPeriod("2026-07-31", "2026-11-10", { quarter: 1 })).toMatchObject({ startISO: "2026-07-31", endISO: "2026-10-22", quarterNo: 1 });
+    expect(orgTrendPeriod("2026-07-31", "2026-11-10", { quarter: 5 })).toMatchObject({ startISO: "2026-10-23", quarterNo: 2 });
+    expect(orgTrendPeriod("2026-07-31", "2026-11-10", { from: "2026-09-04", to: "2026-09-24" })).toMatchObject({ startISO: "2026-09-04", endISO: "2026-09-24", quarterNo: 0 });
+    expect(orgTrendPeriod("2026-07-31", "2026-11-10", { from: "2026-09-24", to: "2026-09-04" })).toMatchObject({ startISO: "2026-10-23", quarterNo: 2 });
+    expect(orgTrendPeriod("2026-07-31", "2026-11-10", { from: "2026-02-30", to: "2026-03-01" })).toMatchObject({ quarterNo: 2 });
+  });
+  it("기간 규칙은 조직 관리 화면과 같다 — 틀린 직접 설정은 이유를 돌려준다", () => {
+    expect(orgPeriodWindow("2026-07-31", "2026-11-10", { from: "2026-09-24", to: "2026-09-04" })).toEqual({ error: "시작일이 종료일보다 늦어요." });
+    expect(orgPeriodWindow("2026-07-31", "2026-11-10", { from: "2025-01-01", to: "2026-11-10" })).toEqual({ error: "기간은 1년까지 고를 수 있어요." });
+    expect(orgPeriodWindow("2026-07-31", "2026-11-10", { from: "2026-13-01", to: "2026-13-02" })).toEqual({ error: "날짜를 다시 골라 주세요." });
+  });
+  it("통계 창 주 수 — 조직은 분기 12주, 직접 설정은 그 길이(마지막 주는 덜 찰 수 있다)", () => {
+    expect(courseWeeksForCohort(ORG)).toBe(12);
+    expect(periodWeekCount("2026-10-23", "2027-01-14")).toBe(12);
+    expect(periodWeekCount("2026-09-04", "2026-09-24")).toBe(3);
+    expect(periodWeekCount("2026-09-04", "2026-09-05")).toBe(1);
+  });
+  it("조직 기간 추이는 기간 주 수만큼 칸을 만들고 기간 밖 기록은 빼며 이번 분기 뒤 주는 0", () => {
+    const p = orgTrendPeriod("2026-07-31", "2026-11-10")!;
+    const out = buildRecentTrend(p, [row("2026-10-22", 9, 0), row("2026-10-23", 4, 0), row("2026-11-06", 6, 0)], [meeting("2026-11-07")], []);
+    expect(out.weeklyTrend).toHaveLength(12);
+    expect(out.weeklyTrend[0]).toMatchObject({ startISO: "2026-10-23", 활동량: 4 }); // 10/22(1분기)는 빠진다
+    expect(out.weeklyTrend[2]).toMatchObject({ startISO: "2026-11-06", 계약수: 1 });
+    expect(out.weeklyTrend[11]).toMatchObject({ startISO: "2027-01-08", endISO: "2027-01-14", 활동량: 0, 계약수: 0 });
   });
 });

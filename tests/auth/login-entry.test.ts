@@ -19,6 +19,7 @@ vi.mock("@/components/auth/WebviewWarning", () => ({ default: () => null }));
 import HomePage from "@/app/page";
 import AppLayout from "@/app/(app)/layout";
 import LoginScene from "@/components/auth/LoginScene";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 import middleware from "@/middleware";
 
 describe("recruitment login entry", () => {
@@ -73,6 +74,8 @@ describe("recruitment login entry", () => {
     const visit = (children: React.ReactNode) => React.Children.forEach(children, (child) => {
       if (!React.isValidElement(child)) return;
       const node = child as Node;
+      // 로그인 단추는 조직 연결 화면과 같이 쓰는 GoogleSignInButton 으로 분리됐다 — 그 안까지 펼쳐 본다.
+      if (node.type === GoogleSignInButton) return visit(GoogleSignInButton(node.props as React.ComponentProps<typeof GoogleSignInButton>));
       if (node.type === "button") buttons.push(node);
       visit(node.props.children);
     });

@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import type { CohortStatus, CohortType } from "@/repo/cohorts";
 import CohortCreateModal from "./CohortCreateModal";
 import OrgCreateModal from "./OrgCreateModal";
-import { orgNameFromLabel } from "@/types";
+import { isOrgCohortLabel, orgNameFromLabel } from "@/types";
 import ArenaCreateModal from "./ArenaCreateModal";
 import CohortPendingRetryButton from "./CohortPendingRetryButton";
 import SeasonStartInput from "./SeasonStartInput";
@@ -154,6 +154,15 @@ export default function CohortMgmtPanel({
                       />
                     )}
                   </div>
+                  {/* 상시형 조직 — 조직 관리 화면(ADR-0046). 관리자 지정·해제는 거기서만. */}
+                  {!viewOnly && isOrgCohortLabel(c.label) && (
+                    <Link
+                      href={`/admin/org?org=${encodeURIComponent(c.label)}`}
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-800 hover:bg-blue-100"
+                    >
+                      조직 관리 →
+                    </Link>
+                  )}
                   {/* 보관 처리는 기능 스위치(ADMIN_FEATURES.cohortArchive)가 켜진 곳에서만 — 아래 「보관한 기수」의 활성화는 늘 있다. */}
                   {!viewOnly && ADMIN_FEATURES.cohortArchive && (
                     <button

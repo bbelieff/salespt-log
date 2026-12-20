@@ -131,6 +131,8 @@ export async function claimAccount(
   /** 관리자 이메일이면 true — 라우트가 판정해 넘긴다(서비스는 로그인 모듈을 부르지 않는다). */
   opts: { isAdmin?: boolean } = {},
 ): Promise<ClaimResult> {
+  // 상시형 조직은 「조직 이름 + 이름」으로 연결하지 않는다 — 사람마다 한 번 쓰는 연결 링크(/join)로만(ADR-0046).
+  if (isOrgCohortLabel(cohort)) throw new ClaimError("not_found");
   const existing = await findUserByEmail(email);
   // 보관(행 status=archived 또는 cohorts 탭 보관 기수)뿐이면 short-circuit 하지 않고
   // 신규 클레임 진행(아레나 재참가 합류 — rejoin §2). cohorts read 는 클레임 1회뿐이라
@@ -179,9 +181,8 @@ export async function claimAccount(
   // 그 spreadsheetId 재사용 (Drive 매칭 우회 — 시트 이름이 prep 패턴과
   // 달라도 추가 계정 OK). 신규는 Drive 검색 fallback.
   const existingSheetId = await findExistingSheetIdByCohortName(cohortTrim, name);
-  // 상시형 조직(ADR-0044)은 시트가 없다 — 관리자가 사전등록한 명단 행만 매칭, Drive 시트 검색 안 함.
   const spreadsheetId =
-    existingSheetId ?? (isOrgCohortLabel(cohortTrim) ? null : await findSheetByCohortName(cohortTrim, name));
+    existingSheetId ?? (await findSheetByCohortName(cohortTrim, name));
   if (!spreadsheetId) throw new ClaimError("not_found");
 
   // 가드: 이 시트가 이미 아레나(A\d+-) 행으로 등록돼 있으면, 숫자 기수로 클레임해도

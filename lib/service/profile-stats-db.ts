@@ -36,6 +36,25 @@ function inStatsWindow(dateISO: string, courseStart: Date, span: number): boolea
   return w >= 1 && w <= span;
 }
 
+/** 퍼널 세 숫자 — 날짜 조건(within)만 받아 센다. 8주 창·임의 기간이 같은 규칙을 쓴다. */
+function countFunnel(salesRows: DbSalesRow[], meetings: Meeting[], within: (dateISO: string) => boolean): TraineeFunnelStats {
+  let 미팅예정 = 0;
+  for (const r of salesRows) {
+    if (within(r.date)) 미팅예정 += r.meetingReservation;
+  }
+
+  let 미팅완료 = 0;
+  let 계약 = 0;
+  for (const m of meetings) {
+    if (CARRYOVER(m)) continue; // AO<>이월 (설치 수식과 동일)
+    if (!within(m.미팅날짜)) continue;
+    if (DONE(m.상태)) 미팅완료 += 1; // 상태∈{완료,계약}
+    if (m.상태 === "계약") 계약 += 1; // 상태="계약" — 계약여부(K) 아님, N열 수식 그대로
+  }
+
+  return { 미팅예정, 미팅완료, 계약 };
+}
+
 /**
  * 순수 함수 — DB 원본 행 → TraineeFunnelStats. 채널 구분 없이 8주 창 전체 합산
  * (시트 N/L 열도 채널별 셀을 8주×전 채널 통째로 합산하므로 채널 필터 불필요 — 실측 확인).
@@ -46,21 +65,17 @@ export function traineeFunnelStatsFromDbRows(
   courseStart: Date,
   span = STATS_WEEKS,
 ): TraineeFunnelStats {
-  let 미팅예정 = 0;
-  for (const r of salesRows) {
-    if (inStatsWindow(r.date, courseStart, span)) 미팅예정 += r.meetingReservation;
-  }
+  return countFunnel(salesRows, meetings, (d) => inStatsWindow(d, courseStart, span));
+}
 
-  let 미팅완료 = 0;
-  let 계약 = 0;
-  for (const m of meetings) {
-    if (CARRYOVER(m)) continue; // AO<>이월 (설치 수식과 동일)
-    if (!inStatsWindow(m.미팅날짜, courseStart, span)) continue;
-    if (DONE(m.상태)) 미팅완료 += 1; // 상태∈{완료,계약}
-    if (m.상태 === "계약") 계약 += 1; // 상태="계약" — 계약여부(K) 아님, N열 수식 그대로
-  }
-
-  return { 미팅예정, 미팅완료, 계약 };
+/** 임의 기간(양끝 포함, YYYY-MM-DD) — 조직 관리 화면의 분기·직접 설정(ADR-0046). 규칙은 위와 같다. */
+export function traineeFunnelStatsInRange(
+  salesRows: DbSalesRow[],
+  meetings: Meeting[],
+  fromISO: string,
+  toISO: string,
+): TraineeFunnelStats {
+  return countFunnel(salesRows, meetings, (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= fromISO && d <= toISO);
 }
 
 /**

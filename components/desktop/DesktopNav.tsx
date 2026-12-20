@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Bot, BookOpen, CalendarDays, ChevronRight, FileKey2, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Wrench, X } from "lucide-react";
+import { Bot, BookOpen, CalendarDays, ChevronRight, FileKey2, FileStack, FolderOpen, LayoutDashboard, MessagesSquare, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, ScanSearch, Shield, ShieldCheck, Target, Users, Wrench, X } from "lucide-react";
 import { NAV_STEPS } from "@/components/TabBar";
 import { useGuardedRouter } from "@/components/DirtyGuard";
 import { DRIVE_CONNECT_HREF, WORK_TOOL_GROUPS, feedbackDriveUrl, workToolGroupsFor, type WorkTool, type WorkToolGroupId, type WorkToolId } from "@/config/work-tools";
@@ -303,6 +303,16 @@ export default function DesktopNav() {
   // 관리자 항목 노출 — 서버가 준 값(useMe)으로만 판정. 클라이언트에서 이메일
   // 직접 판정 같은 임의 판단 금지. 둘 다 없으면 숨긴다(생략이 오판보다 낫다).
   const isAdmin = isAdminSession(me.data);
+  // 조직 관리자(captainOf = 조직 라벨, ADR-0046) — 맨 아래 「조직 관리」. 마스터 관리자는 관리자 › 기수 관리에서 들어간다.
+  const orgManager = !isAdmin && isOrgCohortLabel(me.data?.captainOf ?? "");
+  // 관리만 하는 관리자 — 영업 메뉴가 없고 「조직 관리」 하나만 맨 위에 둔다.
+  const manageOnly = orgManager && me.data?.orgManageOnly === true;
+  const orgLink = (
+    <SideLink href={"/org" as Route} active={pathname.startsWith("/org")} label="조직 관리" compact={compact}>
+      <Users className="h-5 w-5 shrink-0" aria-hidden="true" />
+      {!compact && "조직 관리"}
+    </SideLink>
+  );
   return (
     <>
     {open && <div aria-hidden="true" className="app-nav-scrim fixed inset-0 z-[60] bg-slate-900/40 pc:hidden" onClick={() => setMobileNavOpen(false)} />}
@@ -335,6 +345,7 @@ export default function DesktopNav() {
             <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
+        {manageOnly ? orgLink : <>
         <SideLink
           href={"/dashboard" as Route}
           active={pathname.startsWith("/dashboard")}
@@ -379,9 +390,13 @@ export default function DesktopNav() {
         ))}
         </div>
         <WorkTools pathname={pathname} compact={compact} />
+        </>}
       </div>
 
-      {/* 맨 아래 — 관리자 */}
+      {/* 맨 아래 — 관리자 / 조직 관리자 */}
+      {orgManager && !manageOnly && (
+        <div className={`mt-auto shrink-0 border-t border-slate-100 ${compact ? "p-2" : "p-3"}`}>{orgLink}</div>
+      )}
       {isAdmin && (
         <div className={`mt-auto shrink-0 border-t border-slate-100 ${compact ? "p-2" : "p-3"}`}>
           <SideLink
