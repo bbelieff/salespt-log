@@ -8,7 +8,7 @@
  */
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { orgDepartments, orgInviteGuide, type OrgManageView as View, type OrgMemberView, type OrgPeriodPick } from "@/types";
 import { openOrgMemberView, useOrgAction, useOrgManage } from "@/query/org-manage-hooks";
 import OrgMemberDialog from "./OrgMemberDialog";
@@ -125,8 +125,22 @@ function MemberRow({
   );
 }
 
-export default function OrgManageView({ org = "" }: { org?: string }) {
-  const [pick, setPick] = useState<OrgPeriodPick>({ quarter: 0 });
+export default function OrgManageView({
+  org = "",
+  pick: pickProp,
+  onPick,
+  tabs,
+}: {
+  org?: string;
+  /** 「현황」 탭과 같은 기간을 쓰도록 위(OrgHome)에서 넘긴다. 없으면 이 화면 혼자 이번 분기부터. */
+  pick?: OrgPeriodPick;
+  onPick?: (pick: OrgPeriodPick) => void;
+  /** 머리줄 오른쪽 「현황 | 사람 관리」 전환(OrgHome). */
+  tabs?: ReactNode;
+}) {
+  const [ownPick, setOwnPick] = useState<OrgPeriodPick>({ quarter: 0 });
+  const pick = pickProp ?? ownPick;
+  const setPick = onPick ?? setOwnPick;
   const q = useOrgManage(org, pick);
   const act = useOrgAction(org);
   const [open, setOpen] = useState<Open>(null);
@@ -201,6 +215,11 @@ export default function OrgManageView({ org = "" }: { org?: string }) {
             {archived.length > 0 ? ` · 보관 ${archived.length}명` : ""}
           </p>
         </div>
+        {tabs}
+      </div>
+
+      {/* 사람 관리 목록은 PC 넓은 화면에서도 읽기 좋은 폭(이전과 같은 2xl)으로. */}
+      <div className="flex max-w-2xl flex-col gap-4">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -219,7 +238,6 @@ export default function OrgManageView({ org = "" }: { org?: string }) {
             </button>
           )}
         </div>
-      </div>
 
       {notice && (
         <div role="status" className="whitespace-pre-line break-words rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
@@ -302,6 +320,8 @@ export default function OrgManageView({ org = "" }: { org?: string }) {
           </ul>
         )}
       </section>
+
+      </div>
 
       {open?.kind === "member" && member && (
         <OrgMemberDialog org={org} view={view} member={member} onClose={() => setOpen(null)} onDone={setNotice} />

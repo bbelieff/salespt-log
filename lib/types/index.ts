@@ -18,3 +18,4 @@ export * from "./first-steps"; // FirstStepsState · FirstStepsMemorySchema · F
 export * from "./schedule-notes"; // ScheduleIssue · ScheduleNotePut · ScheduleNotesView (일정 보드 메모·이슈)
 export * from "./org-cohort"; // 상시형 조직 라벨 「이름(조직)」·브랜드(ADR-0044)
 export * from "./org-manage"; // 조직 관리 화면 view·동작(3단계, ADR-0046)
+export * from "./org-dashboard"; // 조직 관리 「현황」 탭·기록 보기 띠 사람 목록(ADR-0046)

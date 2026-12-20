@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionEmail, isAdminEmail } from "@/auth/identity";
-import OrgManageView from "@/components/org/OrgManageView";
+import OrgHome from "@/components/org/OrgHome";
 import { isOrgCohortLabel } from "@/types";
 
 export const metadata = { title: "조직 관리" };
@@ -18,11 +18,11 @@ export default async function AdminOrgPage({ searchParams }: { searchParams?: Pr
   const org = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
   if (!isOrgCohortLabel(org)) redirect("/admin/cohorts");
   return (
-    <main className="mx-auto max-w-2xl px-4 py-5">
+    <main className="mx-auto max-w-2xl px-4 py-5 pc:max-w-6xl">
       <Link href="/admin/cohorts" className="mb-3 inline-flex min-h-11 items-center text-xs font-bold text-slate-500 hover:text-slate-800">
         ← 기수 관리
       </Link>
-      <OrgManageView org={org} />
+      <OrgHome org={org} />
     </main>
   );
 }

@@ -54,7 +54,8 @@ export class OrgManageError extends Error {
   }
 }
 
-interface Scope {
+/** 보는 사람이 다룰 수 있는 조직 — 현황 탭(org-dashboard)도 같은 판정을 쓴다. */
+export interface OrgScope {
   label: string;
   isAdmin: boolean;
   actor: string;
@@ -64,7 +65,7 @@ interface Scope {
 const DRIVE_WARNING = "명단은 바꿨어요. 드라이브 폴더는 옮기지 못했어요 — 운영폴더에서 직접 옮겨 주세요.";
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-async function resolveScope(viewer: OrgViewer, requested: string | undefined): Promise<Scope> {
+export async function resolveOrgScope(viewer: OrgViewer, requested: string | undefined): Promise<OrgScope> {
   const want = (requested ?? "").trim();
   if (viewer.isAdmin) {
     if (!isOrgCohortLabel(want)) throw new OrgManageError("bad_request", "조직을 골라 주세요.");
@@ -82,23 +83,23 @@ function validISO(iso: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
 }
 
-function resolvePeriod(orgStart: string, today: string, pick: OrgPeriodPick) {
+export function resolveOrgPeriod(orgStart: string, today: string, pick: OrgPeriodPick) {
   const w = orgPeriodWindow(orgStart, today, pick);
   if ("error" in w) throw new OrgManageError("bad_request", w.error);
   return { from: w.startISO, to: w.endISO, quarterNo: w.quarterNo, current: w.currentQuarterNo };
 }
 
 /** 조직을 시작한 금요일 = 가장 먼저 등록한 사람의 기준일. */
-function orgStartOf(rows: OrgMemberRow[], today: string): string {
+export function orgStartOf(rows: OrgMemberRow[], today: string): string {
   const starts = rows.map((r) => r.courseStartISO).filter(validISO).sort();
   return starts[0] ?? orgAnchorISO(today);
 }
 
-async function buildView(scope: Scope, viewer: OrgViewer, pick: OrgPeriodPick, today: string): Promise<OrgManageView> {
+async function buildView(scope: OrgScope, viewer: OrgViewer, pick: OrgPeriodPick, today: string): Promise<OrgManageView> {
   const rows = await listOrgMemberRows(scope.label);
   if (rows.length === 0) throw new OrgManageError("not_found", "없는 조직이에요.");
   const orgStart = orgStartOf(rows, today);
-  const period = resolvePeriod(orgStart, today, pick);
+  const period = resolveOrgPeriod(orgStart, today, pick);
   const raw = await readProfileStatsRowsFromDbBatch(rows.map((r) => r.memberKey));
   const managers = new Set(
     rows.filter((r) => r.captainOf === scope.label && r.status !== "archived").map((r) => r.memberKey),
@@ -146,7 +147,7 @@ export async function loadOrgManage(
   pick: OrgPeriodPick = { quarter: 0 },
   today = todayKST(),
 ): Promise<OrgManageView> {
-  const scope = await resolveScope(viewer, requestedLabel);
+  const scope = await resolveOrgScope(viewer, requestedLabel);
   return buildView(scope, viewer, pick, today);
 }
 
@@ -205,7 +206,7 @@ export async function applyOrgAction(
   const parsed = OrgAction.safeParse(body);
   if (!parsed.success) throw new OrgManageError("bad_request", "입력을 다시 확인해 주세요.");
   const a = parsed.data;
-  const scope = await resolveScope(viewer, requestedLabel);
+  const scope = await resolveOrgScope(viewer, requestedLabel);
   const { label } = scope;
   const orgName = orgNameFromLabel(label);
   const rows = await listOrgMemberRows(label);
@@ -332,7 +333,7 @@ export async function resolveOrgViewTarget(
   requestedLabel: string | undefined,
   key: string,
 ): Promise<{ email: string; name: string }> {
-  const scope = await resolveScope(viewer, requestedLabel);
+  const scope = await resolveOrgScope(viewer, requestedLabel);
   const m = (await listOrgMemberRows(scope.label)).find((r) => r.memberKey === key);
   if (!m) throw new OrgManageError("not_found", "명단에 없는 사람이에요.");
   if (!m.email) throw new OrgManageError("bad_request", "아직 연결하지 않은 사람이에요.");

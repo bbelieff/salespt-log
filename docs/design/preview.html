@@ -813,5 +813,16 @@
   </div>
   <p>공급처를 고른 뒤 기존 추가 버튼으로 저장합니다. 빈칸에만 반영됩니다.</p>
 </section>
+<section style="max-width:960px;margin:24px auto;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a">
+  <h2>조직 관리자 대시보드 · 현황 탭 (2026-12-20)</h2>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px">
+    <span style="padding:6px 12px;background:#0f172a;color:#fff;border-radius:8px;font-weight:700">현황</span><span style="padding:6px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px">사람 관리</span>
+    <span style="padding:6px 12px;background:#0f172a;color:#fff;border-radius:8px;font-weight:700">조직 전체 7</span><span style="padding:6px 12px;background:#fff;border:1px solid #94a3b8;border-radius:8px">내 담당 2</span><span style="padding:6px 12px;background:#fff;border:1px solid #94a3b8;border-radius:8px">⇅ 화면 순서</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(5,1fr) 1.2fr;gap:4px;margin-top:10px;text-align:center;font-size:12px">
+    <span style="background:#dbeafe;padding:10px 0;border-radius:6px">DB 유입<br><b style="font-size:18px">12,570</b></span><span style="background:#bfdbfe;padding:10px 0;border-radius:6px">컨택<br><b style="font-size:18px">10,010</b></span><span style="background:#bfdbfe;padding:10px 0;border-radius:6px">미팅 예정<br><b style="font-size:18px">1,293</b></span><span style="background:#93c5fd;padding:10px 0;border-radius:6px">미팅 완료<br><b style="font-size:18px">1,044</b></span><span style="background:#bbf7d0;padding:10px 0;border-radius:6px;color:#15803d">계약<br><b style="font-size:18px;color:#0f172a">133</b></span><span style="background:#f0fdf4;padding:10px 0;border-radius:6px;color:#15803d">매출<br><b style="font-size:18px;color:#0f172a">12.7억</b></span>
+  </div>
+  <p style="font-size:12px">숫자 뒤 배경 퍼널(blue-100→300, 계약 green) · 챙길 사람(빨강 사유) · 사람별 표(정렬·매출 막대 green-700) · 이번 주 미팅 7칸 · 주별 추이 · 채널별 · 부서별. PC 왼쪽 사람 목록(w-60), 폰은 맨 위 사람 칩. 실제 컴포넌트 합성 검증: <code>tests/browser/org-manage-server.mjs</code> → <code>?view=home</code> · <code>home&amp;empty=1</code> · <code>banner</code>.</p>
+</section>
 </body>
 </html>
