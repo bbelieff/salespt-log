@@ -14,6 +14,7 @@
  */
 "use client";
 
+import { patchInPlace, patchMeetingView, touchesContracts } from "./meeting-cache";
 import {
   useMutation,
   useQuery,
@@ -297,15 +298,33 @@ export function usePatchMeeting(opts?: SilentAutosaveOpt) {
         method: "PATCH",
         body: JSON.stringify(partial),
       }),
-    onSuccess: (_, { date, weekStart }) => {
+    // 저장 누르는 순간 화면부터 바꾼다(./meeting-cache) — 서버·다시 읽기를 기다리지 않게(2026-12-18).
+    onMutate: async ({ id, partial }) => {
+      if (!patchInPlace(partial)) return { snapshot: [] as Array<[readonly unknown[], unknown]> };
+      const keys = [["week"], ["day"], ["month"]];
+      await Promise.all(keys.map((queryKey) => qc.cancelQueries({ queryKey })));
+      const snapshot: Array<[readonly unknown[], unknown]> = [];
+      for (const queryKey of keys)
+        for (const [key, data] of qc.getQueriesData({ queryKey })) {
+          const next = patchMeetingView(data, id, partial);
+          if (next === data) continue;
+          snapshot.push([key, data]);
+          qc.setQueryData(key, next);
+        }
+      return { snapshot };
+    },
+    onError: (_e, _v, ctx) => {
+      for (const [key, data] of ctx?.snapshot ?? []) qc.setQueryData(key, data);
+    },
+    onSuccess: (_, { date, weekStart, partial }) => {
       track(EVENTS.MEETING_UPDATED);
       if (date) qc.invalidateQueries({ queryKey: dayKey(date) });
       if (weekStart) qc.invalidateQueries({ queryKey: weekKey(weekStart) });
-      // 2026-05-19 Phase 2: 계약→非계약 transition 시 02 row cascade →
-      // 수납탭(cpKey)·캘린더/대시보드(['month']) 캐시도 무효화.
-      invalidateMeetingDerived(qc);
-      // 콜지기소 미팅 업체명 변경 시 vendor-name 폴백 matched 재계산(KPI-④ 대칭).
-      qc.invalidateQueries({ queryKey: leadsPickerKey() });
+      qc.invalidateQueries({ queryKey: ["month"] });
+      qc.invalidateQueries({ queryKey: ["meeting-follow-ups"] });
+      // 계약 목록·발굴 피커는 그 칸이 바뀔 때만(계약 연결·수임비·메모·업체정보 / 업체명) — 메모·장소만 고치면 다시 읽지 않는다.
+      if (touchesContracts(partial)) qc.invalidateQueries({ queryKey: cpKey() });
+      if ("업체명" in partial || "상태" in partial) qc.invalidateQueries({ queryKey: leadsPickerKey() });
     },
   });
 }

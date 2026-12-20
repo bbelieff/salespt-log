@@ -199,8 +199,12 @@ export function usePatchContractPayment(options?: { silent?: boolean }) {
         method: "PATCH",
         body: JSON.stringify(data),
       }),
-    onSuccess: () => {
+    onSuccess: (_, { row, data }) => {
       track(EVENTS.CONTRACT_PAYMENT_UPDATED);
+      // 방금 보낸 행을 목록에 바로 넣고(전체 다시 읽기 0.1~1.4초를 기다리지 않게), 다시 읽기는 뒤에서(2026-12-18).
+      qc.setQueryData<ListResponse>(cpKey(), (old) =>
+        old ? { ...old, rows: old.rows.map((r) => (r.row === row ? { ...r, ...data, row } : r)) } : old,
+      );
       qc.invalidateQueries({ queryKey: cpKey() });
     },
   });

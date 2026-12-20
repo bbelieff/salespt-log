@@ -358,7 +358,7 @@ export default function PaymentPage() {
         />;
   if(!full && (editing || (phone && list.data?.linkedRecords!==false && !isPc && !focusPayment && !safeFocusTodoId && !list.isError && rows.length))) return <>
     <MobileWork taskError={allTodos.isError} retryTasks={()=>void allTodos.refetch()} onEditing={setEditing} companies={companyItems} todos={allTodos.data?.todos??[]} loading={list.isLoading||allTodos.isLoading} summary={summary}
-      save={async (record,opts)=>{if(!rows.some(r=>r.row===record.row && r.업체명===record.업체명 && r.계약일===record.계약일)) throw Error("changed");await handleSave(record,opts,!!opts?.quiet);await list.refetch()}}
+      save={async (record,opts)=>{if(!rows.some(r=>r.row===record.row && r.업체명===record.업체명 && r.계약일===record.계약일)) throw Error("changed");await handleSave(record,opts,!!opts?.quiet)}} /* 저장한 행은 목록 캐시에 바로 들어간다(usePatchContractPayment) — 전체 다시 읽기를 기다리지 않음(2026-12-18) */
       full={work=>{setEditing(false);showFull(true);window.scrollTo(0,0);if(work?.row){
         dispatch({type:"focusTarget",row:work.row,companyKey:work.contractKey});scrollToPaymentSlot(work.row,work.slot);
       }}}/>
