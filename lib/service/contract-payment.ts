@@ -65,10 +65,13 @@ export { isCarryoverContract } from "@/types";
  * (화면 에러 금지). 비파일럿 불변. */
 export async function loadContractPayments(
   email: string,
+  // Linked edits require a DB-backed view and idempotent task creation.
+  onSheetSource?: () => void,
 ): Promise<ContractPayment[]> {
   const user = await findUserByEmail(email);
   if (!user) throw new Error(`[contract-payment] 등록되지 않은 사용자: ${email}`);
   if (!usesDbStorage(user)) {
+    onSheetSource?.();
     return readAll(user.spreadsheetId);
   }
   // 최근 10분 안에 빈틈 없음을 확인했으면 시트 확인을 건너뛴다(presence-throttle — 시트 읽기 한도).
@@ -77,6 +80,7 @@ export async function loadContractPayments(
     try {
       return await readContractsFromDb(user.spreadsheetId);
     } catch (e) {
+      onSheetSource?.();
       Sentry.captureException(e, { tags: { where: "loadContractPayments-db-read" } });
       return readAll(user.spreadsheetId);
     }
@@ -86,6 +90,7 @@ export async function loadContractPayments(
     readFilledRowNumbers(user.spreadsheetId),
   ]);
   if (dbRes.status !== "fulfilled") {
+    onSheetSource?.();
     // DB read 실패 → 기존처럼 시트 전체 silent fallback(실패 시 그대로 throw, 기존과 동등)
     Sentry.captureException(dbRes.reason, {
       tags: { where: "loadContractPayments-db-read" },

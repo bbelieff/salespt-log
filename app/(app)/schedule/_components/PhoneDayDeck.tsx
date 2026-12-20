@@ -1,7 +1,7 @@
 "use client";
 /**
  * 폰 일정·계약 — 날짜 카드 7장 덱(2026-12-17 belie 목업 승인). 시안: docs/design/prototypes/schedule-phone-deck.html
- * 고른 날 한 장만 펼치고 나머지는 접힌 띠로 겹치지 않게 둔다. 위아래로 밀면(휠·손가락) 하루씩 넘어가고,
+ * 고른 날 한 장만 펼치고 나머지는 접힌 띠로 겹치지 않게 둔다. 위아래로 끌면(휠·손가락) 피커 휠처럼 끈 만큼 하루씩 넘어가고,
  * 월요일에서 더 올리면 지난주 일요일, 일요일에서 더 내리면 다음 주 월요일. 배치 계산은 ../_lib/phone-deck.ts.
  * 일정이 많아 펼친 카드가 화면을 넘는 날은 밀기를 끄고 화면 스크롤에 맡긴다(아래 미팅까지 손가락으로 내려 볼 수 있게).
  */
@@ -34,8 +34,10 @@ interface Props {
 }
 
 const PAD = 14;
-const LOCK_MS = 450;
 const SWIPE = 40;
+const DRAG_STEP = 44; // 손가락으로 이만큼 끌면 하루
+const WHEEL_STEP = 60; // 휠·트랙패드로 이만큼 굴리면 하루
+const CROSS_LOCK_MS = 600;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const Chev = ({ d }: { d: string }) => (
   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -95,53 +97,77 @@ export default function PhoneDayDeck({ days, todayISO, now, sel, onSel, onCross,
     deckRef.current?.animate([{ opacity: 0, transform: `translateY(${d * 24}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
   }, [firstDate]);
 
-  // 하루씩 넘기기 — 0.45초 잠금(한 번 밀기에 여러 날 넘어가지 않게).
-  const lock = useRef(0);
+  // 피커 휠(스냅) — 끄는 만큼 하루씩 바로 넘어가고, 되돌리면 돌아오며, 놓으면 그 날에 딱 멈춘다(2026-12-18 belie
+  // 「아이폰 알람 숫자처럼」). 주 넘기기(월요일 위·일요일 아래)만 0.6초에 한 번 — 휠 관성에 여러 주가 넘어가지 않게.
   const selRef = useRef(sel);
   selRef.current = sel;
-  const step = (dir: -1 | 1) => {
+  const crossLock = useRef(0);
+  const cross = (dir: -1 | 1) => {
     const t = performance.now();
-    if (t < lock.current) return;
-    lock.current = t + LOCK_MS;
-    const next = selRef.current + dir;
-    if (next < 0 || next > 6) { crossDir.current = dir; onCross(dir); return; }
-    onSel(next);
+    if (t < crossLock.current) return;
+    crossLock.current = t + CROSS_LOCK_MS;
+    crossDir.current = dir;
+    onCross(dir);
   };
-  const stepRef = useRef(step);
-  stepRef.current = step;
+  const go = (next: number) => {
+    if (next === selRef.current) return;
+    selRef.current = next;
+    onSel(next);
+    navigator.vibrate?.(6); // 지원하는 폰(안드로이드)에서 칸마다 톡
+  };
+  const crossRef = useRef(cross);
+  crossRef.current = cross;
+  const goRef = useRef(go);
+  goRef.current = go;
   const fits = layout?.fits ?? true;
   const fitsRef = useRef(fits);
   fitsRef.current = fits;
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck) return;
+    let acc = 0, idle = 0;
     const onWheel = (e: WheelEvent) => {
       if (!e.deltaY || !fitsRef.current) return;
       e.preventDefault();
-      if (Math.abs(e.deltaY) > 4) stepRef.current(e.deltaY > 0 ? 1 : -1);
+      clearTimeout(idle);
+      idle = window.setTimeout(() => { acc = 0; }, 180);
+      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY; // 줄 단위 휠은 px 로
+      if (acc * d < 0) acc = 0; // 방향을 바꾸면 바로 반대로
+      acc += d;
+      while (Math.abs(acc) >= WHEEL_STEP) {
+        const dir = acc < 0 ? 1 : -1; // 손가락과 같은 방향 — 트랙패드로 아래로 쓸면 미래
+        acc += dir * WHEEL_STEP;
+        const next = selRef.current + dir;
+        if (next < 0 || next > 6) { acc = 0; crossRef.current(dir); break; }
+        goRef.current(next);
+      }
     };
     deck.addEventListener("wheel", onWheel, { passive: false });
-    return () => deck.removeEventListener("wheel", onWheel);
+    return () => { deck.removeEventListener("wheel", onWheel); clearTimeout(idle); };
   }, []);
 
-  // 손가락을 따라 펼친 카드가 끌려오고, 넘어갈 날 띠가 파랗게 켜진다. 놓으면 이동.
-  const y0 = useRef<number | null>(null);
-  const targetOf = (dir: -1 | 1): number | "up" | "dn" => { const t = sel + dir; return t < 0 ? "up" : t > 6 ? "dn" : t; };
+  // 손가락: 끈 거리 DRAG_STEP 마다 하루. 남은 거리만큼 펼친 카드가 살짝 따라오고(놓으면 제자리 = 스냅),
+  // 월요일 위·일요일 아래로 더 끌면 「지난주」·「다음 주」 띠가 켜지고 놓으면 넘어간다.
+  const drag = useRef<{ y0: number; sel0: number } | null>(null);
   const dragTo = (y: number) => {
-    if (y0.current === null || !fits) return;
-    const dy = y - y0.current;
-    const cur = secRefs.current[sel];
-    if (cur && !reduced()) cur.style.translate = `0 ${Math.max(-28, Math.min(28, dy * 0.35))}px`;
-    setArm(Math.abs(dy) > SWIPE ? targetOf(dy < 0 ? 1 : -1) : null);
+    const d = drag.current;
+    if (!d || !fits) return;
+    const dy = y - d.y0;
+    const want = d.sel0 + Math.trunc(dy / DRAG_STEP); // 아래로 끌면 미래(2026-12-18 belie)
+    const next = Math.max(0, Math.min(6, want));
+    go(next);
+    const rest = dy - (next - d.sel0) * DRAG_STEP; // 다음 칸까지 남은 거리(넘친 끝은 그대로)
+    const cur = secRefs.current[next];
+    if (cur && !reduced()) cur.style.translate = `0 ${Math.max(-24, Math.min(24, rest * 0.3))}px`;
+    setArm(want < 0 && rest < -SWIPE / 2 ? "up" : want > 6 && rest > SWIPE / 2 ? "dn" : null);
   };
-  const dragEnd = (y: number) => {
-    if (y0.current === null || !fits) { y0.current = null; return; }
-    const dy = y - y0.current;
-    y0.current = null;
-    const cur = secRefs.current[sel];
-    if (cur) cur.style.translate = "";
+  const dragEnd = () => {
+    const d = drag.current;
+    drag.current = null;
+    secRefs.current.forEach((el) => { if (el) el.style.translate = ""; });
+    const a = arm;
     setArm(null);
-    if (Math.abs(dy) > SWIPE) step(dy < 0 ? 1 : -1);
+    if (d && fits && a) cross(a === "up" ? -1 : 1);
   };
 
   const L = layout;
@@ -149,10 +175,10 @@ export default function PhoneDayDeck({ days, todayISO, now, sel, onSel, onCross,
   return (
     <div ref={deckRef} className={`relative mx-3 overflow-hidden ${fits ? "touch-none" : "touch-pan-y"} transition-opacity duration-200 ${dim ? "opacity-60" : ""}`}
       style={{ height: L?.height ?? 7 * 35 + 120, visibility: L ? "visible" : "hidden" }}
-      onTouchStart={(e) => { y0.current = e.touches[0]?.clientY ?? null; }}
+      onTouchStart={(e) => { const t = e.touches[0]; drag.current = t ? { y0: t.clientY, sel0: sel } : null; }}
       onTouchMove={(e) => { const t = e.touches[0]; if (t) dragTo(t.clientY); }}
-      onTouchEnd={(e) => { const t = e.changedTouches[0]; if (t) dragEnd(t.clientY); }}
-      onTouchCancel={() => { y0.current = null; const cur = secRefs.current[sel]; if (cur) cur.style.translate = ""; setArm(null); }}>
+      onTouchEnd={dragEnd}
+      onTouchCancel={dragEnd}>
       <button type="button" onClick={() => { crossDir.current = -1; onCross(-1); }} tabIndex={sel === 0 ? 0 : -1} aria-hidden={sel !== 0}
         className={`deck-move absolute inset-x-3 top-0 flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] text-xs text-slate-600 ${arm === "up" ? "border-solid border-blue-700 bg-indigo-100" : "border-dashed border-slate-400"} ${sel === 0 ? "opacity-100" : "pointer-events-none opacity-0"}`}
         style={{ height: bar, transform: `translateY(${L?.prevY ?? 0}px)` }}>

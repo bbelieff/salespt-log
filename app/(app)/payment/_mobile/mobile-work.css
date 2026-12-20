@@ -1,0 +1,703 @@
+:where(.paymentSpace) .phoneApp{--blue:var(--ui-accent-strong,#1d4ed8);--muted:#576b84;--ink:#162a46;--quiet:#f5f8fc;--line:#e2e9f2;--p:19px;--green:#067356;display:flex;flex-direction:column;color:var(--ink);background:#f0f5fc;margin:auto;height:100%;height:100dvh;width:100%;max-width:440px;overflow:hidden;overflow-wrap:anywhere;box-shadow:0 10px 42px #2035531c;font-size:14px;letter-spacing:-.022em;font-family:"Noto Sans KR","Malgun Gothic",sans-serif}
+:where(.paymentSpace) .phoneApp *{min-width:0}
+:where(.paymentSpace) .phoneApp :is(button,input,textarea,select){font:inherit;letter-spacing:inherit;touch-action:manipulation}
+:where(.paymentSpace) .phoneApp button{border:0;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:600;color:inherit;text-align:left;border-radius:8px;cursor:pointer;line-height:1.45;transition:background-color .12s}
+:where(.paymentSpace) .phoneApp button:active{background:#e8efff}
+:where(.paymentSpace) .phoneApp button:disabled{cursor:default}
+:where(.paymentSpace) .phoneApp :focus-visible{outline:3px solid #6597ef;outline-offset:1px}
+:where(.paymentSpace) .phoneApp svg{width:17px;height:17px;flex:none;stroke-width:1.9}
+:where(.paymentSpace) .phoneApp h1,:where(.paymentSpace) .phoneApp h2,:where(.paymentSpace) .phoneApp strong,:where(.paymentSpace) .phoneApp b,:where(.paymentSpace) .phoneApp label{font-weight:700;letter-spacing:-.03em}
+:where(.paymentSpace) .phoneApp h1{font-size:20px;line-height:1.45;color:#132948}
+:where(.paymentSpace) .phoneApp h2{font-size:16px}
+:where(.paymentSpace) .phoneApp small,:where(.paymentSpace) .phoneApp time,:where(.paymentSpace) .phoneApp .hint{font-size:12.5px;line-height:1.55;color:var(--muted)}
+:where(.paymentSpace) .phoneApp .row,:where(.paymentSpace) .navrow,:where(.paymentSpace) .due,:where(.paymentSpace) .search,:where(.paymentSpace) .steps,:where(.paymentSpace) .modes{display:flex;align-items:center;gap:8px}
+:where(.paymentSpace) .phoneApp .spread,:where(.paymentSpace) .navrow{justify-content:space-between}
+:where(.paymentSpace) .screen{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}
+:where(.paymentSpace) .phoneApp .recordBody{flex:auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d2ddec transparent;display:flex;flex-direction:column;outline:0!important;scroll-padding:14px}
+:where(.paymentSpace) .phoneApp .recordBody>*{flex:none}
+:where(.paymentSpace) .navrow{padding:1px 15px 0 10px;min-height:45px}
+:where(.paymentSpace) .navrow button{gap:4px;font-size:13px;color:#3c5371;padding-inline:4px;min-height:43px}
+:where(.paymentSpace) .navrow button:first-child svg{width:19px;height:19px}
+:where(.paymentSpace) .phoneApp .pct{flex:none;background:#fff;display:flex;flex-direction:column;align-items:flex-start;padding:7px 10px;gap:1px;min-width:74px;border:1px solid #d7e2f4;border-radius:12px}
+:where(.paymentSpace) .pct>span{font-size:11.5px;color:#4c6382}
+:where(.paymentSpace) .pct b{color:var(--blue);font-size:16px;display:flex;align-items:center;gap:6px}
+:where(.paymentSpace) .pct svg{height:15px;width:15px}
+:where(.paymentSpace) .phoneApp .surface{flex:1 0 auto;background:white;border-radius:20px 20px 0 0;padding:19px var(--p) max(18px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+:where(.paymentSpace) .phoneApp .home{padding-top:6px}
+:where(.paymentSpace) .phoneApp .inline{font-size:13px;color:var(--blue);gap:4px;font-weight:650}
+:where(.paymentSpace) .todo+.todo{border-top:1px solid #e5ebf4}
+:where(.paymentSpace) .todo{position:relative}
+:where(.paymentSpace) .due,:where(.paymentSpace) .draft{font-size:12.5px;color:#526984;font-weight:550;gap:5px;line-height:1.45;font-variant-numeric:tabular-nums}
+:where(.paymentSpace) .due svg{width:14px;height:14px;stroke-width:2.1}
+:where(.paymentSpace) .past{color:#b83e34}
+:where(.paymentSpace) .today{color:#204eb1}
+:where(.paymentSpace) .draft{color:#735119;white-space:nowrap}
+:where(.paymentSpace) .light svg{width:15px;height:15px}
+:where(.paymentSpace) .phoneApp .connect{margin-top:-10px;display:flex;margin-bottom:4px}
+:where(.paymentSpace) .phoneApp .light{color:#4f6480;font-size:12.5px;gap:4px;font-weight:550}
+:where(.paymentSpace) .trhead{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;gap:10px}
+:where(.paymentSpace) .mark{display:grid;place-items:center;width:22px;height:22px;background:#edf3fe;border-radius:50%;color:#295fb5}
+:where(.paymentSpace) .mark svg{width:14px;height:14px;stroke-width:2.35}
+:where(.paymentSpace) .mark.done{background:#dcf6ec;color:#087657}
+:where(.paymentSpace) .mini{height:22px}
+:where(.paymentSpace) .mini b{color:#365a8f;font-size:12px}
+:where(.paymentSpace) .done+div .mini b{color:var(--green)}
+:where(.paymentSpace) .mini time{font-size:12px}
+:where(.paymentSpace) .phoneApp .source{display:flex;text-align:left;justify-content:flex-start;align-items:center;font-size:15px;font-weight:670;min-height:34px;line-height:1.5}
+:where(.paymentSpace) .source svg{color:#71829a;width:15px}
+:where(.paymentSpace) .trbody{padding-left:32px;position:relative}
+:where(.paymentSpace) .trbody p{white-space:pre-wrap;font-size:13.5px;line-height:1.65;color:#475e7b}
+:where(.paymentSpace) .phoneApp .linked{display:flex;background:#f1f6ff;width:100%;padding:11px 11px;margin-top:11px;gap:8px;color:#254e9b;justify-content:flex-start;border-radius:10px;font-size:13px}
+:where(.paymentSpace) .linked>div{flex:1}
+:where(.paymentSpace) .linked small{display:block;font-size:12px;color:#4261a0;font-weight:550;margin-bottom:3px}
+:where(.paymentSpace) .linked b{font-size:14px;font-weight:650;line-height:1.55;color:#173b77}
+:where(.paymentSpace) .linked svg:last-child{width:15px}
+:where(.paymentSpace) .trbody .inline{padding-top:4px}
+:where(.paymentSpace) .blank{display:flex;flex-direction:column;align-items:center;gap:11px;padding:32px 0;font-size:14px;color:#546984}
+:where(.paymentSpace) .blank svg{width:28px;height:28px}
+:where(.paymentSpace) .phoneApp .where{font-size:13px;color:#49607c;padding:1px var(--p) 14px;line-height:1.55;word-break:keep-all}
+:where(.paymentSpace) .edit h1{margin-top:5px}
+:where(.paymentSpace) .phoneApp .context{font-size:12.5px;line-height:1.6;margin-top:5px;align-items:flex-start;padding-top:5px}
+:where(.paymentSpace) .context svg{margin-top:3px}
+:where(.paymentSpace) .modes{background:#f0f4fa;gap:3px;margin:16px 0 14px;padding:3px;border-radius:11px}
+:where(.paymentSpace) .modes button,:where(.paymentSpace) .steps button{flex:1;font-size:13px;color:#4e6581;min-height:40px;white-space:nowrap}
+:where(.paymentSpace) .modes button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 4px #0f2c5124}
+:where(.paymentSpace) .phoneApp label{display:block;font-size:14px;color:#233d60}
+:where(.paymentSpace) .phoneApp :is(input,textarea,select,.custom-date-wrapper){display:block;background:white;width:100%;border-radius:10px;border:1px solid #cbd7e6;padding:11px 12px;font-size:16px;font-weight:400;color:#192e48;line-height:1.5;min-height:46px;outline:none}
+:where(.paymentSpace) .phoneApp :is(input,textarea,select,.custom-date-wrapper):focus-visible{border-color:#3874d9;outline:2px solid #bcd5ff;outline-offset:0}
+:where(.paymentSpace) .phoneApp ::placeholder{color:#667893}
+:where(.paymentSpace) .phoneApp textarea{resize:vertical;min-height:74px;max-height:230px}
+:where(.paymentSpace) .steps button[aria-pressed=true]{background:#e7efff;color:#1849b9}
+:where(.paymentSpace) .planfields+.planfields{margin-top:12px;padding-top:10px;border-top:1px dashed #cbd9ed}
+:where(.paymentSpace) .planfields>label,:where(.paymentSpace) .edit>label,:where(.paymentSpace) .payment>label,:where(.paymentSpace) fieldset>label{margin:16px 0 6px}
+:where(.paymentSpace) .phoneApp .small{font-weight:550;font-size:12px;color:#536782}
+:where(.paymentSpace) .small svg{width:14px;height:14px}
+:where(.paymentSpace) .dates{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(112px,1fr);gap:7px;margin-top:8px}
+:where(.paymentSpace) .phoneApp .custom-date-wrapper{display:flex;justify-content:center;align-items:center;gap:6px;padding:8px;font-size:14px}
+:where(.paymentSpace) .phoneApp input[type=time]{appearance:none;text-align:center;padding:7px 6px;font-size:15px;min-height:46px}
+:where(.paymentSpace) .phoneApp .more{display:flex;width:100%;margin-top:13px;min-height:46px;border:1px dashed #adbfdf;color:#1e50ae;font-weight:600;background:#f8fbff;font-size:14px;border-radius:10px}
+:where(.paymentSpace) .phoneApp .discard{color:var(--muted);font-weight:500;display:flex;margin:10px auto 0;font-size:13px}
+:where(.paymentSpace) .base{flex:none;background:#fff;border-top:1px solid var(--line);padding:11px var(--p) max(12px,env(safe-area-inset-bottom));z-index:4}
+:where(.paymentSpace) .phoneApp .prime{display:flex;width:100%;background:var(--blue);color:white;min-height:49px;padding:10px;border-radius:11px;font-weight:650;justify-content:center;text-align:center;font-size:15px;gap:6px;letter-spacing:-.02em}
+:where(.paymentSpace) .phoneApp .prime:active{background:#163d9f}
+:where(.paymentSpace) .phoneApp .prime:disabled{background:#e2e8f2;color:#4b5e76}
+:where(.paymentSpace) .base p{display:flex;gap:7px;font-size:13px;color:#b33834;margin-bottom:8px}
+:where(.paymentSpace) .search{background:#fff;border-radius:11px;border:1px solid #d7e2ef;margin:0 var(--p) 14px;padding:0 12px;color:#657993}
+:where(.paymentSpace) .phoneApp .search input{border:0;padding:10px 0;outline:none}
+:where(.paymentSpace) .search:focus-within{outline:2px solid #5483db}
+:where(.paymentSpace) .journal .entries,:where(.paymentSpace) .saved .trace{margin-top:22px}
+:where(.paymentSpace) .entries .trace+.trace{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+:where(.paymentSpace) .sourceInfo{margin-top:12px;padding:13px 15px 3px;background:#edf4ff;border-radius:11px}
+:where(.paymentSpace) .sourceInfo>div{color:#426092;font-size:12px}
+:where(.paymentSpace) .sourceInfo>b{display:block;margin-top:4px;font-size:15px}
+:where(.paymentSpace) .phoneApp .saved .where{padding:4px 0 0}
+:where(.paymentSpace) .saved>.row:first-child svg{width:26px;height:26px;color:var(--green)}
+:where(.paymentSpace) .savedBtns{margin-top:14px;border-top:1px solid var(--line);padding:3px 0 8px}
+:where(.paymentSpace) .prior{margin:6px 0 13px;font-size:14px;color:#4a6480;white-space:pre-wrap}
+:where(.paymentSpace) .stage .hint{margin-top:9px}
+:where(.paymentSpace) .steps{gap:4px;margin:16px 0}
+:where(.paymentSpace) .steps button{font-size:13px;min-height:44px;border:1px solid #d3ddea}
+:where(.paymentSpace) .steps button[aria-pressed=true]{border-color:#85a7eb}
+:where(.paymentSpace) .phoneApp .sheet{margin:auto;background:#fff;width:min(370px,calc(100% - 24px));max-height:90dvh;color:#1c324e;border:1px solid var(--line);border-radius:18px;padding:17px 19px 21px;box-shadow:0 16px 44px #162b5326}
+:where(.paymentSpace) .sheet::backdrop{background:#11274466}
+:where(.paymentSpace) .sheet .square{width:40px}
+:where(.paymentSpace) .sheet h2{font-size:17px}
+:where(.paymentSpace) .sheet p,:where(.paymentSpace) .sheet textarea,:where(.paymentSpace) .sheet select{margin:10px 0}
+:where(.paymentSpace) .sheet p{font-size:13px;line-height:1.65;color:#475f7c}
+:where(.paymentSpace) .sheet .prime{margin-top:14px}
+@media(max-width:355px){:where(.paymentSpace) .phoneApp{--p:14px}
+:where(.paymentSpace) .phoneApp .custom-date-wrapper{font-size:12.5px;padding:5px}
+:where(.paymentSpace) .steps button{font-size:12px}
+:where(.paymentSpace) .phoneApp .due{font-size:12px}
+:where(.paymentSpace) .phoneApp h1{font-size:18px}
+:where(.paymentSpace) .trhead{gap:6px}
+:where(.paymentSpace) .trbody{padding-left:28px}}
+@media(max-height:640px){:where(.paymentSpace) .navrow{min-height:39px}
+:where(.paymentSpace) .navrow button{min-height:39px}
+:where(.paymentSpace) .phoneApp .base{padding-block:7px}}
+@media(max-height:465px){:where(.paymentSpace) .phoneApp .base{padding-block:4px}
+:where(.paymentSpace) .phoneApp .prime{min-height:41px}}
+@media(hover:hover){:where(.paymentSpace) .phoneApp button:hover:not(:disabled){color:#174bad;background:#eff5ff}
+:where(.paymentSpace) .phoneApp button.prime:hover:not(:disabled){color:#fff;background:#1942af}}
+@media(prefers-reduced-motion:reduce){:where(.paymentSpace) .phoneApp button{transition:none}}
+:where(.paymentSpace) .phoneApp .thread{padding:12px 0 8px}
+:where(.paymentSpace) .thread+.thread{border-top:1px solid var(--line)}
+:where(.paymentSpace) .phoneApp .stepTitle{display:flex;width:100%;align-items:flex-start;justify-content:flex-start;gap:10px;font-size:15px;position:relative;z-index:1}
+:where(.paymentSpace) .stepTitle>.spot{width:21px;height:21px;display:grid;place-items:center;background:#e7efff;color:var(--blue);border-radius:50%;flex:none;margin-top:1px;outline:3px solid #fff}
+:where(.paymentSpace) .stepTitle .spot svg{width:13px;height:13px;stroke-width:2.2}
+:where(.paymentSpace) .stepTitle .isDone{background:#dcf6ec;color:var(--green)}
+:where(.paymentSpace) .stepTitle>.lineText{flex:1}
+:where(.paymentSpace) .stepTitle>svg{color:#7790ab;width:15px;margin-top:4px}
+:where(.paymentSpace) .lineText .stamp{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+:where(.paymentSpace) .stepResult{margin-left:31px;padding-top:3px}
+:where(.paymentSpace) .stepResult>div{font-size:13.5px;line-height:1.6;color:#3e5773;margin:3px 0 7px;white-space:pre-wrap}
+:where(.paymentSpace) .stepResult b{display:inline-block;margin-right:8px;color:#256456;font-size:12.5px}
+:where(.paymentSpace) .stepResult>small{display:block;margin:8px 0;font-weight:600}
+:where(.paymentSpace) .node{position:relative}
+:where(.paymentSpace) .node>.node{margin:13px 0 11px 21px}
+:where(.paymentSpace) .level2>.node{margin-left:0}
+:where(.paymentSpace) .node>.node:before{content:'';position:absolute;left:-11px;top:-13px;height:25px;width:16px;border:solid #c2d0e2;border-width:0 0 1.5px 1.5px;border-radius:0 0 0 7px}
+:where(.paymentSpace) .level2>.node:before{left:10px;height:12px;width:0}
+:where(.paymentSpace) .journal .modes{margin:13px 0 4px}
+:where(.paymentSpace) .byTask>.hint{margin-top:20px}
+:where(.paymentSpace) .phoneApp .context{display:flex;max-width:100%;text-wrap:pretty;word-break:keep-all;padding:6px 0 0}
+:where(.paymentSpace) .phoneApp .context span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+:where(.paymentSpace) .phoneApp .context svg{margin-top:3px}
+@media(max-width:350px){:where(.paymentSpace) .phoneApp .stepTitle{font-size:14px}
+:where(.paymentSpace) .node>.node{margin-left:14px}
+:where(.paymentSpace) .level2>.node{margin-left:0}
+:where(.paymentSpace) .phoneApp .linked{padding:10px 8px}}
+@media (hover:none){:where(.paymentSpace) .phoneApp .modes button,:where(.paymentSpace) .phoneApp .small,:where(.paymentSpace) .phoneApp .inline,:where(.paymentSpace) .phoneApp .light,:where(.paymentSpace) .phoneApp .steps button{min-height:44px}}
+/* PC 진행건 색을 상단에 한정하고 할 일의 시간, 결과, 다음 행동은 공통 색을 쓴다. */
+:where(.paymentSpace) .phoneApp [data-s="1"],:where(.paymentSpace) .phoneApp[data-s="1"]{--wash:var(--ui-emerald-50);--pale:var(--ui-emerald-100);--border:var(--ui-emerald-200);--accent:#047857;--heavy:var(--ui-emerald-800);--slotText:#285748}
+:where(.paymentSpace) .phoneApp [data-s="2"],:where(.paymentSpace) .phoneApp[data-s="2"]{--wash:#edf5ff;--pale:var(--ui-blue-100);--border:#bfd8fb;--accent:#1d56c0;--heavy:#154393;--slotText:#2e4d76}
+:where(.paymentSpace) .phoneApp [data-s="3"],:where(.paymentSpace) .phoneApp[data-s="3"]{--wash:var(--ui-violet-50);--pale:#e9defe;--border:#d9c8fb;--accent:var(--ui-violet-700);--heavy:#5922a4;--slotText:#52416f}
+:where(.paymentSpace) .phoneApp .screen{background:var(--wash)}
+:where(.paymentSpace) .phoneApp .at-list{background:#f2f6fb}
+:where(.paymentSpace) .phoneApp .navrow button{color:var(--slotText)}
+:where(.paymentSpace) .phoneApp .navrow button:last-child:not(:first-child){color:var(--heavy)}
+:where(.paymentSpace) .phoneApp .pct{padding:6px 11px;background:#ffffffc9;border-color:var(--border);border-radius:11px;min-width:79px}
+:where(.paymentSpace) .pct>span{color:var(--slotText)}
+:where(.paymentSpace) .pct b{color:var(--heavy);font-size:16px}
+:where(.paymentSpace) .num{display:inline-grid;place-items:center;vertical-align:middle;flex:none;font-size:12px;width:21px;height:21px;color:var(--heavy);border-radius:50%;background:var(--pale);font-weight:750;letter-spacing:0}
+:where(.paymentSpace) [aria-pressed=true]>.num{background:#fff;color:var(--heavy)}
+:where(.paymentSpace) .phoneApp .surface{border-top:1px solid var(--border);border-radius:18px 18px 0 0}
+:where(.paymentSpace) .due{color:#566c85;gap:6px;line-height:1.4;font-size:12px}
+:where(.paymentSpace) .due b{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:3px 7px;font-size:11.5px;letter-spacing:0;font-weight:700;color:var(--ui-amber-800);background:#fff1c4}
+:where(.paymentSpace) .due time{font-size:12px;font-weight:500;color:#536780}
+:where(.paymentSpace) .past b{color:#ae252b;background:#ffeaeb}
+:where(.paymentSpace) .past time{color:#a92e31}
+:where(.paymentSpace) .soon b{color:#805011;background:#fff6da}
+:where(.paymentSpace) .due b svg{width:13px;height:13px}
+:where(.paymentSpace) .draft{font-size:11.5px;letter-spacing:-.04em;color:#69449a;background:var(--ui-violet-50);padding:3px 5px;border-radius:5px}
+:where(.paymentSpace) .trbody .noteText{line-height:1.66;color:#344e67}
+:where(.paymentSpace) .trbody .noteText b{color:#066246;font-size:12px;background:#def6ec;padding:3px 6px;border-radius:5px;display:inline-block;margin-right:6px}
+:where(.paymentSpace) .phoneApp .linked{background:var(--ui-blue-40);color:#1c58be;padding:10px 11px;gap:7px;margin-top:9px;position:relative}
+:where(.paymentSpace) .phoneApp .linked small{color:#1d50a3;font-weight:600}
+:where(.paymentSpace) .linked b{color:#124193}
+:where(.paymentSpace) .edit .row+.context{background:none}
+:where(.paymentSpace) .phoneApp .edit #resultText:focus{outline:2px solid #8db1fb}
+:where(.paymentSpace) .phoneApp .edit .discard{margin-top:15px}
+:where(.paymentSpace) .stepResult>div{background:#f1faf6;border-radius:8px;padding:8px 10px}
+:where(.paymentSpace) .stepResult>div b{color:#11614e}
+:where(.paymentSpace) .node>.node:before{border-color:#99b7dd}
+@media(max-width:375px){
+:where(.paymentSpace) .phoneApp .due{gap:4px}
+:where(.paymentSpace) .phoneApp .due time{font-size:11.5px}
+}
+@media(max-width:350px){
+:where(.paymentSpace) .phoneApp .where{font-size:12px}
+:where(.paymentSpace) .phoneApp .dates input{font-size:14px}
+:where(.paymentSpace) .phoneApp .due b{padding-inline:5px}
+}
+
+:where(.paymentSpace) .phoneApp .sheet h2{word-break:keep-all;line-height:1.45}
+:where(.paymentSpace) .phoneApp .sheet .square{flex:none}
+:where(.paymentSpace) .stepResult>div.note,:where(.paymentSpace) .mark.note{background:#f2efff;color:#514092}
+:where(.paymentSpace) .stepResult>div.note b,:where(.paymentSpace) .mark.note+div .mini b{color:#594293}
+:where(.paymentSpace) .stepResult>div.move,:where(.paymentSpace) .mark.move{background:var(--ui-amber-50);color:#83460c}
+:where(.paymentSpace) .stepResult>div.move b,:where(.paymentSpace) .mark.move+div .mini b{color:#83460c}
+:where(.paymentSpace) .thread .node:not(.level2)>.node:has(~.node)::after{content:'';position:absolute;left:-11px;top:10px;bottom:-1px;border-left:1.5px solid #99b7dd}
+:where(.paymentSpace) .phoneApp .planfields button:focus-visible,:where(.paymentSpace) .phoneApp .caseTitle:focus-visible{outline-offset:-2px;outline-color:#143d86}
+:where(.paymentSpace) .phoneApp .planfields .custom-date-wrapper:focus-visible{outline-offset:1px}
+/* 업체 목록 */
+:where(.paymentSpace) .phoneApp .at-list{background:#f4f7fb}
+:where(.paymentSpace) .phoneApp .recordBody{padding-top:env(safe-area-inset-top)}
+:where(.paymentSpace) .indexTitle{display:flex;align-items:center;padding:13px 8px 11px 20px;gap:0}
+:where(.paymentSpace) .phoneApp .indexTitle h1{font-size:23px;letter-spacing:-.04em}
+:where(.paymentSpace) .indexTitle>span{margin:4px auto 0 11px;color:#5a6d86;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+:where(.paymentSpace) .phoneApp .indexTitle button,:where(.paymentSpace) .phoneApp .addCase{width:44px;min-height:44px;color:#3d516b;flex:none}
+:where(.paymentSpace) .indexTitle button svg{width:21px;height:21px}
+:where(.paymentSpace) .phoneApp .search{margin:0 15px 15px}
+:where(.paymentSpace) .phoneApp .search input:focus-visible{outline:none}
+:where(.paymentSpace) .companyList{padding:0 15px max(25px,env(safe-area-inset-bottom))}
+:where(.paymentSpace) .companyGroup{overflow:hidden;border-radius:15px;border:1px solid #d8e1ee;background:white}
+:where(.paymentSpace) .companyGroup+.companyGroup{margin-top:16px}
+:where(.paymentSpace) .companyHead{display:flex;align-items:center;gap:4px;background:#e2edff;border-bottom:1px solid #d8e4f5;padding:0 5px 0 16px}
+:where(.paymentSpace) .companyHead:has([aria-expanded=false]){border-color:transparent}
+:where(.paymentSpace) .companyHead h2{flex:1}
+:where(.paymentSpace) .phoneApp .foldCompany{width:100%;justify-content:flex-start;min-height:51px;gap:7px;padding:8px 0;word-break:keep-all;overflow-wrap:anywhere}
+:where(.paymentSpace) .foldCompany strong{color:#112f5c;font-size:17px}
+:where(.paymentSpace) .foldCompany span{flex:none;font-weight:500;font-size:13px;color:#425f85}
+:where(.paymentSpace) .foldCompany svg{color:#496388;width:15px;height:15px}
+:where(.paymentSpace) .phoneApp .companyHead .addCase{color:#254d89}
+:where(.paymentSpace) .addCase svg{width:20px;height:20px}
+:where(.paymentSpace) .phoneApp .caseLink{display:flex;width:100%;min-height:57px;justify-content:flex-start;gap:10px;position:relative;padding:11px 16px;border-radius:0}
+:where(.paymentSpace) .caseLink+.caseLink::before{content:"";position:absolute;left:48px;right:16px;top:0;height:1px;background:#e6ebf3}
+:where(.paymentSpace) .caseLink>.num{height:22px;width:22px;font-size:12px}
+:where(.paymentSpace) .caseLink>svg{color:#72839b;width:16px;height:16px}
+:where(.paymentSpace) .phoneApp .companyGroup button:focus-visible{outline-offset:-3px}
+:where(.paymentSpace) .phoneApp .noResults{display:grid;justify-items:center;margin-top:30px}
+:where(.paymentSpace) .noResults .blank{padding-bottom:5px}
+:where(.paymentSpace) .phoneApp .companyGroup button:active{background:#dae8fc}
+/* 한 번에 한 진행건 */
+:where(.paymentSpace) .phoneApp .at-home,:where(.paymentSpace) .phoneApp .at-history,:where(.paymentSpace) .phoneApp .at-memo,:where(.paymentSpace) .phoneApp .at-status,:where(.paymentSpace) .phoneApp .at-new,:where(.paymentSpace) .phoneApp .at-receipt,:where(.paymentSpace) .phoneApp .at-case{background:#f3f7fd}
+:where(.paymentSpace) .phoneApp .navrow{min-height:50px;padding:1px 14px 0 9px}
+:where(.paymentSpace) .phoneApp .navrow button,:where(.paymentSpace) .phoneApp .navrow button:last-child:not(:first-child){color:#375477;font-weight:550;min-height:44px}
+:where(.paymentSpace) .phoneApp .navrow button:last-child:not(:first-child){color:#1a51b0}
+:where(.paymentSpace) .companyScope{padding:6px var(--p) 13px}
+:where(.paymentSpace) .companyScope h1{font-size:22px;line-height:1.35;word-break:keep-all}
+:where(.paymentSpace) .currentCase,:where(.paymentSpace) .workPath,:where(.paymentSpace) .phoneApp .where{display:flex;align-items:center;gap:8px;word-break:keep-all;overflow-wrap:anywhere}
+:where(.paymentSpace) .currentCase{justify-content:space-between;margin-top:4px;min-height:44px}
+:where(.paymentSpace) .phoneApp .caseTitle{justify-content:flex-start;gap:5px;padding:4px 0;min-height:44px}
+:where(.paymentSpace) .caseTitle>svg{width:15px;color:#597492}
+:where(.paymentSpace) .workPath{font-size:14px;line-height:1.5;color:#344d68;font-weight:550;gap:7px}
+:where(.paymentSpace) .workPath .num{background:var(--accent);color:white;font-size:11.5px;width:20px;height:20px}
+:where(.paymentSpace) .phoneApp .switchCase{min-height:54px;display:flex;justify-content:space-between;text-align:left;width:100%;padding:8px}
+:where(.paymentSpace) .switchCase[aria-pressed=true]{background:#f1f5fc;color:#215abc}
+:where(.paymentSpace) .phoneApp .surface{border-color:#e0e8f2}
+:where(.paymentSpace) .phoneApp .where{flex-wrap:wrap;gap:5px 12px;font-size:15px;line-height:1.45;color:#152e51;padding:4px var(--p) 16px}
+:where(.paymentSpace) .where .workPath{font-size:13px;font-weight:500}
+:where(.paymentSpace) .phoneApp .where .num{width:19px;height:19px}
+:where(.paymentSpace) .phoneApp .saved .where{padding:6px 0 0;margin-top:6px}
+:where(.paymentSpace) .phoneApp .saved .trace{margin-top:15px}
+:where(.paymentSpace) .newCaseTitle{display:flex;align-items:center;gap:8px}
+:where(.paymentSpace) .phoneApp .edit .row+h1{margin-top:6px}
+:where(.paymentSpace) .phoneApp .sheet .more{min-height:46px}
+:where(.paymentSpace) .phoneApp .draft{color:#6e5319}
+@media(max-width:360px){
+ :where(.paymentSpace) .companyList{padding-inline:11px}
+ :where(.paymentSpace) .phoneApp .search{margin-inline:11px}
+ :where(.paymentSpace) .indexTitle{padding-left:15px}
+ :where(.paymentSpace) .phoneApp .indexTitle h1{font-size:21px}
+ :where(.paymentSpace) .indexTitle>span{font-size:12.5px;margin-left:9px}
+ :where(.paymentSpace) .companyHead{padding-left:13px}
+ :where(.paymentSpace) .phoneApp .caseLink{padding-inline:13px;gap:8px}
+ :where(.paymentSpace) .caseLink+.caseLink::before{left:43px}
+ :where(.paymentSpace) .phoneApp .where{gap:5px 9px}
+}
+
+/* 현재 업무에서 다음 업무로 */
+:where(.paymentSpace) .phoneApp .at-home .navrow button[aria-label="더보기"]{width:44px;color:#344c6c;padding:0}
+:where(.paymentSpace) .phoneApp .at-home .navrow button[aria-label="더보기"] svg{width:23px;height:23px}
+:where(.paymentSpace) .phoneApp .at-home .navrow{padding-right:8px}
+:where(.paymentSpace) .phoneApp .at-home .companyScope{padding-block:1px 10px}
+:where(.paymentSpace) .phoneApp .at-home .companyScope h1{font-size:21px}
+:where(.paymentSpace) .phoneApp .at-home .currentCase{margin-top:0}
+:where(.paymentSpace) .phoneApp .oneStep{padding-top:20px}
+:where(.paymentSpace) .oneStep fieldset{padding:0;margin:0;border:none}
+:where(.paymentSpace) .phoneApp .oneTitle{min-height:26px;margin-bottom:6px}
+:where(.paymentSpace) .phoneApp .oneTitle>span:first-child{color:var(--heavy);font-size:13px;font-weight:700}
+:where(.paymentSpace) .phoneApp .oneTitle .whenButton{margin-block:-8px;min-height:44px;padding-inline:4px}
+:where(.paymentSpace) .phoneApp .whenButton .due b{background:transparent;color:#607289;font-weight:500;font-size:13px;padding:0}
+:where(.paymentSpace) .phoneApp .whenButton .due time{font-size:13px;letter-spacing:0}
+:where(.paymentSpace) .phoneApp .whenButton .past b{color:#b32a23}
+:where(.paymentSpace) .phoneApp .nowTitle{font-size:20px;font-weight:700;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;margin:0 0 24px;letter-spacing:-.038em}
+:where(.paymentSpace) .phoneApp .oneStep label{margin:0 0 8px;font-size:14px;line-height:1.5}
+:where(.paymentSpace) .phoneApp .oneStep textarea{min-height:101px;resize:none}
+:where(.paymentSpace) .phoneApp .nextStep{margin-top:20px}
+:where(.paymentSpace) .nextStep label span{color:#667690;margin-left:3px;font-weight:400;font-size:12px}
+:where(.paymentSpace) .phoneApp .oneStep .nextStep input{min-height:49px}
+:where(.paymentSpace) .phoneApp .oneStep :is(textarea,input)::placeholder{color:#667990;font-size:15px}
+:where(.paymentSpace) .phoneApp .chooseDay{min-height:44px;margin-top:3px}
+:where(.paymentSpace) .phoneApp .oneNotice{margin:-5px 0 19px;display:flex;align-items:center;justify-content:space-between;gap:9px;border-radius:10px;padding:2px 10px 2px 12px;background:#edf9f5;color:#08654d;font-size:13px}
+:where(.paymentSpace) .oneNotice>span{display:flex;align-items:center;gap:6px;font-weight:600}
+:where(.paymentSpace) .phoneApp .oneNotice button{flex:none;text-decoration:underline;text-underline-offset:3px;min-height:44px;font-size:12.5px;font-weight:500}
+:where(.paymentSpace) .phoneApp .oneStep .idle{display:grid;justify-items:center;gap:10px;text-align:center;padding:40px 10px}
+:where(.paymentSpace) .phoneApp .idle>svg{width:30px;height:30px;color:#257861}
+:where(.paymentSpace) .phoneApp .idle .inline{min-height:44px;font-size:14px}
+:where(.paymentSpace) .phoneApp .actionMenu{margin-top:10px}
+:where(.paymentSpace) .phoneApp .actionMenu button{width:100%;justify-content:flex-start;gap:12px;min-height:50px;padding:0 10px;font-size:15px}
+:where(.paymentSpace) .phoneApp .actionMenu button>svg{color:#436081}
+:where(.paymentSpace) .phoneApp .actionMenu button:nth-child(3){border-top:1px solid var(--line);border-radius:0}
+:where(.paymentSpace) .phoneApp .actionMenu button>small{margin-left:auto}
+:where(.paymentSpace) .phoneApp .sheet p[role=alert]{color:#9f241a}
+@media(max-width:350px){:where(.paymentSpace) .phoneApp .oneStep :is(textarea,input)::placeholder{font-size:14px}
+:where(.paymentSpace) .phoneApp .oneNotice{font-size:12px}
+:where(.paymentSpace) .phoneApp .nowTitle{font-size:18px}}
+
+/* 이전 기록은 읽고, 현재 일만 입력한다. */
+:where(.paymentSpace) .progressRead{min-width:82px;flex:none;color:#50647e;font-size:12px;text-align:right;line-height:1.4;font-variant-numeric:tabular-nums}
+:where(.paymentSpace) .progressRead b{margin-left:3px;font-size:14px;color:var(--heavy)}
+:where(.paymentSpace) .progressLine{width:100%;height:4px;border-radius:3px;overflow:hidden;background:#dfe7f2;margin-top:5px}
+:where(.paymentSpace) .progressLine i{height:100%;display:block;background:var(--accent);border-radius:3px}
+:where(.paymentSpace) .phoneApp .contextHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:-11px;margin-bottom:4px}
+:where(.paymentSpace) .phoneApp .contextHead h2{font-size:13px;font-weight:600;color:#576c85}
+:where(.paymentSpace) .phoneApp .contextHead button{display:flex;min-height:44px;padding:0;color:#375d91;gap:2px;font-size:13px;font-weight:550}
+:where(.paymentSpace) .contextHead button svg,:where(.paymentSpace) .memoRead>svg{width:15px;height:15px}
+:where(.paymentSpace) .contextRead{--lineage:#cfdbeb}
+:where(.paymentSpace) .pastSteps{list-style:none;margin:0;padding:0}
+:where(.paymentSpace) .pastEvent{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;position:relative;padding-bottom:15px}
+:where(.paymentSpace) .pastEvent:not(:last-child):before,:where(.paymentSpace) .toCurrent .pastEvent:last-child:before{content:'';position:absolute;left:8px;top:20px;bottom:0;width:1px;background:var(--lineage)}
+:where(.paymentSpace) .pastEvent .eventMark{display:grid;place-items:center;width:17px;height:17px;margin-top:2px;border-radius:50%;color:#37698a;background:#e3edf8}
+:where(.paymentSpace) .pastEvent .eventMark svg{width:12px;height:12px;stroke-width:2.5}
+:where(.paymentSpace) .interim .eventMark{background:#f0ebff;color:#6c4ea5}
+:where(.paymentSpace) .interim .eventMark svg{width:11px;height:11px}
+:where(.paymentSpace) .eventLine{display:flex;align-items:baseline;gap:10px;justify-content:space-between;line-height:1.5}
+:where(.paymentSpace) .eventLine strong{font-size:14px;display:block;color:#344b69;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+:where(.paymentSpace) .phoneApp .eventLine time{font-variant-numeric:tabular-nums;font-size:12px;flex:none;color:#63758d}
+:where(.paymentSpace) .eventData p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:400;font-size:13.5px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;margin:3px 0 0;color:#506682;white-space:pre-line}
+:where(.paymentSpace) .oneStep .contextRead:has(.pastSteps)+fieldset .currentFocus{position:relative;padding-left:28px}
+:where(.paymentSpace) .oneStep .contextRead:has(.pastSteps)+fieldset .currentFocus:before{content:'';width:9px;height:9px;position:absolute;left:4px;top:9px;background:var(--accent);box-shadow:0 0 0 4px var(--pale);border-radius:50%}
+:where(.paymentSpace) .oneStep .contextRead:has(.pastSteps)+fieldset .currentFocus:after{content:'';position:absolute;left:8px;top:0;height:4px;width:1px;background:#cfdbeb}
+:where(.paymentSpace) .phoneApp .oneStep .currentFocus .nowTitle{margin-bottom:21px}
+:where(.paymentSpace) .phoneApp .oneStep .oneTitle{margin-bottom:2px}
+:where(.paymentSpace) .phoneApp .oneStep .oneNotice{margin-bottom:12px}
+:where(.paymentSpace) .phoneApp .memoRead{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;justify-content:flex-start;background:#f2f6fc;color:#435b79;font-weight:450;font-size:13px;margin-bottom:13px;padding:8px 10px;line-height:1.55;word-break:keep-all}
+:where(.paymentSpace) .memoRead>span:first-child{flex:none;font-weight:650;color:#365985}
+:where(.paymentSpace) .memoRead>span:nth-child(2){flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+:where(.paymentSpace) .phoneApp .paymentRead{display:flex;flex-wrap:wrap;gap:6px 16px;padding:0 0 14px;font-size:13px;font-variant-numeric:tabular-nums;color:#324e73}
+@media(max-height:750px){
+ :where(.paymentSpace) .phoneApp .at-home .navrow{min-height:44px}
+ :where(.paymentSpace) .phoneApp .at-home .currentCase{min-height:36px}
+ :where(.paymentSpace) .phoneApp .at-home .companyScope{padding-bottom:4px}
+ :where(.paymentSpace) .phoneApp .oneStep{padding-top:14px}
+ :where(.paymentSpace) .phoneApp .oneStep .currentFocus .nowTitle{margin-bottom:14px}
+ :where(.paymentSpace) .phoneApp .oneStep textarea{min-height:78px;height:81px}
+ :where(.paymentSpace) .phoneApp .nextStep{margin-top:15px}
+ :where(.paymentSpace) .phoneApp .contextHead{margin-bottom:0}
+ :where(.paymentSpace) .pastEvent{padding-bottom:11px}
+ :where(.paymentSpace) .eventData p{font-size:13px;line-height:1.5;margin-top:1px}
+}
+@media(max-height:635px){
+ :where(.paymentSpace) .pastEvent:not(:last-child){display:none}
+ :where(.paymentSpace) .phoneApp .oneStep .currentFocus .nowTitle{margin-bottom:11px}
+}
+
+@media(max-height:710px){
+ :where(.paymentSpace) .oneStep:has(.oneNotice,.memoRead,.paymentRead) .pastEvent:not(:last-child){display:none}
+}
+@media(max-height:550px){
+ :where(.paymentSpace) .oneStep .pastEvent p{-webkit-line-clamp:1}
+}
+
+/* Mobile company navigation. Keep the switcher available while entering a result. */
+:where(.paymentSpace) .phoneApp .at-home .recordBody{scroll-padding-top:56px}
+:where(.paymentSpace) .workTabs{display:flex;align-items:center;background:#e3eaf5;border-radius:12px;padding:3px}
+:where(.paymentSpace) .phoneApp .workTabs button{min-height:38px;min-width:85px;padding:0 14px;font-size:14px;line-height:1.3;color:#50637d;border-radius:9px;white-space:nowrap;font-weight:550}
+:where(.paymentSpace) .phoneApp .workTabs [aria-selected="true"]{background:white;color:#1549b6;box-shadow:0 1px 3px #29487826;font-weight:700}
+:where(.paymentSpace) .phoneApp .at-home .companyScope{padding-block:2px 8px}
+:where(.paymentSpace) .companyLine,:where(.paymentSpace) .companyArrows{display:flex;align-items:center}
+:where(.paymentSpace) .companyLine{justify-content:space-between;gap:12px}
+:where(.paymentSpace) .phoneApp .pickCompany{padding:0;text-align:left;font-size:inherit;min-height:44px;font-weight:700;line-height:1.35;letter-spacing:inherit;max-width:100%;gap:6px}
+:where(.paymentSpace) .companyLine h1,:where(.paymentSpace) .pickCompany>span{overflow-wrap:anywhere;word-break:keep-all}
+:where(.paymentSpace) .phoneApp .pickCompany[data-long=true]{font-size:clamp(17px,5.2vw,18px);line-height:1.42;padding-block:4px}
+:where(.paymentSpace) .pickCompany[data-long=true] span{text-wrap:balance;word-break:keep-all}
+:where(.paymentSpace) .pickCompany svg{color:#355782;width:18px;height:18px}
+:where(.paymentSpace) .companyArrows{flex:none}
+:where(.paymentSpace) .companyLine{margin-right:-10px}
+:where(.paymentSpace) .companyArrows::before{content:"";width:1px;height:16px;background:#cedaea;order:1}
+:where(.paymentSpace) .phoneApp .companyArrows button{min-width:44px;min-height:44px;color:#294b73}
+:where(.paymentSpace) .phoneApp .companyArrows button:last-child{order:2}
+:where(.paymentSpace) .companyArrows svg{width:20px;height:20px}
+:where(.paymentSpace) .phoneApp .companyDock{position:sticky;top:0;z-index:4;background:#f3f7fd}
+:where(.paymentSpace) .phoneApp .companyDock.compact{display:contents}
+:where(.paymentSpace) .phoneApp .companyDock:has(+.currentCase) .companyScope{padding-bottom:0}
+:where(.paymentSpace) .phoneApp .at-home .currentCase{gap:10px;min-height:44px;padding-inline:var(--p);margin-bottom:8px}
+:where(.paymentSpace) .phoneApp .at-home .progressRead{min-width:74px}
+:where(.paymentSpace) .phoneApp .companyProfile{padding-top:18px;font-variant-numeric:tabular-nums}
+:where(.paymentSpace) .companyProfile section+section{margin-top:13px;padding-top:13px;border-top:1px solid var(--line)}
+:where(.paymentSpace) .phoneApp .companyProfile h2{color:#223b60;font-size:16px;line-height:24px}
+:where(.paymentSpace) .companyProfile dl{margin-top:7px}
+:where(.paymentSpace) .companyProfile dl>div{display:grid;grid-template-columns:88px minmax(0,1fr);gap:6px;align-items:baseline;line-height:1.55;min-height:32px;padding:5px 0}
+:where(.paymentSpace) .companyProfile dt{color:#516681;font-size:14px}
+:where(.paymentSpace) .companyProfile dd{font-weight:550;font-size:15px;color:#182e4e;word-break:keep-all;overflow-wrap:anywhere}
+:where(.paymentSpace) .profileWork h2 span{margin-left:3px;color:#526986;font-size:13px;font-weight:550}
+:where(.paymentSpace) .phoneApp button.profileRow{min-height:67px;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 15px;gap:8px;justify-content:start;align-items:center;border-radius:0;padding:9px 0;word-break:keep-all}
+:where(.paymentSpace) .profileRow+.profileRow{border-top:1px solid #e8eef6}
+:where(.paymentSpace) .phoneApp .profileRow .workPath{font-size:14px;font-weight:650;color:var(--ink)}
+:where(.paymentSpace) .profileRow .caseNote{font-size:13px;display:block;font-weight:450;color:#4b6280;margin:4px 0 0 27px}
+:where(.paymentSpace) .caseNote b,:where(.paymentSpace) .hitCase b{color:#174bb0;font-size:12px;font-weight:650;margin-right:6px}
+:where(.paymentSpace) .profileRow .casePct{color:var(--heavy);font-size:14px}
+:where(.paymentSpace) .profileRow>svg{width:15px;color:#55708f}
+:where(.paymentSpace) .phoneApp dialog.companyMenu[open]{padding:10px 16px 14px;width:min(378px,calc(100vw - 24px));display:flex;flex-direction:column;max-height:min(620px,88dvh);overflow:hidden}
+:where(.paymentSpace) .companyMenu>.row{flex:none;margin:0 -7px 8px 1px}
+:where(.paymentSpace) .companyMenu .square{width:44px;height:44px}
+:where(.paymentSpace) .companyMenu::backdrop{background:rgba(15,33,59,.38)}
+:where(.paymentSpace) .companyQuery{display:flex;align-items:center;gap:9px;border:1px solid #c1d2e8;border-radius:11px;min-height:46px;padding:0 11px;color:#536b88;flex:none}
+:where(.paymentSpace) .companyQuery:focus-within{outline:2px solid #326bd8;outline-offset:1px}
+:where(.paymentSpace) .phoneApp .companyMenu .companyQuery input{min-height:44px;height:44px;flex:1;width:100%;padding:0;font-size:16px;color:#1b3556;outline:none;border:none;box-shadow:none;background:transparent;border-radius:0}
+:where(.paymentSpace) .phoneApp .companyQuery input::placeholder{font-size:14px;color:#5b6f88}
+:where(.paymentSpace) .phoneApp .companyQuery button{min-width:44px;min-height:44px;margin-right:-10px}
+:where(.paymentSpace) .companyHits{overflow:auto;overscroll-behavior:contain;margin-top:10px;scrollbar-width:thin}
+:where(.paymentSpace) .phoneApp .companyHit{width:100%;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:4px 10px;min-height:74px;padding:12px 10px;word-break:keep-all;border-radius:10px}
+:where(.paymentSpace) .phoneApp .companyHit:focus-visible{outline-offset:-3px}
+:where(.paymentSpace) .companyHit>svg{grid-column:2;grid-row:1/3;align-self:center;color:#55718f}
+:where(.paymentSpace) .companyHit[aria-current=true]{background:#eff5ff}
+:where(.paymentSpace) .companyHit[aria-current=true]>svg,:where(.paymentSpace) .companyHit[aria-current=true] strong{color:#174eb2}
+:where(.paymentSpace) .hitName{display:flex;gap:3px 8px;align-items:baseline;flex-wrap:wrap;font-size:13px;color:#536680;font-weight:450}
+:where(.paymentSpace) .hitName strong{font-size:16px;color:var(--ink)}
+:where(.paymentSpace) .hitName em{font-size:12px;color:#07684d;font-style:normal;font-weight:650}
+:where(.paymentSpace) .hitCase{font-size:13px;color:#49607d;font-weight:450}
+:where(.paymentSpace) .companyHits p{text-align:center;padding:30px 4px}
+@media(max-width:360px){
+ :where(.paymentSpace) .phoneApp .workTabs button{min-width:72px;padding-inline:9px}
+ :where(.paymentSpace) .companyProfile dl>div{grid-template-columns:77px minmax(0,1fr)}
+ :where(.paymentSpace) .phoneApp dialog.companyMenu[open]{padding-inline:12px}
+}
+@media(max-height:680px){
+ :where(.paymentSpace) .phoneApp .at-home .currentCase{margin-bottom:4px}
+ :where(.paymentSpace) .phoneApp .at-home .companyScope{padding-block:0 4px}
+}
+
+
+/* Shared contract fields in a mobile, section-at-a-time editor */
+:where(.paymentSpace) .phoneApp .companyDock:has(.infoNav) .companyScope{padding-bottom:2px}
+:where(.paymentSpace) .phoneApp .infoNav{display:flex;align-items:center;justify-content:space-between;padding:0 calc(var(--p) - 4px);background:white;border-top:1px solid #e1e9f4;border-bottom:1px solid #dce5f1;border-radius:17px 17px 0 0}
+:where(.paymentSpace) .phoneApp .infoNav button{position:relative;padding-inline:5px;color:#50637e;min-width:44px;min-height:46px;font-weight:550;font-size:14px;white-space:nowrap;border-radius:2px}
+:where(.paymentSpace) .phoneApp .infoNav button[aria-pressed=true]{color:#184ab7;font-weight:700}
+:where(.paymentSpace) .phoneApp .infoNav button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;height:3px;border-radius:3px;inset-inline:3px;background:#2056ce}
+:where(.paymentSpace) .phoneApp .workTabs button[data-editing=true]:after{content:"";width:6px;height:6px;background:#b96a0c;border-radius:50%;position:absolute;top:6px;right:5px}
+:where(.paymentSpace) .phoneApp .workTabs button{position:relative}
+:where(.paymentSpace) .phoneApp .at-home .surface.companyProfile{padding-top:0;border:0;border-radius:0}
+:where(.paymentSpace) .inlineInfo{padding-bottom:8px}
+:where(.paymentSpace) .sampleInfo{font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;line-height:1.45;padding:13px 0 14px;color:#586e87}
+:where(.paymentSpace) .sampleInfo b{font-weight:600;color:#985209;white-space:nowrap}
+:where(.paymentSpace) .companyProfile .profileWork{padding-top:16px;border-top:1px solid var(--line);margin:10px 0 0}
+:where(.paymentSpace) .phoneApp .ciGroup{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+:where(.paymentSpace) .ciGroup+.ciGroup{margin-top:16px;padding-top:18px;border-top:1px solid #e1e9f4}
+:where(.paymentSpace) .phoneApp .ciGroup>h2{margin-bottom:-5px;color:#1b4b93}
+:where(.paymentSpace) .infoRow{position:relative;min-width:0}
+:where(.paymentSpace) .infoRow:empty{display:none}
+:where(.paymentSpace) .phoneApp .inlineInfo label:not(.sr-only){font-size:14px;font-weight:600;line-height:20px;color:#293f60;word-break:keep-all}
+:where(.paymentSpace) .phoneApp .inlineInfo label:not(.sr-only)[for]{min-height:25px}
+:where(.paymentSpace) .phoneApp .inlineInfo input:not([type=checkbox]),:where(.paymentSpace) .phoneApp .inlineInfo textarea,:where(.paymentSpace) .phoneApp .inlineInfo select{
+ font-size:16px;font-weight:450;letter-spacing:-.025em;line-height:1.4;padding:10px 11px;min-height:46px;max-width:100%;color:#132e50;border:1px solid #c9d6e7;border-radius:9px;font-variant-numeric:tabular-nums;scroll-margin-block:8px
+}
+:where(.paymentSpace) .phoneApp .inlineInfo textarea{max-height:none;resize:none;min-height:70px}
+:where(.paymentSpace) .phoneApp .inlineInfo :is(input:not([type=checkbox]),textarea,select):focus{border-color:#2764cc;outline:2px solid #cfe0ff;outline-offset:0}
+:where(.paymentSpace) .phoneApp .inlineInfo input[readonly]{background:#eef3fa;color:#314e74;border-color:#e3eaf3}
+:where(.paymentSpace) .phoneApp .inlineInfo button[aria-label$="설명 보기"]{width:28px;height:30px;min-height:30px;color:#647994;margin:-6px 0 -1px -4px;border-radius:50%;font-size:11px;align-self:flex-start}
+:where(.paymentSpace) .inlineInfo button[aria-label$="설명 보기"]>span{border-color:#afc0d7}
+:where(.paymentSpace) .inlineInfo .grid{column-gap:12px;row-gap:13px}
+:where(.paymentSpace) .inlineInfo .company-biz-row-grid{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);align-items:end;gap:16px 12px}
+:where(.paymentSpace) .phoneApp .inlineInfo .company-biz-row-grid>:nth-child(1){order:0;grid-column:auto;grid-row:auto}
+:where(.paymentSpace) .phoneApp .inlineInfo .company-biz-row-grid>:nth-child(2){order:0;grid-column:auto;grid-row:auto}
+:where(.paymentSpace) .phoneApp .inlineInfo .company-biz-row-grid>:nth-child(3){order:0;grid-column:1/-1;grid-row:auto}
+:where(.paymentSpace) .inlineInfo .kind-row .grid>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+:where(.paymentSpace) .inlineInfo .kind-row .grid>.grid>:first-child{grid-column:1/-1}
+:where(.paymentSpace) .inlineInfo .kind-ownership .grid+.grid{margin-top:16px}
+:where(.paymentSpace) .inlineInfo .kind-ownership input.pr-10{padding-right:40px!important}
+:where(.paymentSpace) .inlineInfo .kind-money input.pr-12{padding-right:55px!important}
+:where(.paymentSpace) .inlineInfo .relative>span[aria-hidden=true]{color:#576d89}
+:where(.paymentSpace) .inlineInfo .text-slate-400,:where(.paymentSpace) .inlineInfo .text-slate-500{color:#556880}
+:where(.paymentSpace) .phoneApp .infoRow .copyInfo{position:absolute;z-index:1;right:1px;bottom:1px;width:42px;height:44px;font-size:11px;color:#285891;padding:0 2px}
+:where(.paymentSpace) .phoneApp .infoRow:has(.copyInfo) :is(#ci-연락처통신사,#ci-이메일,#ci-사업자등록번호){padding-right:43px}
+:where(.paymentSpace) .phoneApp .infoRow[data-copy="이메일"] .copyInfo{bottom:auto;top:27px}
+:where(.paymentSpace) .inlineInfo .kind-pair:has(#ci-연락처통신사) .grid>.grid{grid-template-columns:1fr}
+:where(.paymentSpace) .inlineInfo .kind-pair .grid>.grid:has(#ci-연락처통신사)>div{grid-column:auto}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-pair .grid>.grid:has(#ci-주민등록번호){grid-template-columns: minmax(0, .85fr) minmax(0,1.15fr)}
+:where(.paymentSpace) .inlineInfo input.text-right{text-align:right}
+:where(.paymentSpace) .phoneApp .inlineInfo [data-sales-totals]{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;column-gap:10px;background:#f2f6fd}
+:where(.paymentSpace) .inlineInfo .kind-sales>div>div:first-child{min-height:24px}
+:where(.paymentSpace) .inlineInfo .kind-sales div:first-child>div>span{font-weight:600;font-size:14px}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table{display:grid;grid-template-columns:54px repeat(3,minmax(0,1fr));gap:10px 6px;align-items:start;font-variant-numeric:tabular-nums}
+:where(.paymentSpace) .inlineInfo .kind-sales table :is(colgroup,col,thead th.sr-only){display:none}
+:where(.paymentSpace) .inlineInfo .kind-sales table :is(thead,tbody,tr){display:contents}
+:where(.paymentSpace) .inlineInfo .kind-sales table thead th:not(.sr-only){grid-column:1;align-self:start;padding:0}
+:where(.paymentSpace) .inlineInfo .kind-sales table thead th>:first-child{height:19px}
+:where(.paymentSpace) .inlineInfo .kind-sales table th[data-sales-row="0"]{grid-row:2}
+:where(.paymentSpace) .inlineInfo .kind-sales table th[data-sales-row="1"]{grid-row:3}
+:where(.paymentSpace) .inlineInfo .kind-sales table th[data-sales-row="2"]{grid-row:4}
+:where(.paymentSpace) .inlineInfo .kind-sales table th[data-sales-row="3"]{grid-row:5}
+:where(.paymentSpace) .inlineInfo .kind-sales table tbody th{grid-row:1;font-size:13px;text-align:center;padding:2px 0;background:white}
+:where(.paymentSpace) .inlineInfo .kind-sales table td{background:white;padding:0!important}
+:where(.paymentSpace) .inlineInfo .kind-sales tbody tr:nth-child(1)>*{grid-column:2}
+:where(.paymentSpace) .inlineInfo .kind-sales tbody tr:nth-child(2)>*{grid-column:3}
+:where(.paymentSpace) .inlineInfo .kind-sales tbody tr:nth-child(3)>*{grid-column:4}
+:where(.paymentSpace) .inlineInfo .kind-sales table td[data-sales-cell="0"]{grid-row:2}
+:where(.paymentSpace) .inlineInfo .kind-sales table td[data-sales-cell="1"]{grid-row:3}
+:where(.paymentSpace) .inlineInfo .kind-sales table td[data-sales-cell="2"]{grid-row:4}
+:where(.paymentSpace) .inlineInfo .kind-sales table td[data-sales-cell="3"]{grid-row:5}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table input{padding:8px 4px;min-height:43px;letter-spacing:-.03em}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table [data-sales-line] input{color:#17468e;font-weight:600;background:#eef5ff;border-color:#d2e1f6}
+:where(.paymentSpace) .inlineInfo .kind-sales table p{font-size:12px;line-height:1.38;text-align:center;white-space:normal;word-break:keep-all}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table th input{font-size:15px;min-height:34px;text-align:center;padding:4px 1px}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table th p{font-size:14px;color:#384f6f}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table th button[aria-label$="설명 보기"]{height:22px;min-height:22px;margin:-3px 0 0 1px;width:20px}
+:where(.paymentSpace) .inlineInfo .kind-sales table+div{margin-top:16px}
+:where(.paymentSpace) .inlineInfo .kind-sales .grid{column-gap:7px}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales .grid input{padding-inline:6px}
+:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales .grid label:not(.sr-only){font-size:13px}
+:where(.paymentSpace) .inlineInfo .kind-sales .grid+.grid{margin-top:10px}
+:where(.paymentSpace) .phoneApp .inlineInfo .additionalFields{margin-top:-10px}
+:where(.paymentSpace) .phoneApp .additionalFields button{min-width:44px;min-height:42px;font-size:14px;color:#2456a5}
+:where(.paymentSpace) .phoneApp .additionalFields button:disabled{opacity:.55}
+:where(.paymentSpace) .additionalFields .addField{display:grid;grid-template-columns:1fr auto auto;gap:6px}
+:where(.paymentSpace) .additionalFields .addField span{grid-column:1/-1;color:#9b2c20}
+:where(.paymentSpace) .phoneApp .inlineInfo #grant-editor{padding:0;border:none;box-shadow:none;margin:0}
+:where(.paymentSpace) .phoneApp #grant-editor>div{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+:where(.paymentSpace) .phoneApp #grant-editor>div+div{margin-top:16px}
+:where(.paymentSpace) .phoneApp #grant-editor>div>span:first-child{font-size:14px;font-weight:650;color:#294266}
+:where(.paymentSpace) .phoneApp #grant-editor input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;flex:none;accent-color:#2558b1}
+:where(.paymentSpace) .phoneApp #grant-editor [aria-label="공고 특성"]{gap:6px}
+:where(.paymentSpace) .phoneApp #grant-editor [aria-pressed]{border:1px solid #d6e0ee;background:white;padding:7px 10px;font-size:13px;color:#3f5471;border-radius:10px}
+:where(.paymentSpace) .phoneApp #grant-editor [aria-pressed=true]{background:#e5efff;border-color:#86abe8;color:#124799}
+:where(.paymentSpace) .phoneApp .infoActions,:where(.paymentSpace) .phoneApp .infoSaved{display:flex;align-items:center;gap:10px;flex:none;background:#fff;border-top:1px solid #dbe5f2;padding:10px var(--p) max(11px,env(safe-area-inset-bottom));z-index:4}
+:where(.paymentSpace) .phoneApp .infoActions .light{padding:0 14px;min-height:47px;background:#eef3fa;color:#364f6f;flex:none;width:auto}
+:where(.paymentSpace) .phoneApp .infoActions .prime{min-height:47px;flex:1}
+:where(.paymentSpace) .phoneApp .infoSaved{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;background:#193a62;color:white;pointer-events:none;box-shadow:0 4px 14px #26334b20;border-radius:12px}
+@media(max-width:359px){
+ :where(.paymentSpace) .phoneApp .infoNav button{font-size:13px;padding-inline:3px}
+ :where(.paymentSpace) .inlineInfo .grid{column-gap:8px}
+ :where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table{grid-template-columns:48px repeat(3,minmax(0,1fr));gap:10px 4px}
+ :where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table td input:not(:focus),:where(.paymentSpace) .phoneApp .inlineInfo .kind-sales table td input[readonly]{font-size:14px;letter-spacing:-.035em;padding-inline:2px}
+ :where(.paymentSpace) .phoneApp .inlineInfo .kind-sales .grid label:not(.sr-only){font-size:12px}
+ :where(.paymentSpace) .phoneApp .inlineInfo .kind-sales .grid button[aria-label$="설명 보기"]{width:22px}
+ :where(.paymentSpace) .phoneApp .inlineInfo .kind-pair .grid>.grid:has(#ci-주민등록번호){grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)}
+ :where(.paymentSpace) .phoneApp .inlineInfo .kind-ownership input.pr-10{padding-right:32px!important}
+}
+@media(max-height:480px){:where(.paymentSpace) .phoneApp .infoActions{padding-block:5px}
+:where(.paymentSpace) .phoneApp .infoActions :is(.light,.prime){min-height:42px}}
+
+
+.paymentStage{height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#f1f5f9}
+.paymentStage>header,.paymentStage>.page-banner{flex:none}
+.paymentSpace{min-height:0;flex:1}
+.paymentStage .paymentLabel{white-space:nowrap}
+.paymentStage .workTabs{margin-left:auto;display:flex;align-items:center;border-radius:10px;background:#e2e8f0;padding:3px;gap:2px}
+.paymentStage .workTabs button{min-height:32px;position:relative;min-width:72px;padding:4px 10px;border-radius:7px;color:#475569;font-size:13px;font-weight:600;white-space:nowrap}
+.paymentStage .workTabs button[aria-selected=true]{background:var(--ui-accent-strong,#1d4ed8);color:white;font-weight:700;box-shadow:0 1px 2px #0f172a1c}
+.paymentStage .workTabs button[data-editing=true]:after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:#ea8b11}
+.paymentStage .workTabs button[data-editing=true][aria-selected=true]:after{background:#ffcf78}
+.paymentStage .workTabs button:focus-visible{outline:2px solid #234fa9;outline-offset:1px}
+.paymentSpace .phoneApp{--ink:#0f172a;--line:#e2e8f0;--p:14px;--muted:#64748b;--blue:#1d4ed8;--paper:#f1f5f9;max-width:none;height:100%;box-shadow:none;background:var(--paper);color:var(--ink);font-family:inherit;letter-spacing:normal;font-size:14px}
+.paymentSpace .phoneApp .screen,.paymentSpace .phoneApp .companyDock,.paymentSpace .phoneApp .companyScope{background:var(--paper)}
+.paymentSpace .phoneApp .recordBody{padding-top:0}
+.paymentSpace .phoneApp :is(h1,h2,h3,b,strong,label){letter-spacing:normal}
+.paymentSpace .phoneApp .recordBody:focus{outline:none}
+.paymentSpace .phoneApp .journalSearch{display:flex;align-items:center;height:46px;margin:12px 16px 3px;padding:0 12px;gap:8px;border:1px solid #d8e1eb;background:#fff;border-radius:12px;color:#64748b}
+.paymentSpace .phoneApp .journalSearch input{border:0;box-shadow:none;outline:none;flex:1;min-height:40px;padding:0;font-size:16px;color:#1e293b}
+.paymentSpace .journalSearch input::placeholder{font-size:13px}
+.paymentSpace .journalSearch:focus-within{outline:2px solid #2563eb;outline-offset:1px}
+.paymentSpace .phoneApp .journalSearch button{width:40px}
+.paymentSpace .phoneApp .indexTitle{display:flex;justify-content:space-between;margin:0;padding:0 10px 0 17px;min-height:44px}
+.paymentSpace .phoneApp .indexTitle h2{font-size:14px;color:#0f172a;font-weight:700}
+.paymentSpace .phoneApp .companyList{padding:1px 16px 92px}
+.paymentSpace .phoneApp .companyGroup{border:1px solid #cbd5e1;border-radius:15px}
+.paymentSpace .phoneApp .companyGroup+.companyGroup{margin-top:10px}
+.paymentSpace .phoneApp .companyHead{background:#e6f3f9;border-color:#d6e4ec;padding:0 4px 0 13px}
+.paymentSpace .phoneApp .companyHead .foldCompany{min-height:43px;padding:5px 0;gap:7px}
+.paymentSpace .phoneApp .companyHead :is(.foldCompany strong,.foldCompany span){color:#1e293b;font-size:16px;font-weight:700}
+.paymentSpace .phoneApp .companyHead .foldCompany span{margin-left:auto;font-size:12px;font-weight:600;color:#475569}
+.paymentSpace .phoneApp .foldCompany svg:first-child{height:19px;width:19px;color:#1d4ed8}
+.paymentSpace .phoneApp .companyHead .addCase{border-left:1px solid #d4e5ef;color:#2352a2;border-radius:0}
+.paymentSpace .phoneApp .caseLink{padding:8px 13px;gap:6px;min-height:63px}
+.paymentSpace .phoneApp .caseLink+.caseLink:before{left:13px;right:13px;background:#e2e8f0}
+.paymentSpace .caseSummary{flex:1;display:flex;flex-direction:column;gap:3px;word-break:keep-all;overflow-wrap:anywhere;font-size:13px;font-weight:500;color:#1e293b}
+.paymentSpace .caseSummary>span{display:flex;align-items:center;gap:6px}
+.paymentSpace .caseSummary .num{width:17px;height:17px;border-radius:50%;font-size:10.5px;color:var(--heavy);background:var(--pale)}
+.paymentSpace .caseSummary .caseTask{font-size:12px;line-height:1.55;font-weight:400;color:#55667c}
+.paymentSpace .caseTask svg{width:14px;height:14px;margin:0 2px 0 1px}
+.paymentSpace .diaryDue{flex:none;color:#1e40af;background:#eff6ff;font-size:11px;padding:4px 6px;border-radius:6px;font-weight:600}
+.paymentSpace .diaryDue.late{background:#fef2f2;color:#b91c1c}
+.paymentSpace .at-home .companyLine{gap:5px;margin:0 -8px;min-height:50px}
+.paymentSpace .companyLine h1{flex:1}
+.paymentSpace .phoneApp .companyLine .pickCompany{font-size:18px;color:#0f172a;font-weight:800;gap:4px}
+.paymentSpace .phoneApp .companyLine :is(.caseMore,.returnIndex){height:44px;min-width:42px;color:#475569;gap:1px;font-size:12px}
+.paymentSpace .phoneApp .companyLine .returnIndex{margin-right:8px}
+.paymentSpace .caseMore svg{height:19px;width:19px}
+.paymentSpace .phoneApp .at-home .companyScope{padding:1px 16px}
+.paymentSpace .phoneApp .companyArrows{margin:0}
+.paymentSpace .phoneApp .companyArrows button{color:#475569;min-width:40px}
+.paymentSpace .phoneApp .companyArrows svg{height:17px;width:17px}
+.paymentSpace .phoneApp .at-home .currentCase{padding-inline:16px;margin-top:-3px;min-height:39px;margin-bottom:8px}
+.paymentSpace .phoneApp .at-home .currentCase .caseTitle{min-height:40px}
+.paymentSpace .phoneApp .workPath{color:#334155;font-size:13px}
+.paymentSpace .phoneApp .surface,.paymentSpace .phoneApp .at-home .surface.companyProfile{margin:0 12px 12px;background:white;border:1px solid #e2e8f0;border-radius:14px;padding:14px;flex:0 0 auto;box-shadow:0 1px 2px #0f172a04}
+.paymentSpace .phoneApp .companyDock .infoNav{border-radius:0 0 14px 14px;background:white;border-bottom:1px solid #e2e8f0;margin-bottom:9px;padding-inline:14px}
+.paymentSpace .phoneApp .infoNav button{font-size:13px;min-height:42px;padding-inline:4px}
+.paymentSpace .phoneApp .at-home .surface.companyProfile{padding:0 13px 12px}
+.paymentSpace .sampleInfo{padding-block:10px;font-size:11px}
+.paymentSpace .phoneApp .ciGroup{gap:12px}
+.paymentSpace .phoneApp .inlineInfo label:not(.sr-only){font-size:13px;min-height:23px;font-weight:600;color:#1e293b}
+.paymentSpace .phoneApp .inlineInfo :is(input:not([type=checkbox]),textarea,select),.paymentSpace .phoneApp .surface :is(input:not([type=checkbox]),textarea,select){color:#0f172a;border-radius:8px;border-color:#cbd5e1}
+.paymentSpace .phoneApp .inlineInfo :is(input:not([type=checkbox]),textarea,select){padding:8px;min-height:43px}
+.paymentSpace .phoneApp .infoRow .copyInfo{height:41px;width:40px;min-height:41px;color:#475569}
+.paymentSpace .phoneApp .infoRow[data-copy="이메일"] .copyInfo{top:24px}
+.paymentSpace .phoneApp .inlineInfo input[readonly]{background:#f1f5f9}
+.paymentSpace .phoneApp .inlineInfo .kind-sales table td input{padding-inline:3px}
+.paymentSpace .phoneApp .inlineInfo .kind-sales table th input{padding-inline:1px}
+.paymentSpace .inlineInfo .grid{gap:10px}
+.paymentSpace .phoneApp .inlineInfo .company-biz-row-grid{gap:12px 9px}
+.paymentSpace .phoneApp .base,.paymentSpace .phoneApp .infoActions{padding:7px 16px max(12px,env(safe-area-inset-bottom));border:0;background:#f1f5f9}
+.paymentSpace .phoneApp .prime{font-size:15px;min-height:48px;border-radius:12px;background:#1d4ed8}
+.paymentSpace .phoneApp .prime:disabled{background:#acbada;color:#243349}
+.paymentSpace .phoneApp .oneStep .currentFocus .nowTitle{font-size:17px;line-height:1.45;font-weight:750;color:#0f172a;margin-bottom:16px}
+.paymentSpace .phoneApp .oneStep label{font-size:13px;font-weight:600;color:#1e293b}
+.paymentSpace .phoneApp .oneStep .eventData p{font-size:13px;color:#52647b}
+.paymentSpace .phoneApp .oneStep .eventLine strong{font-size:13px;color:#334155;font-weight:600}
+.paymentSpace .phoneApp .oneStep .contextHead{margin-top:-9px;margin-bottom:0}
+.paymentSpace .phoneApp .oneStep .oneTitle{font-size:12px}
+.paymentSpace .phoneApp .oneStep .nextStep{margin-top:14px}
+.paymentSpace .phoneApp .oneStep textarea{min-height:76px;height:82px;font-size:16px;padding:10px}
+.paymentSpace .phoneApp .oneStep input#nextTitle{min-height:44px;padding:9px 10px;font-size:16px}
+.paymentSpace .phoneApp .oneStep ::placeholder{font-size:14px;color:#64748b}
+@media(max-width:359px){
+ .paymentStage .workTabs button{min-width:65px;padding:3px 7px;font-size:12px}
+ .paymentStage .paymentLabel{font-size:13px;gap:3px}
+ .paymentSpace .phoneApp .companyLine .returnIndex span{display:none}
+ .paymentSpace .phoneApp .companyLine .returnIndex{margin:0;min-width:36px}
+ .paymentSpace .phoneApp .at-home .surface.companyProfile{margin-inline:8px;padding-inline:9px}
+ .paymentSpace .phoneApp .infoNav{padding-inline:7px}
+ .paymentSpace .phoneApp .infoNav button{font-size:12px}
+ .paymentSpace .phoneApp .inlineInfo .kind-sales table td input:not(:focus){font-size:13px;padding-inline:1px}
+}
+@media(max-height:510px){.paymentStage>header{display:none}.paymentStage>.page-banner{top:0}.paymentSpace .phoneApp .base,.paymentSpace .phoneApp .infoActions{padding-block:5px}}
+
+@media(max-height:718px){
+ .paymentSpace .phoneApp .oneStep .pastEvent:not(:last-child){display:none}
+ .paymentSpace .phoneApp .oneStep .currentFocus .nowTitle{margin-bottom:10px}
+ .paymentSpace .phoneApp .oneStep .nextStep{margin-top:10px}
+ .paymentSpace .phoneApp .oneStep{padding-block:10px}
+ .paymentSpace .phoneApp .oneStep .contextHead{margin-top:-6px}
+}
+@media(max-height:630px){
+ .paymentSpace .phoneApp .oneStep textarea{min-height:66px;height:69px}
+ .paymentSpace .phoneApp .oneStep .eventData p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+}
+.paymentSpace .phoneApp .companyLine .pickCompany[data-long=true]{font-size:16px;padding-block:6px}
+.paymentSpace .phoneApp .infoNav button[aria-pressed=true]{font-weight:700}
+.paymentSpace .phoneApp .infoNav button:focus-visible{outline-offset:-3px}
+.paymentSpace .phoneApp .at-home .companyDock.compact .companyScope{position:sticky;top:0;z-index:4}
+.paymentSpace .phoneApp .at-home .companyDock.compact .companyScope:has([data-long=true]){position:static}
+.paymentSpace .phoneApp .companyLine button:focus-visible{outline-offset:-2px}
+.paymentSpace .phoneApp .surface :is(input,textarea,select):focus-visible{border-color:#2563eb}
+
+/* Let a long branch name take the whole row below navigation. */
+.paymentSpace .phoneApp .companyLine:has([data-long=true]){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 4px}
+.paymentSpace .phoneApp .companyLine:has([data-long=true]) h1{grid-row:2;grid-column:1/-1;padding:0 8px 6px}
+.paymentSpace .phoneApp .companyLine:has([data-long=true]) .returnIndex{justify-self:start;margin-left:5px}
+.paymentSpace .phoneApp .companyLine:has([data-long=true]) .returnIndex span{display:inline}
+.paymentSpace .phoneApp .companyLine .pickCompany[data-long=true]{min-height:40px;padding:0}
+.paymentSpace .phoneApp .companyLine .pickCompany[data-long=true] span{text-wrap:balance;word-break:keep-all}
+
+
+.paymentStage .infoActions{flex-wrap:wrap}
+.paymentStage .infoActions [role=alert]{flex-basis:100%;font-size:13px;color:#ad2434}
+.paymentStage .phoneApp .oneNotice [role=status]{position:relative}
+.paymentStage .phoneApp [data-font-scale-control] button:disabled{cursor:default}
+.paymentStage .phoneApp .recordBody{scroll-padding-bottom:16px}
+.paymentStage .phoneApp .sheet[open]{overflow-y:auto;max-height:85dvh}
+.paymentStage .phoneApp .workError{color:#9f1239;padding:8px 16px}
+@media (max-width:767px) and (prefers-reduced-motion:no-preference){
+  .paymentStage [data-record-open="list"] h1 { position: relative; animation: motion-paper .36s ease-out; }
+  .paymentStage [data-record-open="list"] h1::before, .paymentStage [data-record-open="list"] h1::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 7px; transform-origin: bottom center;
+    background: linear-gradient(130deg,#8852f6,#537bff); animation: motion-stack .41s ease-out both;
+  }
+  .paymentStage [data-record-open="list"] h1::after { background: linear-gradient(130deg,#03b7bc,#537bff); animation-delay: 56ms; --side: 1; }
+  .paymentStage [data-record-open="next"] { transform-origin: top; animation: motion-turn .36s ease-out; }
+  .paymentStage [data-record-saved] { position: relative; overflow: visible; animation: motion-pop .35s ease-out; }
+}
+
+body .desktop-shell .app-shell-main:has([data-mobile-work]){padding-bottom:0}
+.paymentStage button{touch-action:manipulation}
+.paymentStage .phoneApp :is(input,select,textarea){scroll-margin-block:10px}
+.paymentStage .oneNotice [role=status] .motion-icon{display:inline-grid;place-items:center;position:relative}
+.paymentStage .screen[inert]{cursor:progress}
+@media(max-width:767px) and (prefers-reduced-motion:no-preference){
+  .paymentStage [data-record-saved="repeat"]::after{content:"";pointer-events:none;position:absolute;inset:2px;border:2px solid #03b7bc;border-radius:50%;animation:motion-ring .44s both}
+}
+
+/* 로드맵·진행건 메모(2026-12-18) — PC 와 같은 칸. 로드맵은 업체 아래 노란 상자, 메모는 할 일 위. */
+:where(.paymentSpace) .phoneApp .caseNote{display:grid;gap:4px;margin:0 0 16px}
+:where(.paymentSpace) .phoneApp .caseNote label{margin:0;font-size:13px;font-weight:700;color:var(--heavy)}
+.paymentSpace .phoneApp .caseNote textarea,.paymentSpace .phoneApp .oneStep .caseNote textarea{min-height:46px;max-height:none;resize:none;overflow:hidden;font-size:16px;line-height:1.5;padding:10px 12px;border-radius:10px;white-space:pre-wrap}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap{margin:2px 16px 10px;padding:8px 10px 10px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap label{color:#92400e}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap textarea{background:#fff;border:1px solid #fcd34d}
+:where(.paymentSpace) .phoneApp .caseNote.roadmap textarea:focus{border-color:#f59e0b;outline:none}
+:where(.paymentSpace) .phoneApp .caseNote small{font-size:12px;color:#63758d}
+:where(.paymentSpace) .phoneApp .caseNote small[role=alert]{color:#b32a23}
+:where(.paymentSpace) .phoneApp .caseNote small button{min-height:32px;text-decoration:underline;font-size:12px}
