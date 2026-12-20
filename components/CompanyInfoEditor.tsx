@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePortalTarget } from "@/components/ui/top-layer";
 import { FileDown, Maximize2 } from "lucide-react";
+import CompanyDriveButton, { ResultLine } from "@/components/company-info/CompanyDriveButton";
 import { CompanyInfo } from "@/types";
 import { useAutosave } from "@/components/autosave/useAutosave";
 import AutosaveStatus from "@/components/autosave/AutosaveStatus";
@@ -93,7 +94,7 @@ export default function CompanyInfoEditor({ value, onSave, busy, txtCompanyName,
     대표자: "",
   });
   const [removed, setRemoved] = useState<{ g: Grp; label: string; value: string; index: number } | null>(null);
-  const [txtMsg, setTxtMsg] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
+  const [txtMsg, setTxtMsg] = useState<{ ok: boolean; text: string; link?: string; linkLabel?: string } | null>(null);
   const [txtBusy, setTxtBusy] = useState(false);
   // 미팅 메모에서 뽑아 계정 보관함에 넣을 항목 — 보관함이 열리면 넣고 비운다(메모리에만).
   const [vaultIncoming, setVaultIncoming] = useState<VaultItem[]>([]);
@@ -414,6 +415,7 @@ export default function CompanyInfoEditor({ value, onSave, busy, txtCompanyName,
         tools={[
               <CompanyDocAutofillButton key="document"
                 compactMobile={paymentHeading}
+                companyName={txtCompanyName?.trim() || undefined}
                 current={draft}
                 onApply={(p) => apply((d) => ({ ...d, ...p }))}
                 onVault={vaultTarget ? (items) => setVaultIncoming((v) => [...v, ...items]) : undefined}
@@ -429,6 +431,10 @@ export default function CompanyInfoEditor({ value, onSave, busy, txtCompanyName,
                 >
                   {paymentHeading && <FileDown className="payment-ci-icon" size={18} strokeWidth={1.75} aria-hidden />}<span className={paymentHeading ? "payment-ci-action-label" : undefined}>{txtBusy ? "생성 중…" : paymentHeading ? "TXT 생성" : "업체정보생성(TXT)"}</span>{paymentHeading && <span className="payment-ci-short" aria-hidden>{txtBusy ? "생성 중" : "TXT"}</span>}
                 </button>
+              ) : null,
+              txtCompanyName?.trim() ? (
+                <CompanyDriveButton key="drive" companyName={txtCompanyName} compact={paymentHeading}
+                  getInfo={() => companyInfoForExport(draft, today)} onMessage={(m) => { setTxtMsg(m); setOpen(true); }} />
               ) : null,
               <button
                 key="popup"
@@ -460,21 +466,9 @@ export default function CompanyInfoEditor({ value, onSave, busy, txtCompanyName,
               onUndo={undo}
             />
           )}
+          {txtMsg && <ResultLine msg={txtMsg} />}
           {body(splitInline, "panel")}
           {vaultTarget && !modal && <CompanyVaultSection target={vaultTarget} idBase={`${uid}-vault-panel`} incoming={vaultIncoming} onIncomingDone={() => setVaultIncoming([])} />}
-          {txtMsg && (
-            <p className={`text-px-11 ${txtMsg.ok ? "text-emerald-700" : "text-red-600"}`}>
-              {txtMsg.ok ? "✓" : "✕"} {txtMsg.text}
-              {txtMsg.link && (
-                <>
-                  {" · "}
-                  <a href={txtMsg.link} target="_blank" rel="noopener noreferrer" className="underline">
-                    파일 열기
-                  </a>
-                </>
-              )}
-            </p>
-          )}
         </div>
       )}
 

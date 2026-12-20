@@ -87,6 +87,23 @@ export async function createFolder(
   return id;
 }
 
+// 부모 안 같은 이름 폴더를 찾고 없으면 만든다 — 업체 폴더(ADR-0047). 찾기도 관리자 OAuth 로:
+// 방금 만든 폴더를 서비스계정이 아직 못 보면 매번 새로 만들어 중복이 쌓인다.
+export async function findOrCreateFolder(name: string, parentId: string): Promise<{ id: string; created: boolean }> {
+  const drive = driveCreatorClient();
+  const safe = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const res = await drive.files.list({
+    q: `name = '${safe}' and mimeType = 'application/vnd.google-apps.folder' and '${parentId}' in parents and trashed = false`,
+    fields: "files(id, name)",
+    pageSize: 5,
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+  });
+  const hit = (res.data.files ?? []).find((f) => f.name === name && typeof f.id === "string");
+  if (hit?.id) return { id: hit.id, created: false };
+  return { id: await createFolder(name, parentId), created: true };
+}
+
 // 경영일지 운영폴더(ADR-0043) — 관리자 계정 「내 드라이브」 맨 위에 앱 표식과 함께 만들고
 // 서비스계정에만 공유한다(링크 공유 없음). 찾기는 drive-ops-folders.ts.
 export async function createOpsRootFolder(): Promise<string> {

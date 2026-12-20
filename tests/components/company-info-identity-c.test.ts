@@ -160,7 +160,10 @@ describe("CompanyInfoEditor identity", () => {
     const edit = buttons.find((b) => b.textContent === "팝업")!; // 편집 → 팝업 이름 변경(belie 2026-09-29)
     expect(txt).toBeTruthy();
     expect(txt.parentElement).toBe(edit.parentElement);
-    expect(txt.nextElementSibling).toBe(edit);
+    // 순서: TXT → 폴더생성(ADR-0047, 목업 company-drive-folder) → 팝업
+    const drive = buttons.find((b) => b.getAttribute("data-payment-ci-action") === "drive")!;
+    expect(txt.nextElementSibling).toBe(drive);
+    expect(drive.nextElementSibling).toBe(edit);
     expect(txt.className).toContain("bg-white");
   });
 

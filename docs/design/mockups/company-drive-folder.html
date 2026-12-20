@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>업체정보 → 드라이브 업체 폴더 (목업 v1)</title>
+<style>
+:root{--line:#e2e8f0;--ink:#0f172a;--sub:#64748b;--mut:#94a3b8;--brand:#0f172a;--ok:#047857;--okbg:#ecfdf5;--err:#b91c1c}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:#f8fafc}
+main{max-width:1040px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:18px;margin:0 0 4px}.lead{color:var(--sub);font-size:13px;margin:0 0 24px}
+h2{font-size:13px;color:var(--sub);font-weight:600;margin:28px 0 10px}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px}
+.cap{font-size:11px;color:var(--mut);margin:8px 2px 0}
+.head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);width:560px}
+.head b{font-size:14px}.head .sp{flex:1}
+.btn{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;font-weight:500;color:#475569;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.btn.new{border-color:#0f172a;color:#0f172a}
+.btn.link{border-color:#a7f3d0;background:var(--okbg);color:var(--ok)}
+.msg{padding:8px 12px;font-size:12px;color:var(--sub)}
+.msg.ok{color:var(--ok)}.msg.err{color:var(--err)}
+.dlg{width:420px;padding:16px}
+.dlg .t{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px}
+.drop{border:2px dashed #cbd5e1;border-radius:8px;padding:12px;text-align:center;font-size:12px;color:#475569}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:12px 0 4px;font-size:13px}
+.chk input{margin-top:3px;width:16px;height:16px;accent-color:#0f172a}
+.chk small{display:block;color:var(--mut);font-size:11px}
+.files{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:12px}
+.files div{display:flex;justify-content:space-between;padding:3px 0}
+.files .d{color:var(--ok)}
+.lock{font-size:11px;color:var(--sub);margin:0 0 10px}
+ul.n{font-size:12px;color:#334155;padding-left:18px;margin:6px 0}
+.mob{width:375px}.mob .head{width:375px}
+</style></head><body><main>
+<h1>업체정보 → 드라이브 업체 폴더</h1>
+<p class="lead">목업 v1 · 기존 업체정보 머리줄과 서류 자동입력 창에 버튼 하나, 체크칸 하나만 더한다.</p>
+
+<h2>① 업체정보 머리줄 — PC (실무/수납·일정·계약 공통)</h2>
+<div class="row">
+ <div><div class="card"><div class="head"><b>업체정보</b><span class="sp"></span>
+  <span class="btn">서류로 자동입력</span><span class="btn">TXT 생성</span><span class="btn new">📁 폴더생성</span><span class="btn">팝업</span></div></div>
+  <p class="cap">처음: 「폴더생성」 누르면 → 내 「01 피드백업체」 안에 업체명 폴더 생성 + 업체정보_업체명.txt 올림</p></div>
+ <div><div class="card"><div class="head"><b>업체정보</b><span class="sp"></span>
+  <span class="btn">서류로 자동입력</span><span class="btn">TXT 생성</span><span class="btn link">📁 폴더 열기</span><span class="btn">팝업</span></div>
+  <div class="msg ok">✓ 가상상사 폴더에 TXT 올렸어요</div></div>
+  <p class="cap">만든 뒤: 버튼이 「폴더 열기」(새 탭). 다시 누르면 TXT 를 최신으로 덮어쓰고 폴더를 연다</p></div>
+ <div><div class="card"><div class="head"><b>업체정보</b><span class="sp"></span>
+  <span class="btn">서류로 자동입력</span><span class="btn">TXT 생성</span><span class="btn new">📁 폴더생성</span><span class="btn">팝업</span></div>
+  <div class="msg err">드라이브가 연결되지 않았어요 · <u>실무/수납에서 연결</u></div></div>
+  <p class="cap">드라이브 미연결 수강생: 기존 연결 화면으로 안내</p></div>
+</div>
+
+<h2>② 서류로 자동입력 창 — 체크칸 추가</h2>
+<div class="row">
+ <div><div class="card dlg"><div class="t">서류로 자동입력<span>✕</span></div>
+  <p class="lock">🔒 체크하지 않으면 파일은 이 기기 안에서만 읽고 저장하지 않아요.</p>
+  <div class="drop">아래 서류를 여기에 끌어놓거나<br><span class="btn" style="margin-top:6px">파일 고르기</span> <span class="btn">메모 붙여넣기</span></div>
+  <label class="chk"><input type="checkbox" checked><span>읽은 서류를 드라이브 업체 폴더에도 저장<small>가상상사 폴더 · 폴더가 없으면 만들어요</small></span></label>
+  <div class="files"><div><span>사업자등록증.pdf</span><span class="d">읽음 · 드라이브 저장됨</span></div><div><span>재무제표_2025.pdf</span><span>읽는 중…</span></div></div>
+ </div><p class="cap">기본값: 꺼짐(체크해야 올림). 마지막 선택을 이 기기에 기억</p></div>
+ <div style="max-width:420px"><div class="card" style="padding:14px 16px"><b style="font-size:13px">동작 규칙</b>
+  <ul class="n">
+   <li>폴더 위치: 수강생 본인 「01 피드백업체」 / 업체명 (같은 이름 폴더 있으면 그대로 사용)</li>
+   <li>TXT: 업체정보_업체명.txt 1개, 누를 때마다 최신으로 덮어씀</li>
+   <li>서류: 원본 이름 그대로 올림, 같은 이름이면 새 파일로 추가(덮어쓰지 않음)</li>
+   <li>업체명이 비어 있으면 버튼·체크칸 숨김</li>
+   <li>드라이브 저장이 실패해도 자동입력(글자 읽기)은 그대로 진행, 줄에 「드라이브 저장 실패 · 다시」</li>
+   <li>메모 붙여넣기 글은 올리지 않음(파일만)</li>
+  </ul></div></div>
+</div>
+
+<h2>③ 폰 (375px) — 머리줄 아이콘</h2>
+<div class="card mob"><div class="head"><b>업체정보</b><span class="sp"></span><span class="btn">📄</span><span class="btn">TXT</span><span class="btn new">📁</span><span class="btn">⤢</span></div></div>
+<p class="cap">기존 아이콘 줄에 폴더 아이콘 하나 추가 (만든 뒤엔 초록)</p>
+</main></body></html>

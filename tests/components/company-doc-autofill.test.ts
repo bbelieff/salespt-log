@@ -401,3 +401,49 @@ describe("MSC 이식 — 합본 나누기 · 다른 회사 경고 · 묶음 되�
     expect(document.querySelector('[role="status"]')).toBeNull();
   });
 });
+
+describe("드라이브 업체 폴더에도 저장 (ADR-0047)", () => {
+  const driveBox = () =>
+    [...document.querySelectorAll("label")].find((l) => l.textContent?.includes("드라이브 업체 폴더에도 저장"))?.querySelector("input") ?? null;
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("업체명이 없으면 체크칸이 없다", () => {
+    mount(h(CompanyDocAutofillDialog, { current: CompanyInfo.parse({}), onApply: vi.fn(), onClose: vi.fn() }));
+    expect(driveBox()).toBeNull();
+  });
+
+  it("기본 꺼짐 — 켜지 않으면 서버로 보내지 않는다", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount(h(CompanyDocAutofillDialog, { current: CompanyInfo.parse({}), companyName: "가상상사", onApply: vi.fn(), onClose: vi.fn() }));
+    expect(driveBox()!.checked).toBe(false);
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("체크하지 않으면 파일은 이 기기 안에서만 읽고 저장하지 않아요.");
+    await pickFiles(png());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("켜면 서류 원본을 업체 폴더로 올리고, 실패하면 「다시」로 재시도·선택은 기기에 기억", async () => {
+    let ok = false;
+    const fetchMock = vi.fn(async () => new Response("{}", { status: ok ? 200 : 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount(h(CompanyDocAutofillDialog, { current: CompanyInfo.parse({}), companyName: "가상상사", onApply: vi.fn(), onClose: vi.fn() }));
+    await act(async () => driveBox()!.click());
+    expect(localStorage.getItem("company-doc-to-drive")).toBe("1");
+    await pickFiles(png("사업자등록증.png"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/company-drive/file");
+    const form = init.body as FormData;
+    expect(form.get("업체명")).toBe("가상상사");
+    expect((form.get("file") as File).name).toBe("사업자등록증.png");
+    expect(document.body.textContent).toContain("드라이브 저장 실패");
+    ok = true;
+    await act(async () => buttonByText("다시").click());
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain("드라이브 저장됨");
+  });
+});

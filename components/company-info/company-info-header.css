@@ -11,6 +11,8 @@
 /* 좁은 폭: 아이콘 대신 짧은 한글 글자 + 작은 버튼(2026-10-23 belie). */
 [data-ci-header-tools] [data-ci-tools-primary]>button,[data-ci-more]{width:auto;min-width:0;min-height:24px;height:24px;padding:0 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#475569;font-size:12px;font-weight:600;line-height:1;letter-spacing:-.01em;white-space:nowrap;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
 [data-ci-header-tools] [data-ci-tools-primary]>button:hover,[data-ci-more]:hover,[data-ci-more][aria-expanded="true"]{background:#f8fafc;border-color:#cbd5e1;color:#1e293b}
+/* 업체 드라이브 폴더를 만든 뒤 「폴더 열기」 — 초록(ADR-0047) */
+[data-ci-header-tools] [data-ci-tools-primary]>button[data-drive-ready],[data-ci-header-tools] [data-ci-tools-primary]>button[data-drive-ready]:hover{border-color:#a7f3d0;background:#ecfdf5;color:#047857}
 [data-payment-ci-responsive] [data-ci-tools-primary] [data-font-scale-control]{height:24px}
 [data-payment-company-header] [data-payment-ci-responsive] [data-ci-tools-primary] [data-font-scale-control]>button{width:24px;height:24px}
 [data-payment-company-header] [data-payment-ci-responsive] [data-font-scale-control]>button{width:44px;height:44px;flex:none}

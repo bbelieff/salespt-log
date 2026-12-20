@@ -23,9 +23,11 @@ interface Props {
   onApply: (patch: Partial<Record<CompanyInfoKey, string>>) => void;
   onVault?: (items: VaultItem[]) => void;
   compactMobile?: boolean;
+  /** 있으면 팝업에 「드라이브 업체 폴더에도 저장」 체크칸(ADR-0047). */
+  companyName?: string;
 }
 
-export default function CompanyDocAutofillButton({ current, onApply, onVault, compactMobile = false }: Props) {
+export default function CompanyDocAutofillButton({ current, onApply, onVault, compactMobile = false, companyName }: Props) {
   const portalTarget = usePortalTarget(); // 열린 최상단 층 창 안이면 그 창 안에 그린다
   const [open, setOpen] = useState(false);
   const [fill, setFill] = useState<DocFill | null>(null);
@@ -53,7 +55,7 @@ export default function CompanyDocAutofillButton({ current, onApply, onVault, co
       </button>
       {open && (
         <Suspense fallback={null}>
-          <CompanyDocAutofillDialog current={current} onApply={applyDoc} onVault={onVault} onClose={() => setOpen(false)} />
+          <CompanyDocAutofillDialog current={current} companyName={companyName} onApply={applyDoc} onVault={onVault} onClose={() => setOpen(false)} />
         </Suspense>
       )}
       {marked.length > 0 && (

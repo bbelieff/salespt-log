@@ -5,7 +5,7 @@
  * (고르기 상자로 바꿀 수 있음) → 등록된 파서가 칸 제안 → 비교표에서 체크한 칸만 onApply.
  *
  * 미팅 메모(txt·붙여넣기)는 OCR 없이 바로 읽고, 계정·계좌·주민번호는 칸이 아니라 계정 보관함 후보로 보여 준다.
- * 개인정보(belie 결정): 파일은 서버로 보내지 않고 저장하지 않는다. 서류 사진·PDF 에서 읽은 글자는 **가린 뒤**(redactOcrText —
+ * 개인정보(belie 결정): 파일은 서버로 보내지 않고 저장하지 않는다 — 「드라이브 업체 폴더에도 저장」을 켠 경우만 업체 폴더로(ADR-0047). 서류 사진·PDF 에서 읽은 글자는 **가린 뒤**(redactOcrText —
  * 주민등록번호 뒷자리·운전면허번호) 이 팝업 메모리에만 있다가(문서 종류를 바꾸면 다시 읽으려고) 팝업을 닫으면
  * 사라진다. 로그로 남기지 않는다.
  * OCR 실행기(@/lib/document-ocr/ocr-client → tesseract/pdfjs)는 파일을 읽는 순간 dynamic import.
@@ -27,6 +27,7 @@ import { MEMO_MAX_BYTES, decodeMemoBytes, isMemoFile } from "@/lib/document-ocr/
 import type { MemoParseResult } from "@/lib/document-ocr/parse-memo";
 import type { VaultItem } from "@/types/company-vault";
 import CompanyDocMemoExtras from "./CompanyDocMemoExtras";
+import { DocDriveStatus, DocDriveToggle, useDocDrive, type DriveState } from "./doc-drive";
 
 /** 팝업에 안내하는 서류 목록 [서류, 채워 주는 칸] — 파서 레지스트리(lib/document-ocr/registry.ts)와 같게 유지. */
 export const SUPPORTED_DOCS: readonly (readonly [string, string])[] = [
@@ -40,7 +41,6 @@ export const SUPPORTED_DOCS: readonly (readonly [string, string])[] = [
 import { resolveBaseYear } from "@/util/company-sales";
 import { companyInfoFieldList } from "@/components/company-info-defs";
 import CompanyDocDiffTable from "./CompanyDocDiffTable";
-
 type Status = "queued" | "reading" | "done" | "error";
 type Row = {
   id: number;
@@ -53,6 +53,7 @@ type Row = {
   /** PaddleOCR 로 한 번 더 읽은 글(가린 뒤) — 있으면 tesseract 결과와 칸마다 합친다. */
   altText?: string;
   docType: DocType;
+  drive?: DriveState; // 드라이브 업체 폴더 저장(체크칸을 켰을 때만, ./doc-drive)
 };
 
 /** Paddle 결과가 있으면 같은 문서 종류로 둘 다 읽어 칸마다 합친다(Paddle 이 동점 우선). */
@@ -71,13 +72,14 @@ function fieldOrder(baseYear: number) {
 
 interface Props {
   current: CompanyInfo;
+  companyName?: string; // 있으면 「드라이브 업체 폴더에도 저장」 체크칸(ADR-0047)
   onApply: (patch: Partial<Record<CompanyInfoKey, string>>) => void;
   /** 미팅 메모에서 뽑은 계정·계좌 — 편집기의 계정 보관함으로 넘긴다. */
   onVault?: (items: VaultItem[]) => void;
   onClose: () => void;
 }
 
-export default function CompanyDocAutofillDialog({ current, onApply, onVault, onClose }: Props) {
+export default function CompanyDocAutofillDialog({ current, companyName, onApply, onVault, onClose }: Props) {
   const portalTarget = usePortalTarget(); // 열린 최상단 층 창 안이면 그 창 안에 그린다
   const [files, setFiles] = useState<Row[]>([]);
   const [userChecked, setUserChecked] = useState<Record<string, boolean>>({});
@@ -87,6 +89,7 @@ export default function CompanyDocAutofillDialog({ current, onApply, onVault, on
   const [vaultOff, setVaultOff] = useState<Record<string, boolean>>({});
   const [leftoverOn, setLeftoverOn] = useState(false);
   const seq = useRef(0);
+  const drive = useDocDrive(companyName, (id, state) => setFiles((fs) => fs.map((x) => (x.id === id ? { ...x, drive: state } : x))));
   const abortRef = useRef<AbortController | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -194,6 +197,7 @@ export default function CompanyDocAutofillDialog({ current, onApply, onVault, on
         : { ...base, status: "queued" as const, message: "기다리는 중", file };
     });
     setFiles((fs) => [...fs, ...rows]);
+    drive.saveNew(rows);
   };
 
   const parsed = useMemo(
@@ -281,7 +285,7 @@ export default function CompanyDocAutofillDialog({ current, onApply, onVault, on
           </button>
         </div>
         <p id={descId} className="mb-3 text-xs text-slate-500">
-          🔒 파일은 이 기기 안에서만 읽고 저장하지 않아요.
+          🔒 {companyName ? "체크하지 않으면 파일은" : "파일은"} 이 기기 안에서만 읽고 저장하지 않아요.
         </p>
 
         <div
@@ -327,6 +331,7 @@ export default function CompanyDocAutofillDialog({ current, onApply, onVault, on
             }}
           />
         </div>
+        {companyName && <DocDriveToggle companyName={companyName} checked={drive.toDrive} onChange={drive.setToDrive} />}
         {pasteText !== null && (
           <div className="mt-2 space-y-1.5">
             <label htmlFor={`${titleId}-paste`} className="sr-only">미팅 메모 붙여넣기</label>
@@ -372,6 +377,7 @@ export default function CompanyDocAutofillDialog({ current, onApply, onVault, on
                 <li key={f.id} className="rounded-md border border-slate-200 p-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{f.name}</span>
+                    <DocDriveStatus state={f.drive} onRetry={() => drive.retry(f.id)} />
                     {f.status === "done" && (
                       <select
                         aria-label={`${f.name} 문서 종류`}
