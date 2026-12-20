@@ -287,7 +287,9 @@ export async function updateMeeting(
   if (sheetRow === null) {
     throw new Error(`[meetings.ts] id를 찾을 수 없음: ${id}`);
   }
-  const current = await findById(spreadsheetId, id);
+  // 행 번호는 방금 찾았다 — findById 로 id 열을 한 번 더 읽지 않는다(시트 읽기 1회 절약, 2026-12-18).
+  const rows = await readMeetingRows(spreadsheetId, (last) => `${tabRef(TAB)}!A${sheetRow}:${last}${sheetRow}`);
+  const current = rows[0] ? rowToMeeting(rows[0] as unknown[]) : null;
   if (!current) {
     throw new Error(`[meetings.ts] id로 행은 찾았으나 파싱 실패: ${id}`);
   }
