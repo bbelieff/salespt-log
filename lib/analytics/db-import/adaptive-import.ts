@@ -179,6 +179,8 @@ export function analyzeImport(text:string,mode:'auto'|'yes'|'no'='auto',rules:Ru
  const items=matrix.map((cells,index)=>{
   const item:Item={lead:parsed?.[index]||blank(),raw:cells,questions:[],selected:true,inflow:true,adjusted:false};
   const put=(key:ImportField|'keep',value:string)=>{
+   // 같은 값이 다른 열에 또 있으면(「제출시각」·「상담신청시간」 같은 날짜) 묻지 않는다 — 원문은 메모에 남는다(belie 2026-12-21).
+   if(key!=='keep'&&key!=='memo'&&key!=='note'&&item.lead[key]&&item.lead[key]===setImportValue(blank(),key,value)[key])return;
    if(key!=='keep'&&key!=='memo'&&key!=='note'&&item.lead[key]&&!['channel','arrears'].includes(key)){
     item.questions.push({id:`${index}-collision-${item.questions.length}`,value,column:-1,reason:'이미 배치한 값이 있어요. 원문에 보관하거나 아래에서 직접 수정해 주세요.',choices:[{key:'keep',label:'원문에 보관'}]});return;
    }
