@@ -46,6 +46,7 @@ const state = {
     m("local:6", "정하린", "", { connected: false }),
     m("local:7", "오", "영업1부"),
     m("local:8", "한지우", "영업1부", { archived: true }),
+    m("local:9", "황보가나다라마바사아자차", "영업1부", { managerKey: "local:1" }),
   ],
   changes: [
     { at: "2026-12-17T11:20:00Z", actor: "김하늘", text: "남궁가나다라 부서 이동(영업1부 → 영업본부 수도권 동부2팀)" },
@@ -65,6 +66,47 @@ function viewOf(url, master) {
     members: state.members, changes: state.changes,
   };
 }
+// ── 현황 탭(/api/org/dashboard) 합성 숫자 — 큰 숫자·음수 매출(반환)·기록 없음·연결 전·긴 이름 ──
+const CH = ["매입DB", "직접생산", "현수막", "콜·지·기·소"];
+const NUM = {
+  "local:1": { f: [98, 61, 30, 22, 6], rev: 16_400_000, last: "2026-12-17", wk: [2, 0, 1, 0, 0, 0, 1], weeks: [[8, 2], [9, 3], [5, 1]] },
+  "local:3": { f: [12_345, 9_876, 1_234, 999, 120], rev: 1_234_567_890, last: "2026-12-05", wk: [0, 0, 0, 0, 0, 0, 0], weeks: [[400, 50], [380, 40], [219, 30]], open: ["2026-12-08", "2026-12-09", "2026-12-15"] },
+  "local:5": { f: [84, 52, 20, 16, 5], rev: 12_100_000, last: "2026-12-16", wk: [1, 0, 0, 2, 1, 0, 0], weeks: [[6, 2], [6, 2], [4, 1]], todo: ["2026-12-10", "2026-12-12"] },
+  "local:7": { f: [3, 1, 1, 1, 0], rev: -500_000, last: "2026-12-14", wk: [0, 0, 0, 0, 0, 0, 0], weeks: [[1, 0], [0, 0], [0, 0]] },
+  "local:9": { f: [40, 20, 8, 6, 2], rev: 2_700_000, last: "", wk: [0, 1, 0, 0, 0, 0, 0], weeks: [[2, 1], [2, 1], [2, 0]] },
+};
+function dashOf(url, master, referer) {
+  const v = viewOf(url, master);
+  const empty = new URL(referer || "http://x/").searchParams.get("empty") === "1";
+  const live = state.members.filter((x) => !x.archived);
+  const players = empty ? [] : live.filter((x) => !x.manageOnly);
+  const managers = new Set(live.filter((x) => x.isManager).map((x) => x.key));
+  const inNow = v.quarterNo === 0 || v.quarterNo === v.currentQuarterNo;
+  const people = players.map((x) => {
+    const n = (x.connected && NUM[x.key]) || { f: [0, 0, 0, 0, 0], rev: 0, last: "", wk: [0, 0, 0, 0, 0, 0, 0], weeks: [] };
+    const [db, contact, planned, done, contract] = n.f;
+    const channels = Object.fromEntries(CH.map((c, i) => [c, { db: Math.round((db * [5, 3, 1, 1][i]) / 10), contract: i === 0 ? Math.ceil(contract / 2) : i === 1 ? Math.floor(contract / 2) : 0 }]));
+    return {
+      key: x.key, name: x.name, department: x.department, managerKey: managers.has(x.managerKey) ? x.managerKey : "", isManager: x.isManager, connected: x.connected,
+      funnel: { db, contact, planned, done, contract }, revenue: n.rev, channels,
+      weeks: Array.from({ length: 12 }, (_, i) => (n.weeks[i] ? { done: n.weeks[i][0], contract: n.weeks[i][1] } : { done: 0, contract: 0 })),
+      thisWeek: n.wk, lastISO: x.connected ? n.last : "", openMeetings: n.open ?? [], overdueTodos: n.todo ?? [],
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  return {
+    orgName: v.orgName, label: L, meKey: v.meKey, orgStartISO: v.orgStartISO, periodFrom: v.periodFrom, periodTo: v.periodTo,
+    quarterNo: v.quarterNo, currentQuarterNo: v.currentQuarterNo, todayISO: "2026-12-17", weekFrom: "2026-12-11", weekTo: "2026-12-17",
+    currentWeekNo: inNow ? 3 : 0,
+    counts: { players: players.length, connected: players.filter((x) => x.connected).length, manageOnly: live.filter((x) => x.manageOnly).length, archived: state.members.length - live.length },
+    people,
+  };
+}
+const viewPeople = () => ({
+  currentKey: "local:3",
+  people: state.members.filter((x) => x.connected && !x.archived && !x.manageOnly && x.key !== "local:1")
+    .map((x) => ({ key: x.key, name: x.name, department: x.department, mine: x.managerKey === "local:1", lastISO: NUM[x.key]?.last ?? "" }))
+    .sort((a, b) => Number(b.mine) - Number(a.mine) || a.name.localeCompare(b.name, "ko")),
+});
 const INVITE = "https://app.example.test/join#oi_SyntheticFixtureTokenOnly0000000000";
 function act(body, master) {
   const who = master ? "마스터" : "김하늘";
@@ -107,8 +149,10 @@ const server = createServer((req, res) => {
     req.on("end", () => send(200, "application/json", JSON.stringify({ ...viewOf(url, master), ...act(JSON.parse(raw || "{}"), master) })));
     return;
   }
+  if (path === "/api/org/dashboard") return send(200, "application/json", JSON.stringify(dashOf(url, master, req.headers.referer)));
+  if (path === "/api/org/view" && req.method === "GET") return send(200, "application/json", JSON.stringify(viewPeople()));
   if (path === "/api/org/view") return send(200, "application/json", '{"ok":true}');
   if (path.startsWith("/api/")) return send(404, "application/json", '{"error":"fixture endpoint missing"}');
   return send(200, "text/html; charset=utf-8", html);
 });
-server.listen(Number(process.env.PORT ?? 0), "127.0.0.1", () => console.log(`http://127.0.0.1:${server.address().port}/?view=manage`));
+server.listen(Number(process.env.PORT ?? 0), "127.0.0.1", () => console.log(`http://127.0.0.1:${server.address().port}/?view=home`));

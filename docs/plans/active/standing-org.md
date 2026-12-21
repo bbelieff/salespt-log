@@ -50,7 +50,7 @@ worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-m
 - [x] 시험: tests/service/org-manage.pglite(18 — 범위·동작·마스터 전용·링크 한 번·계정 바꾸기·보기 전용·이름 연결 닫힘), dashboard-recent-trend(분기·직접 설정·12칸)
 - [x] `bash scripts/check.sh` · production build
 - [x] 실제 화면 확인(합성 데이터 tests/browser/org-manage-server.mjs, PC 1280·폰 375 — 긴 이름·큰 숫자·부서 없음·관리만·보관·드라이브 경고·인원 추가 링크·연결 화면·대시보드 분기/직접 설정)
-- [ ] 운영: 병합 → 배포 → DB Migrate(installed, dry-run 확인 후 execute)로 0024 적용 → health·live 확인
+- [x] 운영: 병합 → 배포 → DB Migrate(installed, dry-run 확인 후 execute)로 0024 적용 → health·live 확인 — #1551 squash 206efb0e, Deploy to VPS run 50635809313 성공·Typecheck & QA run 50635809372 성공, health 200(검사 모두 참)·/join 200·로그인 안 한 /org 307. DB Migrate(installed, ref master): dry-run run 50636793095 → execute run 50636881157 「0024_org_manage.sql 적용 완료」 → 확인 run 50636948611 「적용할 마이그레이션 없음(26건 최신)」.
 - [ ] 남은 결정: 연결된 조직원의 「다른 구글 계정으로 바꾸기」 링크를 마스터만으로 좁힐지(지금은 조직 관리자도 만든다, 기록에 남음)
 
 ## 범위 밖
@@ -58,6 +58,7 @@ worktree: .claude/worktrees/gyeongnyeong-ilji-dc-c5a230 (feat/new-org-standing-m
 - 조직 브랜드 칸(DB) — 기수형 비세피 조직이 생길 때
 
 ## Log
+- 2026-12-20 3단계 운영 반영 확인(위 run 번호). 이어서 조직 관리자 대시보드(「현황」 탭)는 [org-dashboard](../completed/org-dashboard.md).
 - 2026-12-17 3단계 구현: 0024(관리만 칸·변경 기록·연결 링크 표), 서비스·API(/api/org·/api/org/view·/api/org/join), 보기 전용 쿠키 + 미들웨어 쓰기 차단, 화면(/org·/admin/org·/join), 조직원 대시보드 분기 기간. 구현 중 찾아 고친 것: 「이미 쓰인 계정」 검사가 SELECT 의 rowCount 에 기대던 것 → 행 수로, 나중에 더한 조직원의 분기가 어긋나던 것 → 조직 첫 기준일로, 보관 확인이 모든 사람 화면마다 DB 를 한 번 더 읽던 것 → 조직 행일 때만.
 - 2026-12-17 belie 「권장대로」: 로그인·연결 화면은 첫 조직 전까지 세일즈PT(`PRE_LOGIN_BRAND = "salespt"`), 새소식 숨김. 화면 확인은 경영일지·세일즈PT 두 값 모두 해 둠.
 - 2026-12-17 화면 확인(실제 컴포넌트 + 가짜 응답, 합성 이름): 새 조직 만들기(PC 가운데 창·375px 서랍, 17자 조직 이름·긴 부서·건너뜀·실패 줄), 연결 화면 「조직」(375px, 못 찾음 안내), 조직/세피 사람 머리줄·사이드탭(펼침·접힘)·로딩 팝업, 로그인 화면. 고친 것: 연결 화면 「조직」 모드에 남아 있던 「수강생 성명」·시트 연결 안내 제거, /claim 머리줄 로고를 PRE_LOGIN_BRAND 로 고정(TopHeader `brand`), 로딩 링 강조색을 브랜드별(`--lo-accent`, 조직=파랑), 로그인 바닥 글 「경영일지 · v1.0」, 모달 안내 문구 줄임·빈 칸이면 이유 표시, 입력 칸 spellCheck·name·결과 aria-live(web-design-guidelines).

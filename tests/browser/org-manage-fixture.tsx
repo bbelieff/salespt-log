@@ -1,9 +1,11 @@
 // 조직 관리(새 조직 도입 3단계, ADR-0046) 화면 확인 — 실제 컴포넌트 + 합성 API(이름·숫자 모두 지어낸 값).
-// ?view=manage(조직 관리자) · manage&master=1(마스터) · join-out · join-in · join-err · dash · banner
+// ?view=home(현황|사람 관리 탭, 조직 관리자) · home&master=1 · home&empty=1 · manage · manage&master=1 · join-out · join-in · join-err · dash · banner
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import OrgManageView from "@/components/org/OrgManageView";
+import OrgHome from "@/components/org/OrgHome";
+import PageContainer from "@/components/PageContainer";
 import OrgJoinCard from "@/components/org/OrgJoinCard";
 import OrgViewOnlyBanner from "@/components/org/OrgViewOnlyBanner";
 import OrgPeriodSelect from "@/components/org/OrgPeriodSelect";
@@ -54,6 +56,8 @@ function Fixture() {
     return <main className="flex min-h-dvh items-center justify-center bg-slate-50 p-6"><OrgJoinCard state={state} onConnect={() => {}} onSwitchAccount={() => {}} /></main>;
   }
   const org = q.get("master") ? "한빛영업(조직)" : undefined;
+  // app/(app)/org/page.tsx 와 같은 폭(wide)
+  if (view === "home") return <PageContainer width="wide" className="px-4 py-5"><OrgHome org={org} /></PageContainer>;
   return <section className="mx-auto max-w-2xl px-4 py-5"><OrgManageView org={org} /></section>;
 }
 
