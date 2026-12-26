@@ -16,7 +16,7 @@ import { holdCallFocus } from "@/components/announcements/call-focus";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 let host: HTMLDivElement, root: Root;
-beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); localStorage.clear(); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); localStorage.clear(); localStorage.setItem("guideSeen:three-step", "1"); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 const popup = () => host.querySelector('[data-testid="notice-popup"]');
 
