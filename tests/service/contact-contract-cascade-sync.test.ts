@@ -32,6 +32,7 @@ vi.mock("@/repo/db", () => ({ readBanners: vi.fn() }));
 vi.mock("@/repo/dashboard", () => ({ readChannelStacking: vi.fn() }));
 vi.mock("@/repo/db/read-daily", () => ({
   readBannerOrderQtyFromDb: vi.fn(),
+  readCompanyInfoFromDb: vi.fn(async () => null),
   readContractsFromDb: vi.fn(async () => []),
   readMeetingsFromDb: vi.fn(async () => []),
 }));

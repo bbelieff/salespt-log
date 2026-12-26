@@ -17,11 +17,11 @@ export interface ContractKey {
   업체명: string;
 }
 
-/** 키가 바뀌는 계약 — left 는 장부만 먼저 바뀌었을 때 업체정보가 아직 남아 있을 수 있는 옛 키. */
+/** 키가 바뀌는 계약 — left 는 장부만 먼저 바뀌었을 때 업체정보가 아직 남아 있을 수 있는 옛 키들. */
 export interface KeyMove {
   from: ContractKey;
   to: ContractKey;
-  left?: ContractKey;
+  left?: ContractKey[];
 }
 
 const refOf = (k: ContractKey) => contractRef(k.계약일, k.업체명);
@@ -67,9 +67,12 @@ export async function moveContractKey(a: {
   const to = { 계약일: a.change.계약일 ?? from.계약일, 업체명: a.change.업체명 ?? from.업체명 };
   if (!a.syncDb) return { from, to };
   const refs = (await readContractsFromDb(a.spreadsheetId)).map(refOf);
+  const unused = (k: ContractKey) => !refs.includes(refOf(k));
   // 바꾸는 칸이 장부에서는 이미 바뀌어 있으면, 지난번에 업체정보만 못 옮겼을 수 있다. 그 옛 키를 쓰는 계약이 있으면 그 계약 것이다.
   const old = { 계약일: a.change.계약일 === undefined ? from.계약일 : a.known.계약일, 업체명: a.change.업체명 === undefined ? from.업체명 : a.known.업체명 };
-  const left = refs.includes(refOf(old)) ? undefined : old;
+  const left = [old].filter(unused);
+  // 못 옮긴 뒤 한 칸은 되돌려 적고 다른 칸만 고치면 old 가 장부의 지금 키와 같아진다 → 화면이 알던 키에 DB 내용이 남아 있으면 거기서도 찾는다.
+  if (unused(a.known) && hasCompanyInfo(await readCompanyInfoFromDb(a.spreadsheetId, a.known.계약일, a.known.업체명))) left.push(a.known);
   if (refOf(from) === refOf(to)) return { from, to, left };
   const mine = refs.filter((r) => r === refOf(from)).length;
   if (mine && refs.includes(refOf(to))) throw new Error(CONTRACT_KEY_TAKEN);
@@ -92,9 +95,9 @@ export function hasCompanyInfo(ci: CompanyInfo | null | undefined): boolean {
   return false;
 }
 
-/** 업체정보(06)를 새 키로 옮긴다. 장부의 지금 키에 없으면 left 에서 찾는다. */
-export async function moveCompanyInfo(spreadsheetId: string, { from, to, left }: KeyMove, syncDb: boolean): Promise<void> {
-  if (!(await moveInfo(spreadsheetId, from, to, syncDb)) && left) await moveInfo(spreadsheetId, left, to, syncDb);
+/** 업체정보(06)를 새 키로 옮긴다. 장부의 지금 키에 없으면 left 에서 차례로 찾는다. */
+export async function moveCompanyInfo(spreadsheetId: string, { from, to, left = [] }: KeyMove, syncDb: boolean): Promise<void> {
+  for (const key of [from, ...left]) if (await moveInfo(spreadsheetId, key, to, syncDb)) return;
 }
 
 /**
@@ -107,11 +110,13 @@ async function moveInfo(spreadsheetId: string, from: ContractKey, to: ContractKe
   const carry = hasCompanyInfo(kept) && !isSheetlessTenantKey(spreadsheetId);
   const { moved } = await renameCompanyInfoKey(spreadsheetId, from, to, { syncDb }).catch((e) => {
     if (!carry) throw e;
-    return { moved: true }; // 시트가 안 돼도 내용이 DB 에 있으면 카드는 따라간다. 시트에는 옛 이름 줄이 남는다.
+    return { moved: false }; // 시트가 안 돼도 내용이 DB 에 있으면 카드는 따라간다.
   });
   if (!carry) return moved;
-  const payload = { ...kept, _cleared: false, 업체명: to.업체명.trim(), 계약일: to.계약일 };
-  await persistCompanyArchiveRename(spreadsheetId, refOf(from), { rowKey: refOf(to), payload }, { syncDb });
+  const key = { 업체명: to.업체명.trim(), 계약일: to.계약일 };
+  await persistCompanyArchiveRename(spreadsheetId, refOf(from), { rowKey: refOf(to), payload: { ...kept, _cleared: false, ...key } }, { syncDb });
+  // 시트에서 이름을 못 바꿨으면 새 이름 줄을 저장 뒤에 따로 보낸다 — 업체정보를 저장할 때와 같은 길(다시 시도하고, 끝내 안 되면 표시를 남긴다).
+  if (!moved) await upsertCompanyInfoArchive(spreadsheetId, { ...key, 업체정보: kept! }, { syncDb });
   return true;
 }
 

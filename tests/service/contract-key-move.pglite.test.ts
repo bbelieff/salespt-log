@@ -94,6 +94,8 @@ const card = async (row = "r4") => {
   const c = await contract(row);
   return loadInfo(me, { 계약일: String(c.계약일), 업체명: String(c.업체명) });
 };
+/** 가짜 시트의 06 줄(계약 키로) — 시트가 붙은 계정의 백업 사본. */
+const copy = (ref: string) => h.grid.find((r) => r[2] === ref);
 /** 보관된 업체정보(06) — DB 줄과, 시트가 붙은 계정이면 시트 줄에도. */
 const info = async (값: Partial<CompanyInfo>, 업체명 = "가나상사", 계약일 = "2026-12-01") => {
   const full = CompanyInfo.parse(값);
@@ -210,7 +212,9 @@ describe.each([["시트 없는 계정", "local:key-move"], ["시트가 붙은 �
       it("그동안 시트가 안 돼도 업체정보가 따라온다", async () => {
         h.down = true;
         expect([await move(first), await move(second)]).toEqual([{ failures: [] }, { failures: [] }]);
+        h.down = false;
         expect((await card())?.소재지).toBe("가상 주소");
+        if (!sheet.startsWith("local:")) expect(copy(Object.values({ 계약일: "2026-12-01", 업체명: "가나상사", ...second }).join("|"))).toContain("가상 주소");
       });
       if (!sheet.startsWith("local:")) it("내용이 시트에만 있는데 시트가 안 되면 실패로 알리고, 이어서 저장하면 따라온다", async () => {
         await put("company_archive", "2026-12-01|가나상사", { ...CompanyInfo.parse({}), 커스텀: {} });
@@ -220,6 +224,21 @@ describe.each([["시트 없는 계정", "local:key-move"], ["시트가 붙은 �
         expect(await move(second)).toEqual({ failures: [] });
         expect((await card())?.소재지).toBe("가상 주소");
       });
+    });
+    it("업체정보를 못 옮긴 뒤 이름을 되돌려 적고 계약일만 고쳐도 카드에 따라온다", async () => {
+      await info({ 소재지: "가상 주소" });
+      h.broken = "2026-12-01|새상사";
+      expect(await move({ 업체명: "새상사" })).toEqual({ failures: ["06 업체정보"] });
+      h.broken = "";
+      expect(await move({ 계약일: "2026-12-05" })).toEqual({ failures: [] });
+      expect((await card())?.소재지).toBe("가상 주소");
+    });
+    if (!sheet.startsWith("local:")) it("사본이 아직 시트에 안 간 업체정보도, 이름을 고치면 새 이름 줄로 간다", async () => {
+      await info({ 소재지: "가상 주소" });
+      h.grid.length = 1;
+      expect(await move({ 업체명: "새상사" })).toEqual({ failures: [] });
+      expect((await card())?.소재지).toBe("가상 주소");
+      expect(copy("2026-12-01|새상사")).toContain("가상 주소");
     });
     it("옛 이름을 그 사이 다른 계약이 쓰면, 같은 저장이 늦게 또 와도 그 계약의 업체정보를 가져가지 않는다", async () => {
       await move({ 업체명: "새상사" });
@@ -302,6 +321,7 @@ describe.each([["시트 없는 계정", "local:key-move"], ["시트가 붙은 �
       it("이름을 고칠 때 시트가 안 돼도 카드에 따라온다", async () => {
         h.down = true;
         await save(sent, { 업체명: "새상사" });
+        h.down = false;
         expect(await card()).toMatchObject(sent);
       });
       it("업체정보 없이 계약한 것도 컨택관리에서 처음 적으면 카드에 보인다", async () => {
