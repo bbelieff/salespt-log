@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, afterAll, it, expect, vi, describe } from "vitest";
-import { DbSheetLeadInput, dbSheetAbsenceHint, isSimilarDbSheetCompany } from "@/types/db-sheet";
+import { DbSheetLeadInput, dbSheetAbsenceHint, dbSheetCallHour, isSimilarDbSheetCompany } from "@/types/db-sheet";
 import { Meeting } from "@/types/meeting";
 import { buildRecontactLeads } from "@/lib/analytics/dashboard-follow-ups";
 const fixture = vi.hoisted(() => ({ db: null as PGlite | null }));
@@ -11,9 +11,10 @@ vi.mock("@/repo/db/client", () => ({ dbEnabled: () => true, getDbPool: () => ({ 
 vi.mock("@/util/week", async (original) => ({ ...(await original<typeof import("@/util/week")>()), todayKST: () => "2027-05-10" }));
 async function query(sql: string, params: unknown[] = []) { const r = await fixture.db!.query(sql, params); return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length }; }
 import {
-  listDbSheet, saveDbSheetLead, saveDbSheetContact, addDbSheetAbsence, removeDbSheetAbsence,
-  listDbSheetMeetingCandidates, linkDbSheetMeeting, unlinkDbSheetMeeting, DbSheetOperationBlocked,
+  listDbSheet, saveDbSheetLead, saveDbSheetContact, scheduleDbSheetContact, addDbSheetAbsence, removeDbSheetAbsence,
+  listDbSheetMeetingCandidates, linkDbSheetMeeting, unlinkDbSheetMeeting, DbSheetConflict, DbSheetOperationBlocked,
 } from "@/repo/db/db-sheet";
+import { dueReminders } from "@/service/push-reminders";
 const ctx = { spreadsheetId: "absence-link-synthetic", cohort: "fixture", email: "link@example.test" };
 let serial = 0;
 const input = (company: string) => DbSheetLeadInput.parse({ id: randomUUID(), date: "2027-05-01", channel: "매입DB", supplier: "합성공급", company, phone: "010-0000-" + String(++serial).padStart(4, "0") });
@@ -50,9 +51,98 @@ describe("부재 기록", () => {
     const lead = await fresh();
     await expect(addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 22 }, lead.revision)).rejects.toThrow();
   });
+  it("pre-fills only hours the record accepts", () => {
+    expect([0, 7, 8, 13, 21, 22, 23].map(dbSheetCallHour)).toEqual([null, null, 8, 13, 21, null, null]);
+  });
   it("hint names tried hours and untried bands", () => {
     expect(dbSheetAbsenceHint([{ date: "2027-05-09", hour: 10 }, { date: "2027-05-10", hour: 11 }])).toBe("지금까지 10시·11시에 걸었어요. 점심·오후·저녁에 걸어 보세요.");
     expect(dbSheetAbsenceHint([])).toBe("");
+  });
+});
+
+/** 부재로 저장하며 건 시각 남기기(2026-12-26) — 결과와 시각을 한 번에 저장한다. 오늘 = 2027-05-10. */
+describe("부재로 저장하며 건 시각 남기기", () => {
+  const missed = (hour?: number, date = "2027-05-09") => ({ date, result: "부재", note: "", ...(hour === undefined ? {} : { hour }) });
+  it("keeps the called hour with the result, shows the hint, and becomes an absence_retry target on the next contact day", async () => {
+    let lead = await fresh("합성건시각");
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
+    const saved = await get(lead.id);
+    expect(saved).toMatchObject({ result: "부재", next: "2027-05-10", absences: [{ date: "2027-05-09", hour: 13 }] });
+    expect(dbSheetAbsenceHint(saved.absences!)).toBe("지금까지 13시에 걸었어요. 오전·오후·저녁에 걸어 보세요.");
+    const prefs = { reminderKinds: ["absence_retry" as const], meetingLeadMinutes: 60 as const, showCompanyNames: true };
+    const due = dueReminders({ leads: [saved] }, prefs, { date: "2027-05-10", weekday: 1, time: "09:45" });
+    expect(due.map(r => r.body)).toEqual(["어제 오후 1시엔 부재였던 합성건시각, 오전 10시에 다시 걸어 볼까요?"]);
+    // 시각이 없던 옛 저장은 알림 대상이 아니었다.
+    expect(dueReminders({ leads: [{ ...saved, absences: undefined }] }, prefs, { date: "2027-05-10", weekday: 1, time: "09:45" })).toEqual([]);
+  });
+  it.each([0, 7, 22, 23])("saves the result but no hour at %i시", async (hour) => {
+    let lead = await fresh();
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(hour), lead.revision)).lead;
+    const saved = await get(lead.id);
+    expect(saved).toMatchObject({ result: "부재", next: "2027-05-10" });
+    expect(saved.absences).toBeUndefined();
+  });
+  it("keeps 08시 and 21시, and ignores the hour for other results or when none is sent", async () => {
+    let lead = await fresh();
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(8, "2027-05-08"), lead.revision)).lead;
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(21), lead.revision)).lead;
+    const both = [{ date: "2027-05-08", hour: 8 }, { date: "2027-05-09", hour: 21 }];
+    expect((await get(lead.id)).absences).toEqual(both);
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(), lead.revision)).lead;
+    lead = (await saveDbSheetContact(ctx, lead.id, { ...missed(14), result: "재통화" }, lead.revision)).lead;
+    expect((await get(lead.id)).absences).toEqual(both);
+  });
+  it("records the same date·hour once, also against a hand-added line", async () => {
+    let lead = await fresh();
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 13 }, lead.revision)).lead;
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
+    expect((await get(lead.id)).absences).toEqual([{ date: "2027-05-09", hour: 13 }]);
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(10), lead.revision)).lead;
+    expect((await get(lead.id)).absences).toEqual([{ date: "2027-05-09", hour: 10 }, { date: "2027-05-09", hour: 13 }]);
+  });
+  it("never moves a hand-picked 다음 연락일, neither on save nor when the hour is changed", async () => {
+    let lead = await fresh();
+    lead = (await scheduleDbSheetContact(ctx, lead.id, "2027-05-24", lead.revision)).lead;
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
+    expect((await get(lead.id)).next).toBe("2027-05-24");
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 10 }, lead.revision, { date: "2027-05-09", hour: 13 })).lead;
+    expect(await get(lead.id)).toMatchObject({ next: "2027-05-24", absences: [{ date: "2027-05-09", hour: 10 }] });
+    // 저장 직후 「그날 다시」로 당긴 날짜도 시각을 바꾼다고 다음날로 밀리지 않는다.
+    lead = (await scheduleDbSheetContact(ctx, lead.id, "2027-05-09", lead.revision)).lead;
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 11 }, lead.revision, { date: "2027-05-09", hour: 10 })).lead;
+    expect(await get(lead.id)).toMatchObject({ next: "2027-05-09", absences: [{ date: "2027-05-09", hour: 11 }] });
+  });
+  it("changes the hour in one step and folds into an existing line", async () => {
+    let lead = await fresh();
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 10 }, lead.revision)).lead;
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
+    const revision = lead.revision;
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 10 }, revision, { date: "2027-05-09", hour: 13 })).lead;
+    expect(lead.revision).toBe(revision + 1);
+    expect((await get(lead.id)).absences).toEqual([{ date: "2027-05-09", hour: 10 }]);
+  });
+  it("does not change 컨택결과 or STEP 2 counts because of the hour", async () => {
+    let lead = await fresh();
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(), lead.revision)).lead;
+    const before = await salesSnapshot();
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 10 }, lead.revision, { date: "2027-05-09", hour: 13 })).lead;
+    expect((await get(lead.id)).result).toBe("부재");
+    expect(await salesSnapshot()).toBe(before);
+  });
+  it("saves result and hour together or not at all; a later step failing leaves both", async () => {
+    let lead = await fresh();
+    const stale = lead.revision;
+    lead = (await scheduleDbSheetContact(ctx, lead.id, "2027-05-24", lead.revision)).lead;
+    await expect(saveDbSheetContact(ctx, lead.id, missed(13), stale)).rejects.toBeInstanceOf(DbSheetConflict);
+    expect((await get(lead.id)).result).toBe("미컨택");
+    expect((await get(lead.id)).absences).toBeUndefined();
+    const revision = lead.revision;
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), revision)).lead;
+    // 대시보드는 이어서 다음 연락일을 보낸다 — 그쪽이 실패해도 앞에서 저장한 결과·시각은 남는다.
+    await expect(scheduleDbSheetContact(ctx, lead.id, "2027-05-31", revision)).rejects.toBeInstanceOf(DbSheetConflict);
+    expect(await get(lead.id)).toMatchObject({ result: "부재", next: "2027-05-24", absences: [{ date: "2027-05-09", hour: 13 }] });
   });
 });
 

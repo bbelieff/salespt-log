@@ -25,6 +25,11 @@ export function todayKST(now: Date = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
 }
 
+/** 지금 한국 시각의 「시」(0~23). */
+export function hourKST(now: Date = new Date()): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", hourCycle: "h23" }).format(now));
+}
+
 /** "YYYY-MM-DD" 형식이며 실제 달력에 존재하는 날짜인지 UTC 왕복으로 검증한다. */
 export function isValidISODate(value: string): boolean {
   const match = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);

@@ -391,6 +391,11 @@ function replace(next: any) { const i = store.dbRows.findIndex((l) => l.id === n
 function commit(old: any, next: any): Impact { const impact = impactOf(old, next); replace(next); applyImpact(impact); return impact; }
 const one = (lead: any, impact: Impact = zeroImpact()) => ({ leads: [present(lead)], impact });
 const withoutManual = (l: any) => { const c = { ...l }; delete c.manualStage; return c; };
+/** 서버 withAbsence 와 같은 규칙 — 같은 날짜·시각은 한 번, 최근 60줄. */
+const withAbsence = (list: any[] | undefined, add: { date: string; hour: number }, drop?: { date: string; hour: number }) => {
+  const same = (a: any, b?: any) => !!b && a.date === b.date && a.hour === b.hour;
+  return [...(list ?? []).filter((a) => !same(a, add) && !same(a, drop)), add].sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour).slice(-60);
+};
 const qualifiedDates = (l: any): string[] => [...new Set<string>((l._hist ?? []).filter((h: any) => h.qualified).map((h: any) => h.date))].sort();
 const TEXT_KEYS = ["supplier", "company", "owner", "biz", "address", "industry", "credit", "sales", "arrears", "funds", "memo"];
 function normalizeInput(raw: any): any {
@@ -453,8 +458,9 @@ function command(cmd: any): unknown {
       const nextDate = ["부재", "재통화"].includes(cmd.result) && !kept ? addDays(cmd.date, 1) : kept;
       const first = old.first || (["단순거절", "재통화", "컨택진행", "상담 후 거절"].includes(cmd.result) ? cmd.date : "");
       const base = withoutManual(old);
+      const called = cmd.result === "부재" && Number.isInteger(cmd.hour) && cmd.hour >= 8 && cmd.hour <= 21;
       const next = {
-        ...base, next: nextDate, revision: old.revision + 1, result: cmd.result, first, hasQualifiedContact: hist.some((h) => h.qualified),
+        ...base, ...(called ? { absences: withAbsence(old.absences, { date: cmd.date, hour: cmd.hour }) } : {}), next: nextDate, revision: old.revision + 1, result: cmd.result, first, hasQualifiedContact: hist.some((h) => h.qualified),
         stage: old.meetingId ? old.stage : contactStage({ ...base, stage: "", result: cmd.result }, consulted),
         contact: { ...old.contact, date: cmd.date, note: typeof cmd.note === "string" ? cmd.note : old.contact.note },
         followUp: { generation: g + (nextDate !== kept ? 1 : 0), completedGeneration: consumed ? g : old.followUp?.completedGeneration ?? null, lastContactDate: [old.followUp?.lastContactDate ?? "", cmd.date].sort().at(-1) },
@@ -489,7 +495,7 @@ function command(cmd: any): unknown {
       if (cmd.remove) next = { ...old, absences: rest, revision: old.revision + 1 };
       else {
         const reschedule = !old.next || old.next <= e.date;
-        next = { ...old, absences: [...rest, { date: e.date, hour: e.hour }].sort((a: any, b: any) => a.date.localeCompare(b.date) || a.hour - b.hour).slice(-60), revision: old.revision + 1 };
+        next = { ...old, absences: withAbsence(old.absences, { date: e.date, hour: e.hour }, cmd.replace), revision: old.revision + 1 };
         if (reschedule) next = { ...next, next: addDays(e.date, 1), followUp: { ...(old.followUp ?? { completedGeneration: null, lastContactDate: "" }), generation: (old.followUp?.generation ?? 0) + 1 } };
       }
       replace(next); return one(next);

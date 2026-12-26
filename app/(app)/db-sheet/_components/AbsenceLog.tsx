@@ -6,15 +6,12 @@
  */
 import { useState } from "react";
 import { DB_SHEET_CALL_HOURS, dbSheetAbsenceHint, type DbSheetAbsence } from "@/types/db-sheet";
-import { todayKST } from "@/util/week";
+import { hourKST, todayKST } from "@/util/week";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 import type { Row } from "./model";
 
 const SHOWN = 6;
-const nowHour = () => {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", hour12: false }).format(new Date()));
-  return Math.min(21, Math.max(8, Number.isFinite(h) ? h : 10));
-};
+const nowHour = () => Math.min(21, Math.max(8, hourKST()));
 
 /** suggested = 메모에 날짜가 적힌 부재(아직 안 담은 것) — 위에서 고른 시각으로 한 번에 담는다(2026-10-26 belie 「메모에서 담기」). */
 export function AbsenceLog({ row, onAbsence, suggested = [] }: { row: Pick<Row, "id" | "meetingId" | "absences">; onAbsence: (entry: DbSheetAbsence, remove?: boolean) => Promise<unknown>; suggested?: readonly string[] }) {
