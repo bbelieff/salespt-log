@@ -6,7 +6,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useDirtyEntry } from "@/components/DirtyGuard";
 import { useQueryClient } from "@tanstack/react-query";
-import { todayKST } from "@/util/week";
+import { dbSheetCallHour } from "@/types/db-sheet";
+import { hourKST, todayKST } from "@/util/week";
 import { contactDraft } from "./ContactPanel";
 import { sheetRequest } from "./recording-client";
 import { createDbSheetStore } from "./db-sheet-store";
@@ -20,6 +21,7 @@ export function useDbSheet() {
     transport: sheetRequest,
     invalidate: () => Promise.all(AFFECTED_QUERIES.map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
     today: todayKST,
+    callHour: () => dbSheetCallHour(hourKST()),
     contactDraft,
   }));
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
@@ -35,7 +37,7 @@ export function useDbSheet() {
   useDirtyEntry("db-sheet", state.pending > 0 || blocking, store.flushAll, store.discard, "DB 목록 변경사항");
   return {
     ...state,
-    clearAddition: store.clearAddition, clearNotice: store.clearNotice,
+    clearAddition: store.clearAddition, clearNotice: store.clearNotice, clearCalled: store.clearCalled, changeCalled: store.changeCalled,
     stage: store.stage, absence: store.absence, linkMeeting: store.linkMeeting, changeChannel: store.changeChannel, bulkInflow: store.bulkInflow, scheduleDelete: store.scheduleDelete, undoDelete: store.undoDelete, commitDelete: store.commitDelete,
     bulkSupplier: store.bulkSupplier, listTrash: store.listTrash, restoreTrash: store.restoreTrash, emptyTrash: store.emptyTrash,
     edit: store.edit, asInfo: store.asInfo, contact: store.contact, record: store.record, register: store.register,

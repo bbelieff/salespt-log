@@ -4,18 +4,20 @@
  * DB관리 탭 DB정보 창과 같은 입력: 컨택결과(부재·단순거절·재통화·미팅예약·컨택완료·AS신청) · 다음 연락일(익일·1주일·1개월) ·
  * 상담메모 · 장기관리/진행종료. 저장도 그 탭과 같은 서버 명령(POST /api/db-sheet — contact · schedule · save+meeting · stage).
  * 결과는 늘 오늘 날짜로 기록한다(DbContactActions 와 같은 규칙). 부재·재통화는 다음 연락일이 비면 서버가 다음날로 잡는다.
+ * 부재는 「건 시각」을 지금 시각으로 미리 채워 결과와 한 번에 저장한다(2026-12-26) — 몰아서 적을 땐 바꾸거나 「기록 안 함」.
  * 저장하면 줄이 목록에서 빠지므로 토스트는 줄이 아니라 이 훅을 부르는 대시보드 페이지가 띄운다(elements).
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { turnDate } from "@/components/ui/click-motion";
 import type { FollowUpItem } from "@/lib/analytics/dashboard-follow-ups";
-import { DbSheetLeadInput, dbSheetResultLabel, isDbSheetFollowUpResult, type DbSheetLead, type DbSheetManualStage } from "@/types/db-sheet";
+import { DbSheetLeadInput, dbSheetCallHour, dbSheetResultLabel, isDbSheetFollowUpResult, type DbSheetLead, type DbSheetManualStage } from "@/types/db-sheet";
 import { DATE_PICKS, formatPhone, shiftISODate } from "@/lib/analytics/db-import/model";
 import { useDbSheetLeads } from "@/query/db-sheet-hooks";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 import AppToast from "@/components/ui/AppToast";
-import { todayKST } from "@/util/week";
+import { hourKST, todayKST } from "@/util/week";
+import { CallHourSelect } from "../../db-sheet/_components/CallHour";
 import { sheetRequest } from "../../db-sheet/_components/recording-client";
 import "../../schedule/_components/board/week-board.css";
 
@@ -34,11 +36,11 @@ const md = (iso: string) => iso.slice(5).replace("-", "/");
 
 type Mode = Result | "next";
 export type LeadSave =
-  | { kind: "result"; result: Result; next: string; note: string }
+  | { kind: "result"; result: Result; next: string; note: string; /** 부재만 — 전화를 건 시각. */ hour?: number | null }
   | { kind: "meeting"; date: string; time: string; place: string; reservationNote: string; note: string }
   | { kind: "next"; next: string }
   | { kind: "stage"; stage: DbSheetManualStage };
-type Draft = {mode: Mode | null; note: string; next: string; date: string; time: string; place: string; reservationNote: string};
+type Draft = {mode: Mode | null; note: string; next: string; hour: number | null; date: string; time: string; place: string; reservationNote: string};
 class DateSaveError extends Error {
   constructor(readonly lead: DbSheetLead, readonly date: string, readonly result: Result) {
     super("다음 연락일을 저장하지 못했어요.");
@@ -64,7 +66,7 @@ export async function saveLeadContact(lead: DbSheetLead, input: LeadSave, today:
     await send({ action: "meeting", id: lead.id, revision: saved.revision, ...(input.place.trim() ? { place: input.place.trim() } : {}) });
     return `✓ 미팅예약 ${md(input.date)} ${input.time} · 일정·계약에 올렸어요`;
   }
-  const saved = after((await send({ action: "contact", id: lead.id, revision: lead.revision, date: today, result: input.result, note: input.note })).leads);
+  const saved = after((await send({ action: "contact", id: lead.id, revision: lead.revision, date: today, result: input.result, note: input.note, ...(input.hour == null ? {} : { hour: input.hour }) })).leads);
   if (input.next && input.next !== saved.next) {
     try { await send({ action: "schedule", id: lead.id, revision: saved.revision, next: input.next }); }
     catch { throw new DateSaveError(saved, input.next, input.result); }
@@ -78,19 +80,20 @@ function LeadContactPanel({ lead, pending, onSave, drafts }: { drafts: Map<strin
   const draft = drafts.get(lead.id);
   const [mode, setMode] = useState<Mode | null>(draft?.mode ?? null);
   const [note, setNote] = useState(draft?.note ?? lead.contact.note ?? "");
-  const [next, setNext] = useState(draft?.next ?? "");
+  const [next, setNext] = useState(draft?.next ?? ""), [hour, setHour] = useState(draft?.hour ?? null);
   const [date, setDate] = useState(draft?.date ?? ""), [time, setTime] = useState(draft?.time ?? "");
   const [place, setPlace] = useState(draft?.place ?? (lead.contact.ci?.소재지 || lead.address));
   const [reservationNote, setReservationNote] = useState(draft?.reservationNote ?? "");
   useEffect(() => {
-    if (mode || note !== (lead.contact.note ?? "")) drafts.set(lead.id, {mode, note, next, date, time, place, reservationNote});
-  }, [drafts,lead.id,lead.contact.note,mode,note,next,date,time,place,reservationNote]);
+    if (mode || note !== (lead.contact.note ?? "")) drafts.set(lead.id, {mode, note, next, hour, date, time, place, reservationNote});
+  }, [drafts,lead.id,lead.contact.note,mode,note,next,hour,date,time,place,reservationNote]);
   const [warn, setWarn] = useState("");
   // 부재·재통화는 다음날이 기본(서버 autoDbSheetNextContact 와 같은 값) — 미리 채워 두고 바꿀 수 있게.
   const pick = (m: Mode) => {
     setWarn("");
     setMode((cur) => (cur === m ? null : m));
     setNext(m === "부재" || m === "재통화" ? shiftISODate(today, { days: 1 }) : m === "next" ? lead.next : "");
+    setHour(m === "부재" ? dbSheetCallHour(hourKST()) : null);
   };
   const showsNext = mode === "next" || (mode !== null && mode !== "컨택진행" && isDbSheetFollowUpResult(mode));
   const fail = (e: unknown) => setWarn(e instanceof Error ? e.message : "저장하지 못했어요. 다시 시도해 주세요.");
@@ -105,7 +108,7 @@ function LeadContactPanel({ lead, pending, onSave, drafts }: { drafts: Map<strin
       if (!date || !time) { setWarn("미팅 날짜와 시간을 모두 골라 주세요"); return; }
       if (date < today) { setWarn("지난 날짜로는 예약할 수 없어요"); return; }
       input = { kind: "meeting", date, time, place, reservationNote: reservationNote.trim(), note };
-    } else input = { kind: "result", result: mode, next: showsNext ? next : "", note };
+    } else input = { kind: "result", result: mode, next: showsNext ? next : "", note, hour };
     try { await onSave(input); } catch (e) { fail(e); }
   };
   const stage = async (s: DbSheetManualStage) => { setWarn(""); try { await onSave({ kind: "stage", stage: s }); } catch (e) { fail(e); } };
@@ -137,6 +140,7 @@ function LeadContactPanel({ lead, pending, onSave, drafts }: { drafts: Map<strin
         <label>장소<input className="wb-in" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="업체 소재지" /></label>
         <label>예약비고<input className="wb-in" value={reservationNote} onChange={(e) => setReservationNote(e.target.value)} placeholder="미팅 전 준비정보" /></label>
       </>}
+      {mode === "부재" && <label className="tz-lead-hour">건 시각<CallHourSelect className="wb-in" value={hour} disabled={pending} onChange={setHour} /></label>}
       {showsNext && <div className="wb-fld">
         <span className="tz-lead-nexthead">다음 연락일
           <span className="tz-lead-picks" role="group" aria-label="다음 연락일 바로 넣기">

@@ -18,6 +18,8 @@ import type { ImportResult } from "./ImportResultNotice";
 
 /** 10초 되돌리기 동안 숨겨 둔 삭제 — 확정 전이라 서버에는 아직 그대로 있다. 숫자는 함께 정리될 일별 기록. */
 export type PendingDelete = { count: number; inflow: number; contacts: number; meetings: number };
+/** 표에서 「부재」를 고른 뒤 뜨는 알림 한 건 — hour = 함께 저장한 시각(null = 8시 전·21시 뒤라 안 남김), kept = 이 저장 전부터 그날 있던 시각(알림이 지우지 않는다). */
+export type CalledNotice = { id: string; date: string; hour: number | null; kept: readonly number[] };
 /** 여러 줄 작업 결과 — 바꾼 수 · 이미 그 상태 · 바꾸지 못한 줄(이유). */
 export type BulkOutcome = { done: number; unchanged: number; blocked: { id: string; company: string; reason: string }[] };
 const DEFAULT_RECORDING = { inflow: true, activities: true };
@@ -27,6 +29,7 @@ export type DbSheetState = {
   deleting: PendingDelete | null;
   /** 저장 오류와 별개로 보여 줄 안내(예: 삭제 확정 실패). */
   notice: string;
+  called: CalledNotice | null;
   suppliers: string[];
   addition: ImportResult | null;
   loading: boolean;
@@ -41,6 +44,8 @@ export type DbSheetStoreDeps = {
   /** 저장 뒤 다른 화면 캐시 새로고침. */
   invalidate: () => Promise<unknown>;
   today: () => string;
+  /** 지금 시각(8~21시, 밖이면 null) — 부재로 저장할 때 건 시각으로 함께 남긴다. */
+  callHour: () => number | null;
   /** 가져온 행의 첫 상담 초안(ContactPanel 규칙). */
   contactDraft: (row: Row) => ContactDraft;
   /** 0.5초 모으기 — 시험에서 가짜 타이머로 바꾼다. */
@@ -51,7 +56,7 @@ export type DbSheetStoreDeps = {
 export function createDbSheetStore(deps: DbSheetStoreDeps) {
   const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer = deps.clearTimer ?? ((t) => clearTimeout(t));
-  let state: DbSheetState = { leads: [], deleting: null, notice: "", suppliers: [], addition: null, loading: true, pending: 0, error: "" };
+  let state: DbSheetState = { leads: [], deleting: null, notice: "", called: null, suppliers: [], addition: null, loading: true, pending: 0, error: "" };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<DbSheetState>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
   const bumpPending = (n: number) => set({ pending: state.pending + n });
@@ -69,7 +74,11 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
   function remember(rows: DbSheetLead[]) {
     set({ suppliers: [...new Set([...state.suppliers, ...rows.map((r) => r.supplier)].filter(Boolean))] });
   }
-  function show(rows: DbSheetLead[]) { local = rows; set({ leads: rows }); }
+  /** 줄이 사라지면(삭제·다시 읽기) 그 줄의 건 시각 알림도 닫는다. */
+  function show(rows: DbSheetLead[]) {
+    const { called } = state;
+    local = rows; set({ leads: rows, ...(called && !rows.some((r) => r.id === called.id) ? { called: null } : {}) });
+  }
 
   /** 처음 불러오기 — 돌려주는 함수를 부르면 늦게 온 응답을 버린다(화면이 먼저 닫힌 경우). */
   function load(): () => void {
@@ -145,13 +154,33 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
       accept(rows, new Map([[id, version]]));
     });
   }
-  async function record(id: string, result: string, date: string) {
+  /** 시각을 바꾸지 못한 채 떠 있는 알림 — 이유는 그 알림에만 적혀 있다. */
+  let missed: CalledNotice | null = null;
+  const missedLine = ({ id }: CalledNotice): Partial<DbSheetState> => {
+    const row = local.find((r) => r.id === id);
+    // 「부재 기록」 칸은 컨택결과가 부재일 때만 DB정보에 보인다.
+    return row ? { notice: `${row.company || "이름 없는 업체"} 건 시각을 바꾸지 못했어요.${row.result === "부재" ? " DB정보의 「부재 기록」에서 고쳐 주세요." : ""}` } : {};
+  };
+  /** 다른 저장 때문에 알림이 바뀌거나 닫힐 때 — 시각을 바꾸지 못했다는 말이 함께 사라지지 않게 안내 줄로 옮긴다. */
+  const swapCalled = (called: CalledNotice | null) => set({ called, ...(missed && missed === state.called ? missedLine(missed) : {}) });
+  const endCalled = (id: string) => { if (state.called?.id === id) swapCalled(null); };
+  /**
+   * 컨택결과 저장. 오늘 부재로 적으면 누른 순간의 시각을 건 시각으로 함께 남긴다 — 어제·그제로 적으면 지금은 건 시각이 아니고, 미팅이 이어진 DB 는 부재 기록 칸이 없다.
+   * notify = 표에서 고름: 저장되면 남긴 시각을 알림으로 보여 준다(DB정보는 바로 아래 「부재 기록」에 보인다).
+   */
+  async function record(id: string, result: string, date: string, notify = false) {
+    const calledNow = result === "부재" && date === deps.today() && !local.find((r) => r.id === id)?.meetingId;
+    const hour = calledNow ? deps.callHour() : null;
+    // 같은 줄을 또 부재로 적으면 앞 저장의 알림은 바로 닫는다 — 열어 두면 거기서 고른 시각과 곧 뜰 새 알림의 시각이 어긋난다.
+    if (calledNow) endCalled(id);
     await flush(id);
     return enqueue(async () => {
       const version = versions.get(id) ?? 0;
       const lead = server.get(id)!;
-      const rows = await request({ action: "contact", id, revision: lead.revision, date, result, note: lead.contact.note });
+      const rows = await request({ action: "contact", id, revision: lead.revision, date, result, note: lead.contact.note, ...(hour === null ? {} : { hour }) });
       accept(rows, new Map([[id, version]]));
+      if (notify && calledNow) swapCalled({ id, date, hour, kept: (lead.absences ?? []).filter((a) => a.date === date).map((a) => a.hour) });
+      else endCalled(id);
     });
   }
   function edit(id: string, key: Key, value: string) {
@@ -160,7 +189,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
       if ((local.find((row) => row.id === id)?.first ?? "") === value) return;
       void firstDate(id, value).catch(() => {}); return;
     }
-    if (key === "result") { void record(id, value, deps.today()).catch(() => {}); return; }
+    if (key === "result") { void record(id, value, deps.today(), true).catch(() => {}); return; }
     if (key === "next") {
       if (local.find((row) => row.id === id)?.next === value) return;
       scheduleVersions.set(id, (versions.get(id) ?? 0) + 1);
@@ -253,13 +282,29 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
     }, true);
   }
   /** 부재 기록 한 줄 더하기·빼기(2026-10-23) — 표 값과 무관하게 바로 저장. */
-  async function absence(id: string, entry: DbSheetAbsence, remove = false) {
+  async function absence(id: string, entry: DbSheetAbsence, remove = false, replace?: DbSheetAbsence | null) {
     await flush(id);
     return enqueue(async () => {
       const version = versions.get(id) ?? 0;
-      const rows = await request({ action: "absence", id, revision: server.get(id)!.revision, entry, ...(remove ? { remove: true } : {}) });
+      const rows = await request({ action: "absence", id, revision: server.get(id)!.revision, entry, ...(remove ? { remove: true } : {}), ...(replace === undefined ? {} : { replace }) });
       accept(rows, new Map([[id, version]]));
     }, true);
+  }
+  /**
+   * 알림에서 건 시각 바꾸기·빼기 — 바꾸기는 한 명령(replace)이라 옛 시각만 빠지고 새 시각이 안 남는 일이 없다.
+   * 알림을 닫거나 다른 줄 알림으로 바뀐 뒤에도 고른 시각은 저장한다. 그때 실패하면 이유를 보여 줄 알림이 없으니 안내 줄로 알린다.
+   */
+  async function changeCalled(called: CalledNotice, from: number | null, to: number | null) {
+    const { id, date, kept } = called;
+    const old = from === null || kept.includes(from) ? null : { date, hour: from };
+    if (missed === called) missed = null; // 다시 고르면 알림에서도 앞 실패의 이유가 지워진다
+    try {
+      if (to !== null) await absence(id, { date, hour: to }, false, old);
+      else if (old) await absence(id, old, true);
+    } catch (e) {
+      if (state.called === called) missed = called; else set(missedLine(called));
+      throw e;
+    }
   }
   /** 따로 잡은 미팅 연결·풀기(2026-10-23) — 표시만 바꾸고 실적은 그대로. */
   async function linkMeeting(id: string, meetingId: string | null) {
@@ -375,6 +420,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
     load,
     clearAddition: () => set({ addition: null }),
     clearNotice: () => set({ notice: "" }),
+    clearCalled: () => set({ called: null }), changeCalled,
     stage, absence, linkMeeting, changeChannel, bulkInflow, bulkSupplier, scheduleDelete, undoDelete, commitDelete, listTrash, restoreTrash, emptyTrash,
     edit, asInfo, contact, record, register, add, flush, flushAll, discard, reload,
     recordingPreview, configure, inflowPreview, configureInflow,
