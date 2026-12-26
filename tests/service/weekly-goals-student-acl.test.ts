@@ -6,7 +6,7 @@ import { User } from "@/types";
  * Assignment alone must not authorize a trainer: the saved grade/grants decide.
  * Admin and self keep their pre-existing identity boundary. */
 const m = vi.hoisted(() => ({
-  getSessionEmail: vi.fn(), getActiveUserEmail: vi.fn(), getEffectiveRole: vi.fn(), resolveStudentViewContext: vi.fn(),
+  getSessionEmail: vi.fn(), getActiveUserEmail: vi.fn(), getEffectiveRole: vi.fn(), resolveStudentViewContext: vi.fn(), canOrgManagerView: vi.fn(),
   findUserByEmail: vi.fn(), findActiveArenaRowByEmail: vi.fn(), listAllUsers: vi.fn(), listDistinctUsers: vi.fn(),
   dbEnabled: vi.fn(), chooseDailySource: vi.fn(), sourceCohort: (u: { cohort: string }) => u.cohort, readSalesRowsFromDb: vi.fn(), readMeetingsFromDb: vi.fn(), readContractsFromDb: vi.fn(),
   readWeeklyGoal: vi.fn(), saveWeeklyGoal: vi.fn(), readWeeklyGoalPrivate: vi.fn(), saveWeeklyGoalPrivate: vi.fn(),
@@ -72,6 +72,31 @@ it("internal private write is also grant-gated", async () => {
   m.canAccess.mockResolvedValue(false);
   await expect(updateWeeklyGoalInternal(params(), { note: "x", revision: 0 })).rejects.toMatchObject({ status: 403 });
   expect(m.saveWeeklyGoalPrivate).not.toHaveBeenCalled();
+});
+
+it("조직 관리자 「기록 보기」 — 그 사람 주간 목표는 보이고, 저장·내부 기록은 막힌다(ADR-0046)", async () => {
+  m.getEffectiveRole.mockResolvedValue({ role: "trainee", status: "active" }); // 관리자 = 조직원 행 + captain_of
+  m.getSessionEmail.mockResolvedValue("manager@example.test");
+  m.canOrgManagerView.mockResolvedValue(true);
+  await expect(loadWeeklyGoals(params())).resolves.toMatchObject({ student: { email: TARGET.email }, canReadInternal: false });
+  expect(m.canOrgManagerView).toHaveBeenCalledWith("manager@example.test", TARGET.email);
+  await expect(loadWeeklyGoalInternal(params())).rejects.toMatchObject({ status: 403 });
+  await expect(updateWeeklyGoals(params(), publicInput())).rejects.toMatchObject({ status: 403 });
+  expect(m.saveWeeklyGoal).not.toHaveBeenCalled(); expect(m.readWeeklyGoalPrivate).not.toHaveBeenCalled();
+  m.canOrgManagerView.mockResolvedValue(false); // 보기 쿠키가 없거나 다른 조직 사람
+  await expect(loadWeeklyGoals(params())).rejects.toMatchObject({ status: 403 });
+});
+
+it("보관한 조직원이 트레이너로도 일하면 — 멈춘 본인 주간 목표는 열리지도 저장되지도 않고, 되돌리면 다시 열린다(ADR-0046 결정 9)", async () => {
+  actAs("trainer", TARGET.email);
+  const own = (status: "active" | "archived") => m.findUserByEmail.mockResolvedValue({ ...TARGET, cohort: "한길컨설팅(조직)", status });
+  const mine = new URLSearchParams({ student: TARGET.email, week: "1", enrollment: JSON.stringify(["한길컨설팅(조직)", "2026-09-04"]) });
+  own("archived");
+  await expect(loadWeeklyGoals(mine)).rejects.toMatchObject({ status: 403 });
+  await expect(updateWeeklyGoals(mine, publicInput())).rejects.toMatchObject({ status: 403 });
+  expect(m.readWeeklyGoal).not.toHaveBeenCalled(); expect(m.saveWeeklyGoal).not.toHaveBeenCalled();
+  own("active");
+  await expect(loadWeeklyGoals(mine)).resolves.toBeTruthy();
 });
 
 it("roster hides enrollments the trainer has no grant for", async () => {

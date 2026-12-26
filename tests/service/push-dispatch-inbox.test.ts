@@ -20,9 +20,9 @@ const sendPush = vi.fn();
 vi.mock("@/repo/db/push", () => store);
 vi.mock("@/repo/push-sender", () => ({ sendPush: (...a: unknown[]) => sendPush(...a), pushConfigured: () => true, vapidPublicKey: () => "pub" }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
-const findUserByEmail = vi.fn();
+const findUserByEmail = vi.fn(async (_email: unknown) => null as unknown);
 const listAllUsers = vi.fn(async () => [] as unknown[]);
-vi.mock("@/repo/users", () => ({ findUserByEmail: (...a: unknown[]) => findUserByEmail(...a), listAllUsers: () => listAllUsers() }));
+vi.mock("@/repo/users", () => ({ findUserByEmail: (email: unknown) => findUserByEmail(email), listAllUsers: () => listAllUsers() }));
 
 const todo = { id: "t1", 업체명: "가나상사", 제목: "서류 보완 요청", 예정일자: "2026-10-20", 예정시각: "", 완료여부: false, type: "실무", 기록종류: "todo", contractRef: "2026-10-01|가나상사", institutionRef: "" };
 const contract = { row: 3, 계약일: "2026-10-01", 업체명: "가나상사", 수납1: { 진행기관: "", 진행상품: "" }, 수납2: {}, 수납3: {} };
@@ -84,5 +84,18 @@ describe("비서 사서함 in the dispatch tick", () => {
     expect(people).toEqual(["pilot@example.com", "off@example.com"]); // the push run, then the inbox-only run
     expect(stats).toMatchObject({ reports: 1, reportsFailed: 0, reportsLeft: 0 });
     expect(inbox.deleteReportsBefore).toHaveBeenCalledWith("2026-07-25");
+  });
+  it("skips a paused org member (보관한 조직원, ADR-0046) — no notification, no summary; a graduate still gets both", async () => {
+    process.env.PUSH_AUDIENCE = "all";
+    const left = { ...trainee("left@example.com", "archived"), cohort: "한길컨설팅(조직)" };
+    const graduate = { ...trainee("grad@example.com", "archived"), cohort: "9" };
+    listAllUsers.mockResolvedValue([left, graduate]);
+    findUserByEmail.mockImplementation(async (email) => (email === left.email ? left : graduate));
+    store.listCandidates.mockResolvedValue([left, graduate].map(u => ({ email: u.email, prefs: DEFAULT_PUSH_PREFERENCES })));
+    inbox.reportsMadeOn.mockResolvedValue(new Set());
+    store.listPreferences.mockResolvedValue(new Map());
+    await dispatchDuePush(AT_0845);
+    expect(new Set(inbox.saveReport.mock.calls.map(c => (c as unknown as [string])[0]))).toEqual(new Set([graduate.email]));
+    expect(sendPush).toHaveBeenCalledTimes(1);
   });
 });

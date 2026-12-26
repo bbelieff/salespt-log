@@ -16,7 +16,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/repo/gcal-token", () => ({ getGcalConnection: async () => h.conn }));
 vi.mock("@/repo/gcal-client", () => ({ listEventsInRange: async () => h.events }));
-vi.mock("@/repo/users", () => ({ findUserByEmail: async () => ({ cohort: "10", cohortLabel: "10" }) }));
+vi.mock("@/repo/users", () => ({
+  findUserByEmail: async (email: string) => (email.startsWith("left@") ? { cohort: "한길컨설팅(조직)", status: "archived" } : { cohort: "10", cohortLabel: "10" }),
+}));
 vi.mock("@/service/daily-source", () => ({ usesDbStorage: () => h.db, sourceCohort: () => "10" }));
 vi.mock("@/service/todos", () => {
   class TodoOperationConflict extends Error {}
@@ -110,6 +112,10 @@ describe("dispatchGcalImports", () => {
     expect(await dispatchGcalImports(new Date("2026-11-21T00:00:00Z"))).toEqual({ users: 2, ran: 2, failed: 0, left: 0 });
     resetGcalImportThrottle();
     expect(await dispatchGcalImports(new Date("2026-11-21T00:00:00Z"), -1)).toMatchObject({ users: 2, ran: 0, left: 2 });
+  });
+  it("보관한 조직원(ADR-0046)은 건너뛴다", async () => {
+    h.emails = ["left@test.invalid", "b@test.invalid"];
+    expect(await dispatchGcalImports(new Date("2026-11-21T00:00:00Z"))).toEqual({ users: 2, ran: 1, failed: 0, left: 0 });
   });
   it("GCAL_AUTO_IMPORT=0 이면 끈다", async () => {
     h.emails = ["a@test.invalid"];

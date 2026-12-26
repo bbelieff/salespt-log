@@ -116,8 +116,10 @@ describe("audience switch (belie 2026-10-24 전 수강생 배포)", () => {
     process.env.PUSH_AUDIENCE = "all";
     findUserByEmail.mockResolvedValueOnce({ role: "trainee", status: "active" });
     expect(await sendTestPush("student@example.com", AT_0845)).toEqual({ ok: true, devices: 2 });
-    findUserByEmail.mockResolvedValueOnce({ role: "trainee", status: "archived" });
+    findUserByEmail.mockResolvedValueOnce({ role: "trainee", status: "archived", cohort: "9" });
     expect((await sendTestPush("graduate@example.com", AT_0845)).ok).toBe(true);
+    findUserByEmail.mockResolvedValueOnce({ role: "trainee", status: "archived", cohort: "한길컨설팅(조직)" }); // 보관한 조직원(ADR-0046)
+    await expect(sendTestPush("left@example.com", AT_0845)).rejects.toThrow("push_not_available");
     findUserByEmail.mockResolvedValueOnce({ role: "trainer", status: "active" });
     await expect(sendTestPush("trainer@example.com", AT_0845)).rejects.toThrow("push_not_available");
     findUserByEmail.mockResolvedValueOnce({ role: "trainee", status: "pending" });

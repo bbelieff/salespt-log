@@ -8,7 +8,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { summarizeFollowUps, UPCOMING_DAYS, type FollowUpSummary } from "@/lib/analytics/dashboard-follow-ups";
 import * as store from "@/repo/db/push";
-import type { Meeting } from "@/types";
+import { isPausedOrgMember, type Meeting } from "@/types";
 import { findUserByEmail, listAllUsers } from "@/repo/users";
 import { pushConfigured, sendPush, vapidPublicKey } from "@/repo/push-sender";
 import { DEFAULT_PUSH_PREFERENCES, PushPreferences, type PushDevice, type PushSlot, type PushSubscriptionInput } from "@/types/push";
@@ -20,6 +20,7 @@ import { buildMeetingResultMessage, buildPushMessage, dueMeetingResults, withDel
 import { buildSeedMessage, type SeedSources } from "./push-seed";
 import { dueReminders, REMINDER_DAILY_LIMIT, type ReminderSources } from "./push-reminders";
 import { purgeOldReports, reportDueSlots, reportPushMessage, reportsMadeOn, saveDailyReport } from "./push-inbox";
+import { isPausedAccount } from "./paused-member";
 import { addDaysISO, dueSlots, kstNow, nextNotification, onWeekday, WEEKDAY_LABELS, type KstNow } from "./push-schedule";
 
 const TTL_SECONDS: Record<store.DeliverySlot, number> = { morning: 4 * 3600, evening: 3 * 3600, test: 600, meeting: 3 * 3600, reminder: 30 * 60, dbfeed: 3 * 3600 };
@@ -34,6 +35,7 @@ export function isPushPilot(email: string): boolean {
 /**
  * PUSH_AUDIENCE=all opens push to every registered trainee, active or graduated (belie 2026-10-24,
  * 전 수강생 배포). Anything else keeps it to PUSH_PILOT_EMAILS — the rollback switch.
+ * A paused org member (보관한 조직원, ADR-0046) gets nothing: they can no longer open what the notification names.
  */
 export function pushAudience(): "all" | "pilot" {
   return process.env.PUSH_AUDIENCE?.trim() === "all" ? "all" : "pilot";
@@ -42,7 +44,7 @@ export async function isPushEligible(email: string): Promise<boolean> {
   if (isPushPilot(email)) return true;
   if (pushAudience() !== "all") return false;
   const user = await findUserByEmail(email);
-  return !!user && user.role === "trainee" && user.status !== "pending";
+  return !!user && user.role === "trainee" && user.status !== "pending" && !isPausedOrgMember(user);
 }
 function sendingOn(): boolean {
   return process.env.PUSH_ENABLED !== "0" && pushConfigured();
@@ -170,6 +172,7 @@ export async function dispatchDuePush(now = new Date()): Promise<DispatchStats> 
   if (!sendingOn()) return stats;
   const candidates = await store.listCandidates(pushAudience() === "all" ? null : pilotEmails());
   for (const { email, prefs } of candidates) {
+    if (await isPausedAccount(email)) continue;
     for (const slot of dueSlots(prefs, kst)) {
       stats.candidates++;
       const id = await store.claimDelivery(`${email}:${kst.date}:${slot}`, email, slot, kst.date);
@@ -212,7 +215,7 @@ export async function dispatchDuePush(now = new Date()): Promise<DispatchStats> 
 /** Who gets a 비서 사서함 — the same people who may turn notifications on. */
 async function reportPeople(): Promise<string[]> {
   if (pushAudience() !== "all") return pilotEmails().map(e => e.toLowerCase());
-  return (await listAllUsers()).filter(u => u.role === "trainee" && u.status !== "pending").map(u => u.email.toLowerCase());
+  return (await listAllUsers()).filter(u => u.role === "trainee" && u.status !== "pending" && !isPausedOrgMember(u)).map(u => u.email.toLowerCase());
 }
 
 /** Everyone else's summaries (notifications off or no device), three at a time until the time budget runs out. */

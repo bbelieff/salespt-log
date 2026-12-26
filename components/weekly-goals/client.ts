@@ -4,9 +4,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { WeeklyGoalView } from "@/types/weekly-goals";
 
 export class GoalRequestError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public code = "") { super(message); }
 }
-export const goalAccessDenied = (error: unknown) => error instanceof GoalRequestError && (error.status === 401 || error.status === 403);
+/** 볼 권한이 사라졌는가(그러면 다시 읽는다). 조직 관리자 「기록 보기」의 저장 거절(view_only)은 볼 권한이 그대로라 뺀다. */
+export const goalAccessDenied = (error: unknown) => error instanceof GoalRequestError && (error.status === 401 || error.status === 403) && error.code !== "view_only";
 export async function goalJSON<T>(url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { method: body === undefined ? "GET" : "PUT", cache: "no-store",
     headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal });
@@ -16,7 +17,10 @@ export async function goalJSON<T>(url: string, body?: unknown, signal?: AbortSig
     // Preserve observed transport status even when an auth proxy returns HTML or an empty body.
     throw new GoalRequestError(res.status, res.status === 401 || res.status === 403 ? "접근 권한을 다시 확인해 주세요." : "응답을 확인하지 못했어요. 다시 시도해 주세요.");
   }
-  if (!res.ok) throw new GoalRequestError(res.status, typeof value?.error === "string" ? value.error : "다시 시도해 주세요.");
+  if (!res.ok) {
+    const code = typeof value?.error === "string" ? value.error : "";
+    throw new GoalRequestError(res.status, typeof value?.message === "string" ? value.message : code || "다시 시도해 주세요.", code);
+  }
   return value as T;
 }
 export function goalParams(view: WeeklyGoalView) {

@@ -1,4 +1,4 @@
-/** /api/org·/api/org/view·/api/org/join 공용 — 보는 사람(로그인한 본인)과 오류 응답. */
+/** /api/org·/api/org/view·/api/org/join 공용 — 보는 사람(로그인한 본인)과 오류 응답(join 은 오류 응답만). */
 import { NextResponse } from "next/server";
 import { getSessionEmail, isAdminEmail } from "@/auth/identity";
 import { OrgManageError, type OrgViewer } from "@/service/org-manage";
