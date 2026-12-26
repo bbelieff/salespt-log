@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
   view: vi.fn(), writable: vi.fn(), user: vi.fn(), enabled: vi.fn(),
-  firstDate:vi.fn(),inflow:vi.fn(),suppliers:vi.fn(),recording:vi.fn(),deletion:vi.fn(),list: vi.fn(), save: vi.fn(), schedule: vi.fn(), contact: vi.fn(), absence: vi.fn(), meeting: vi.fn(), batch: vi.fn(),
+  firstDate:vi.fn(),inflow:vi.fn(),suppliers:vi.fn(),recording:vi.fn(),deletion:vi.fn(),list: vi.fn(), save: vi.fn(), schedule: vi.fn(), contact: vi.fn(), absence: vi.fn(), unabsence: vi.fn(), meeting: vi.fn(), batch: vi.fn(),
   salesSync: vi.fn(), meetingSync: vi.fn(),
   contracts: vi.fn(), todos: vi.fn(),
 }));
@@ -21,7 +21,7 @@ vi.mock("@/repo/db/db-sheet", () => ({
   DbSheetLinkedMeetingReadOnly: class extends Error { constructor() { super("예약된 업체정보와 일정은 STEP 3 일정·계약에서 수정해 주세요."); } },
   DbSheetOperationBlocked:class extends Error {},DbSheetDuplicate:class extends Error {},listDbSheetSuppliers:mocks.suppliers,changeDbSheetRecording:mocks.recording,deleteDbSheetLead:mocks.deletion,
   DbSheetConflict: class extends Error {}, listDbSheet: mocks.list,
-  setDbSheetFirstDate:mocks.firstDate,changeDbSheetInflow:mocks.inflow,saveDbSheetLead: mocks.save, scheduleDbSheetContact: mocks.schedule, saveDbSheetContact: mocks.contact, addDbSheetAbsence: mocks.absence,
+  setDbSheetFirstDate:mocks.firstDate,changeDbSheetInflow:mocks.inflow,saveDbSheetLead: mocks.save, scheduleDbSheetContact: mocks.schedule, saveDbSheetContact: mocks.contact, addDbSheetAbsence: mocks.absence, removeDbSheetAbsence: mocks.unabsence,
   registerDbSheetMeeting: mocks.meeting, importDbSheetLeads: mocks.batch,
   listDbSheetTrash: vi.fn(async () => []), restoreDbSheetTrash: vi.fn(async () => []), emptyDbSheetTrash: vi.fn(async () => 0),
 }));
@@ -126,6 +126,15 @@ describe("DB sheet HTTP + real service boundary", () => {
     const entry = { date: "2026-10-12", hour: 10 }, replace = { date: "2026-10-12", hour: 13 };
     expect((await POST(request({ action: "absence", id, revision: 1, entry, replace }))).status).toBe(200);
     expect(mocks.absence).toHaveBeenCalledWith(ctx, id, entry, 1, replace);
+    // 뺄 줄이 없는 시각 고치기(null)와 새 전화 더하기(없음)를 구별해 넘긴다.
+    expect((await POST(request({ action: "absence", id, revision: 1, entry, replace: null }))).status).toBe(200);
+    expect(mocks.absence).toHaveBeenLastCalledWith(ctx, id, entry, 1, null);
+    expect((await POST(request({ action: "absence", id, revision: 1, entry }))).status).toBe(200);
+    expect(mocks.absence).toHaveBeenLastCalledWith(ctx, id, entry, 1, undefined);
+    mocks.unabsence.mockResolvedValue({ ...change, changedSales: [] });
+    expect((await POST(request({ action: "absence", id, revision: 1, entry, remove: true }))).status).toBe(200);
+    expect(mocks.unabsence).toHaveBeenCalledWith(ctx, id, entry, 1);
+    expect(mocks.absence).toHaveBeenCalledTimes(3);
     expect((await POST(request({ action: "import", batchId, leads: [input] }))).status).toBe(200);
     expect(mocks.batch).toHaveBeenCalledWith(ctx, batchId, [input]);
   });

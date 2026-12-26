@@ -94,17 +94,18 @@ describe("db-sheet-store", () => {
 
 /** 부재로 저장하며 건 시각 남기기(2026-12-26) — 오늘 2026-10-19, 지금 13시. */
 describe("부재의 건 시각", () => {
-  const today = "2026-10-19";
-  /** 보낸 명령을 적고 revision 을 하나씩 올려 주는 가짜 서버. fail = 다음 저장 하나를 거절, gone = 다시 읽으면 줄이 없다. */
+  const today = "2026-10-19", OTHER = "22222222-2222-4222-8222-222222222222";
+  const line = "예시상사 건 시각을 바꾸지 못했어요. DB정보의 「부재 기록」에서 고쳐 주세요.";
+  /** 보낸 명령을 적고 revision 을 하나씩 올려 주는 가짜 서버(예시상사 · 다른상사). fail = 다음 저장 하나를 거절, gone = 다시 읽으면 줄이 없다. */
   async function open(lead: Partial<DbSheetLead> = {}, over: Partial<DbSheetStoreDeps> = {}) {
     const sent: Record<string, unknown>[] = [], server = { fail: false, gone: false };
-    let row = base(lead);
+    let rows = [base(lead), base({ id: OTHER, company: "다른상사" })];
     const { store } = setup(async (body) => {
-      if (!body) return { leads: server.gone ? [] : [row] };
+      if (!body) return { leads: server.gone ? [] : rows };
       if (server.fail) { server.fail = false; throw new Error("합성 저장 실패"); }
-      const command = body as Record<string, unknown>; sent.push(command);
-      row = { ...row, revision: row.revision + 1, ...(command.action === "contact" ? { result: command.result as DbSheetLead["result"] } : {}) };
-      return { leads: [row] };
+      const command = body as Record<string, unknown>, id = command.id ?? (command.lead as DbSheetLead).id; sent.push(command);
+      rows = rows.map((r) => (r.id !== id ? r : { ...r, revision: r.revision + 1, ...(command.action === "contact" ? { result: command.result as DbSheetLead["result"] } : {}) }));
+      return { leads: rows.filter((r) => r.id === id) };
     }, over);
     store.load(); await settle();
     return { store, sent, server, called: () => store.getState().called };
@@ -116,7 +117,7 @@ describe("부재의 건 시각", () => {
     expect(called()).toBeNull();
     await settle();
     expect(sent).toEqual([{ action: "contact", id: ID, revision: 1, date: today, result: "부재", note: "", hour: 13 }]);
-    expect(called()).toEqual({ id: ID, date: today, hour: 13 });
+    expect(called()).toEqual({ id: ID, date: today, hour: 13, kept: [] });
   });
   it("다른 화면을 다시 읽는 동안에도 알림은 저장되자마자 뜬다", async () => {
     const { store, called } = await open({}, { invalidate: () => new Promise(() => {}) });
@@ -134,7 +135,7 @@ describe("부재의 건 시각", () => {
     const { store, sent, called } = await open({}, { callHour: () => null });
     store.edit(ID, "result", "부재"); await settle();
     expect(sent[0]).not.toHaveProperty("hour");
-    expect(called()).toEqual({ id: ID, date: today, hour: null });
+    expect(called()).toEqual({ id: ID, date: today, hour: null, kept: [] });
   });
   it.each([
     ["다른 결과", {}, "재통화", today],
@@ -153,34 +154,78 @@ describe("부재의 건 시각", () => {
     expect(sent[0]).toMatchObject({ hour: 13 });
     expect(called()).toBeNull();
   });
-  it("알림에서 바꾸기는 한 명령(replace), 「기록 안 함」은 빼기, 없던 시각은 더하기", async () => {
+  it("알림에서 바꾸기는 한 명령(replace), 「기록 안 함」은 빼기, 다시 고르면 다음 연락일을 건드리지 않는 더하기(replace: null)", async () => {
     const { store, sent, called } = await open();
     store.edit(ID, "result", "부재"); await settle();
-    await store.changeCalled(ID, 10); await store.changeCalled(ID, null); await store.changeCalled(ID, 9);
+    const notice = called()!;
+    await store.changeCalled(notice, 13, 10); await store.changeCalled(notice, 10, null); await store.changeCalled(notice, null, 9);
     expect(sent.slice(1)).toEqual([
       { action: "absence", id: ID, revision: 2, entry: { date: today, hour: 10 }, replace: { date: today, hour: 13 } },
       { action: "absence", id: ID, revision: 3, entry: { date: today, hour: 10 }, remove: true },
-      { action: "absence", id: ID, revision: 4, entry: { date: today, hour: 9 } },
+      { action: "absence", id: ID, revision: 4, entry: { date: today, hour: 9 }, replace: null },
     ]);
-    expect(called()).toEqual({ id: ID, date: today, hour: 9 });
+    expect(called()).toBe(notice);
   });
-  it("시각 바꾸기가 실패하면 앞서 남긴 시각 그대로이고 다음 저장을 막지 않는다", async () => {
+  it("이 저장 전부터 그날 있던 시각은 알림에서 거쳐 가거나 빼도 지우지 않는다", async () => {
+    const { store, sent, called } = await open({ absences: [{ date: "2026-10-18", hour: 9 }, { date: today, hour: 10 }] });
+    store.edit(ID, "result", "부재"); await settle();
+    const notice = called()!;
+    expect(notice.kept).toEqual([10]);
+    await store.changeCalled(notice, 13, 10); await store.changeCalled(notice, 10, 9); await store.changeCalled(notice, 9, 10); await store.changeCalled(notice, 10, null);
+    expect(sent.slice(1).map((c) => [(c.entry as { hour: number }).hour, c.replace, c.remove])).toEqual([
+      [10, { date: today, hour: 13 }, undefined], [9, null, undefined], [10, { date: today, hour: 9 }, undefined],
+    ]);
+  });
+  it("시각 바꾸기가 실패하면 다음 저장을 막지 않고, 이유는 떠 있는 알림이 보여 준다", async () => {
+    const { store, sent, server, called } = await open();
+    store.edit(ID, "result", "부재"); await settle();
+    server.fail = true;
+    await expect(store.changeCalled(called()!, 13, 10)).rejects.toThrow("합성 저장 실패");
+    expect(store.getState()).toMatchObject({ error: "", notice: "" });
+    await store.changeCalled(called()!, 13, 10);
+    expect(sent.at(-1)).toMatchObject({ entry: { hour: 10 }, replace: { hour: 13 } });
+  });
+  it("알림을 닫은 뒤에도 고른 시각을 저장하고, 그때 실패하면 안내 줄로 알린다", async () => {
+    const { store, sent, server, called } = await open();
+    store.edit(ID, "result", "부재"); await settle();
+    const notice = called()!;
+    store.clearCalled(); await store.changeCalled(notice, 13, 10);
+    expect(sent.at(-1)).toMatchObject({ action: "absence", id: ID, entry: { hour: 10 }, replace: { hour: 13 } });
+    expect(called()).toBeNull();
+    server.fail = true;
+    await expect(store.changeCalled(notice, 10, 11)).rejects.toThrow("합성 저장 실패");
+    expect(store.getState().notice).toBe(line);
+  });
+  // 재통화로 바뀐 업체는 DB정보에 「부재 기록」 칸이 없다 — 고칠 곳은 알려 주지 않는다.
+  it.each([["다른 업체의 부재", OTHER, "부재", line], ["같은 업체의 다른 결과", ID, "재통화", "예시상사 건 시각을 바꾸지 못했어요."]])("시각을 바꾸지 못한 알림이 %s 저장에 밀려나면 이유를 안내 줄로 옮긴다", async (_name, id, result, notice) => {
+    const { store, server, called } = await open();
+    store.edit(ID, "result", "부재"); await settle();
+    const first = called()!;
+    server.fail = true;
+    const change = store.changeCalled(first, 13, 10); store.edit(id, "result", result);
+    await expect(change).rejects.toThrow("합성 저장 실패"); await settle();
+    expect(called()).not.toBe(first);
+    expect(store.getState().notice).toBe(notice);
+  });
+  it("알림에서 다시 골라 저장되면 안내 줄로 옮기지 않는다", async () => {
     const { store, server, called } = await open();
     store.edit(ID, "result", "부재"); await settle();
     server.fail = true;
-    await expect(store.changeCalled(ID, 10)).rejects.toThrow("합성 저장 실패");
-    expect(called()?.hour).toBe(13);
-    expect(store.getState().error).toBe("");
-    await store.changeCalled(ID, 10);
-    expect(called()?.hour).toBe(10);
+    const first = called()!;
+    await expect(store.changeCalled(first, 13, 10)).rejects.toThrow("합성 저장 실패");
+    store.edit(OTHER, "result", "부재"); await store.changeCalled(first, 13, 10); await settle(); // 다시 고른 시각은 다른 업체 저장 뒤에 줄을 선다
+    expect(store.getState()).toMatchObject({ notice: "", called: { id: OTHER } });
   });
-  it("알림이 닫혔거나 다른 줄의 것으로 바뀌었으면 시각을 보내지 않는다", async () => {
+  it("다른 줄을 부재로 저장하면 그 줄 알림으로 바뀌고, 앞 알림에서 이어 저장하는 시각은 원래 줄에 적는다", async () => {
     const { store, sent, called } = await open();
     store.edit(ID, "result", "부재"); await settle();
-    await store.changeCalled("22222222-2222-4222-8222-222222222222", 10);
-    expect(called()?.hour).toBe(13);
-    store.clearCalled(); await store.changeCalled(ID, 10);
-    expect(sent.map((c) => c.action)).toEqual(["contact"]);
+    const first = called()!;
+    store.edit(OTHER, "result", "재통화"); await settle();
+    expect(called()).toBe(first);
+    store.edit(OTHER, "result", "부재"); await settle();
+    await store.changeCalled(first, 13, 10);
+    expect(sent.at(-1)).toMatchObject({ action: "absence", id: ID, entry: { hour: 10 }, replace: { hour: 13 } });
+    expect(store.getState()).toMatchObject({ notice: "", called: { id: OTHER } });
   });
   it("부재 저장이 실패하면 알리지 않는다", async () => {
     const { store, server, called } = await open();
@@ -188,10 +233,12 @@ describe("부재의 건 시각", () => {
     expect(called()).toBeNull();
     expect(store.getState().error).toBe("합성 저장 실패");
   });
-  it("결과를 다시 바꾸거나 줄이 사라지면 알림을 닫는다", async () => {
+  it("같은 줄의 결과를 다시 고르면 바로 닫고, 줄이 사라져도 닫는다", async () => {
     const { store, server, called } = await open();
     store.edit(ID, "result", "부재"); await settle(); expect(called()).not.toBeNull();
-    store.edit(ID, "result", "재통화"); await settle(); expect(called()).toBeNull();
+    store.edit(ID, "result", "부재"); expect(called()).toBeNull(); // 같은 시각에 또 적어도 새 알림으로 뜬다
+    await settle(); expect(called()?.hour).toBe(13);
+    store.edit(ID, "result", "부재"); store.edit(ID, "result", "재통화"); await settle(); await settle(); expect(called()).toBeNull();
     store.edit(ID, "result", "부재"); await settle(); expect(called()).not.toBeNull();
     server.gone = true; await store.reload(); expect(called()).toBeNull();
   });

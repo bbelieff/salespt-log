@@ -24,19 +24,18 @@ let host: HTMLDivElement, root: Root;
 beforeEach(() => { sent.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); });
 const hourSelect = () => host.querySelector<HTMLSelectElement>('select[aria-label="건 시각"]');
-async function choose(value: string) {
+function pick(value: string) {
   const select = hourSelect()!;
-  await act(async () => {
-    select.focus();
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  select.focus();
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
 }
+const choose = (value: string) => act(async () => pick(value));
 
 describe("DB 목록 표의 알림", () => {
   const onClose = vi.fn();
   let answer: { resolve: () => void; reject: (e: Error) => void };
-  const onHour = vi.fn((_hour: number | null) => new Promise<void>((resolve, reject) => { answer = { resolve, reject }; }));
+  const onHour = vi.fn((_from: number | null, _to: number | null) => new Promise<void>((resolve, reject) => { answer = { resolve, reject }; }));
   const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
   const pointer = (type: "pointerover" | "pointerout") => act(() => { hourSelect()!.dispatchEvent(new MouseEvent(type, { bubbles: true })); });
   beforeEach(async () => {
@@ -59,17 +58,34 @@ describe("DB 목록 표의 알림", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
   it("저장하는 동안 또 고르면 마지막에 고른 시각을 이어서 저장하고, 다 저장되면 10초 뒤 닫힌다", async () => {
-    await choose("10"); await choose("11"); await choose("12"); wait(30_000);
+    await choose("10");
+    expect(hourSelect()!.disabled).toBe(false);
+    await choose("11"); await choose("12"); act(() => hourSelect()!.blur()); wait(30_000);
     expect(hourSelect()!.value).toBe("12");
-    expect(onHour.mock.calls).toEqual([[10]]);
+    expect(onHour.mock.calls).toEqual([[13, 10]]);
     await act(async () => answer.resolve());
-    expect(onHour.mock.calls).toEqual([[10], [12]]);
+    expect(onHour.mock.calls).toEqual([[13, 10], [10, 12]]);
     wait(30_000);
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => answer.resolve());
     expect(hourSelect()!.value).toBe("12");
     wait(10_100);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+  it("저장이 막 끝나 화면이 다시 그려지기 전에 고른 시각도 저장한다", async () => {
+    await choose("10");
+    await act(async () => {
+      answer.resolve();
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      pick("11");
+    });
+    expect(onHour.mock.calls).toEqual([[13, 10], [10, 11]]);
+  });
+  it("저장하는 사이 알림이 닫혀도 마지막에 고른 시각을 이어서 저장한다", async () => {
+    await choose("10"); await choose("11");
+    await act(async () => root.render(null));
+    await act(async () => answer.resolve());
+    expect(onHour.mock.calls).toEqual([[13, 10], [10, 11]]);
   });
   it("이어서 저장하던 것이 실패하면 마지막으로 저장된 시각으로 되돌린다", async () => {
     await choose("10"); await choose("11");
@@ -79,11 +95,11 @@ describe("DB 목록 표의 알림", () => {
     expect(host.querySelector("[role=alert]")!.textContent).toBe("합성 저장 실패");
     await choose("11");
     expect(host.querySelector("[role=alert]")).toBeNull();
-    expect(onHour.mock.calls).toEqual([[10], [11], [11]]);
+    expect(onHour.mock.calls).toEqual([[13, 10], [10, 11], [10, 11]]);
   });
   it("「기록 안 함」은 null 로 넘긴다", async () => {
     await choose("");
-    expect(onHour.mock.calls).toEqual([[null]]);
+    expect(onHour.mock.calls).toEqual([[13, null]]);
   });
   it("저장하지 못하면 앞 시각으로 되돌리고 이유를 보여 주며, 칸을 떠날 때까지 남는다", async () => {
     await choose("10");

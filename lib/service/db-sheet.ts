@@ -24,7 +24,7 @@ export const DbSheetCommand = z.discriminatedUnion("action", [
   // place: 통화 정리 확정이 넘기는 들은 장소(없으면 업체 소재지, 2026-11-03).
   z.object({ action: z.literal("meeting"), id: z.string().uuid(), revision, place: z.string().max(200).optional() }),
   z.object({ action: z.literal("stage"), id: z.string().uuid(), revision, stage: DbSheetManualStage }),
-  z.object({ action: z.literal("absence"), id: z.string().uuid(), revision, entry: DbSheetAbsence, remove: z.boolean().optional(), replace: DbSheetAbsence.optional() }),
+  z.object({ action: z.literal("absence"), id: z.string().uuid(), revision, entry: DbSheetAbsence, remove: z.boolean().optional(), replace: DbSheetAbsence.nullish() }),
   z.object({ action: z.literal("link-meeting"), id: z.string().uuid(), revision, meetingId: z.string().uuid() }),
   z.object({ action: z.literal("unlink-meeting"), id: z.string().uuid(), revision }),
   // 유형 바꾸기 — 미팅이 잡힌 DB 도 미팅·일별 숫자를 함께 옮긴다(2026-12-07, ADR-0040 후속).

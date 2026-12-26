@@ -17,11 +17,11 @@ export function CallHourSelect({ value, onChange, className, disabled }: { value
 }
 
 /** 표는 고르는 즉시 저장돼 미리 물어볼 자리가 없다 — 남긴 시각을 보여 주고 그 자리에서 고친다. 10초 뒤 닫히고, 마우스를 올린 동안·시각을 고르는 동안은 남는다. */
-export function CallHourToast({ company, hour, onHour, onClose }: { company: string; hour: number | null; onHour: (hour: number | null) => Promise<unknown>; onClose: () => void }) {
+export function CallHourToast({ company, hour, onHour, onClose }: { company: string; hour: number | null; onHour: (from: number | null, to: number | null) => Promise<unknown>; onClose: () => void }) {
   const [picked, setPicked] = useState(hour), [error, setError] = useState("");
   const [over, setOver] = useState(false), [choosing, setChoosing] = useState(false), [busy, setBusy] = useState(false);
-  /** 고른 시각과 서버에 남은 시각 — 저장하는 사이에 또 고를 수 있어 따로 둔다. */
-  const want = useRef(hour), saved = useRef(hour);
+  /** 고른 시각과 서버에 남은 시각 — 저장하는 사이에 또 고를 수 있어 따로 둔다. saving 은 화면이 다시 그려지기 전에 고른 것도 놓치지 않게 state 가 아니다. */
+  const want = useRef(hour), saved = useRef(hour), saving = useRef(false);
   const held = over || choosing || busy;
   useEffect(() => {
     if (held) return;
@@ -31,16 +31,16 @@ export function CallHourToast({ company, hour, onHour, onClose }: { company: str
   /** 저장하는 동안에도 칸을 잠그지 않는다(잠그면 키보드 자리를 잃는다). 그 사이 또 고르면 마지막에 고른 시각을 이어서 저장한다. */
   async function change(next: number | null) {
     want.current = next; setPicked(next); setError("");
-    if (busy) return;
-    setBusy(true);
+    if (saving.current) return;
+    saving.current = true; setBusy(true);
     try {
-      while (saved.current !== want.current) { const sending = want.current; await onHour(sending); saved.current = sending; }
+      while (saved.current !== want.current) { const to = want.current; await onHour(saved.current, to); saved.current = to; }
       setChoosing(false);
     } catch (e) {
       want.current = saved.current; setPicked(saved.current);
       // 서버가 알려 준 이유만 그대로 보여 준다 — 인터넷이 끊긴 때의 브라우저 영어 문장은 내보내지 않는다.
       setError(e instanceof SheetRequestError ? e.message : "저장하지 못했어요. 다시 시도해 주세요.");
-    } finally { setBusy(false); }
+    } finally { saving.current = false; setBusy(false); }
   }
   return <AppToast raised solid>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2" onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)} onFocus={() => setChoosing(true)} onBlur={() => setChoosing(false)}>

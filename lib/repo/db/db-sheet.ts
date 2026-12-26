@@ -141,8 +141,8 @@ export async function listDbSheet(ctx:DbSheetContext):Promise<DbSheetLead[]>{
 }
 export async function saveDbSheetLead(ctx:DbSheetContext,input:unknown,expectedRevision:number|null,scheduleNext=false,allowDuplicate=false){return transaction(ctx,c=>save(c,ctx,input,expectedRevision,scheduleNext,allowDuplicate));}
 /** 부재 기록 한 줄 합치기 — 같은 날짜·시각은 한 번만, 최근 60줄까지. drop = 시각을 바꿀 때 빠지는 옛 줄. */
-function withAbsence(list:readonly DbSheetAbsence[]|undefined,add:DbSheetAbsence,drop?:DbSheetAbsence):DbSheetAbsence[]{
- const same=(a:DbSheetAbsence,b?:DbSheetAbsence)=>a.date===b?.date&&a.hour===b.hour;
+function withAbsence(list:readonly DbSheetAbsence[]|undefined,add:DbSheetAbsence,drop?:DbSheetAbsence|null):DbSheetAbsence[]{
+ const same=(a:DbSheetAbsence,b?:DbSheetAbsence|null)=>a.date===b?.date&&a.hour===b.hour;
  return [...(list??[]).filter(a=>!same(a,add)&&!same(a,drop)),add].sort((a,b)=>a.date.localeCompare(b.date)||a.hour-b.hour).slice(-60);
 }
 /** hour = 부재로 저장할 때 전화를 건 시각(2026-12-26). 결과와 한 번에 저장해 앞은 되고 뒤만 실패하는 일이 없다. 8~21시 밖이면 결과만 남는다. */
@@ -279,14 +279,14 @@ export async function listDbSheetSuppliers(ctx:DbSheetContext){
  guard(ctx);const r=await getDbPool().query("select distinct trim(data->>'supplier') as supplier from db_sheet_history where spreadsheet_id=$1 and trim(coalesce(data->>'supplier',''))<>'' order by supplier",[ctx.spreadsheetId]);return r.rows.map((x:{supplier:string})=>x.supplier);
 }
 
-/** 부재 기록 추가(2026-10-23 belie) — 같은 날짜·시각은 한 번만, 최근 60줄까지. 컨택결과·실적은 바꾸지 않는다. replace = 이 줄을 대신한다(시각 바꾸기를 한 번에). */
-export async function addDbSheetAbsence(ctx:DbSheetContext,leadId:string,entry:DbSheetAbsence,expectedRevision:number,replace?:DbSheetAbsence):Promise<DbSheetChange>{
+/** 부재 기록 추가(2026-10-23 belie) — 같은 날짜·시각은 한 번만, 최근 60줄까지. 컨택결과·실적은 바꾸지 않는다. replace = 새로 건 전화가 아니라 이미 저장한 부재의 시각 고치기 — 그 줄을 대신하고(null = 뺄 줄 없음) 다음 연락일은 그대로 둔다. */
+export async function addDbSheetAbsence(ctx:DbSheetContext,leadId:string,entry:DbSheetAbsence,expectedRevision:number,replace?:DbSheetAbsence|null):Promise<DbSheetChange>{
  z.string().uuid().parse(leadId);const add=DbSheetAbsence.parse(entry);
  return transaction(ctx,async c=>{
   const old=await expected(c,ctx,leadId,expectedRevision);
   const list=withAbsence(old.absences,add,replace);
-  // 부재를 적으면 다음 연락일을 그 다음날로(2026-10-25 belie) — 비었거나 이미 지난(그날까지인) 예약일 때만. 새 예약 세대. 시각만 바꿀 때는 그대로 둔다.
-  const reschedule=!replace&&(!old.next||old.next<=add.date);
+  // 부재를 적으면 다음 연락일을 그 다음날로(2026-10-25 belie) — 비었거나 이미 지난(그날까지인) 예약일 때만. 새 예약 세대.
+  const reschedule=replace===undefined&&(!old.next||old.next<=add.date);
   const next=reschedule?fmtISO(addDays(parseISO(add.date),1)):old.next;
   const followUp=reschedule?{generation:(old.followUp?.generation??0)+1,completedGeneration:old.followUp?.completedGeneration??null,lastContactDate:old.followUp?.lastContactDate??""}:old.followUp;
   const lead:DbSheetLead={...old,absences:list,next,...(followUp?{followUp}:{}),revision:old.revision+1};

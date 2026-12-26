@@ -11,7 +11,7 @@ vi.mock("@/repo/db/client", () => ({ dbEnabled: () => true, getDbPool: () => ({ 
 vi.mock("@/util/week", async (original) => ({ ...(await original<typeof import("@/util/week")>()), todayKST: () => "2027-05-10" }));
 async function query(sql: string, params: unknown[] = []) { const r = await fixture.db!.query(sql, params); return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length }; }
 import {
-  listDbSheet, saveDbSheetLead, saveDbSheetContact, scheduleDbSheetContact, addDbSheetAbsence, removeDbSheetAbsence,
+  listDbSheet, saveDbSheetLead, saveDbSheetContact, scheduleDbSheetContact, addDbSheetAbsence, removeDbSheetAbsence, setDbSheetManualStage,
   listDbSheetMeetingCandidates, linkDbSheetMeeting, unlinkDbSheetMeeting, DbSheetConflict, DbSheetOperationBlocked,
 } from "@/repo/db/db-sheet";
 import { dueReminders } from "@/service/push-reminders";
@@ -74,6 +74,9 @@ describe("부재로 저장하며 건 시각 남기기", () => {
     expect(due.map(r => r.body)).toEqual(["어제 오후 1시엔 부재였던 합성건시각, 오전 10시에 다시 걸어 볼까요?"]);
     // 시각이 없던 옛 저장은 알림 대상이 아니었다.
     expect(dueReminders({ leads: [{ ...saved, absences: undefined }] }, prefs, { date: "2027-05-10", weekday: 1, time: "09:45" })).toEqual([]);
+    // 장기관리로 넘긴 업체는 대시보드에서 빠지므로 알림도 보내지 않는다.
+    await setDbSheetManualStage(ctx, lead.id, "장기관리", lead.revision);
+    expect(dueReminders({ leads: [await get(lead.id)] }, prefs, { date: "2027-05-10", weekday: 1, time: "09:45" })).toEqual([]);
   });
   it.each([0, 7, 22, 23])("saves the result but no hour at %i시", async (hour) => {
     let lead = await fresh();
@@ -105,13 +108,27 @@ describe("부재로 저장하며 건 시각 남기기", () => {
     let lead = await fresh();
     lead = (await scheduleDbSheetContact(ctx, lead.id, "2027-05-24", lead.revision)).lead;
     lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
-    expect((await get(lead.id)).next).toBe("2027-05-24");
+    const { next, followUp } = await get(lead.id);
+    expect(next).toBe("2027-05-24");
     lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 10 }, lead.revision, { date: "2027-05-09", hour: 13 })).lead;
-    expect(await get(lead.id)).toMatchObject({ next: "2027-05-24", absences: [{ date: "2027-05-09", hour: 10 }] });
+    expect(await get(lead.id)).toMatchObject({ next, followUp, absences: [{ date: "2027-05-09", hour: 10 }] });
     // 저장 직후 「그날 다시」로 당긴 날짜도 시각을 바꾼다고 다음날로 밀리지 않는다.
     lead = (await scheduleDbSheetContact(ctx, lead.id, "2027-05-09", lead.revision)).lead;
     lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 11 }, lead.revision, { date: "2027-05-09", hour: 10 })).lead;
     expect(await get(lead.id)).toMatchObject({ next: "2027-05-09", absences: [{ date: "2027-05-09", hour: 11 }] });
+    // 「기록 안 함」으로 뺐다가 다시 고를 때도 같다(replace: null = 뺄 줄 없음). 그냥 더하기는 새로 건 전화라 다음날로 간다.
+    lead = (await removeDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 11 }, lead.revision)).lead;
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 12 }, lead.revision, null)).lead;
+    expect(await get(lead.id)).toMatchObject({ next: "2027-05-09", absences: [{ date: "2027-05-09", hour: 12 }] });
+    lead = (await addDbSheetAbsence(ctx, lead.id, { date: "2027-05-09", hour: 15 }, lead.revision)).lead;
+    expect((await get(lead.id)).next).toBe("2027-05-10");
+  });
+  it("keeps the newest 60 lines", async () => {
+    let lead = await fresh();
+    const lines = Array.from({ length: 60 }, (_, i) => ({ date: `2027-04-${String(1 + Math.floor(i / 14)).padStart(2, "0")}`, hour: 8 + (i % 14) }));
+    await query("update db_sheet_leads set data=jsonb_set(data,'{absences}',$3::jsonb) where spreadsheet_id=$1 and id=$2", [ctx.spreadsheetId, lead.id, JSON.stringify(lines)]);
+    lead = (await saveDbSheetContact(ctx, lead.id, missed(13), lead.revision)).lead;
+    expect((await get(lead.id)).absences).toEqual([...lines.slice(1), { date: "2027-05-09", hour: 13 }]);
   });
   it("changes the hour in one step and folds into an existing line", async () => {
     let lead = await fresh();
@@ -140,6 +157,9 @@ describe("부재로 저장하며 건 시각 남기기", () => {
     expect((await get(lead.id)).absences).toBeUndefined();
     const revision = lead.revision;
     lead = (await saveDbSheetContact(ctx, lead.id, missed(13), revision)).lead;
+    // 결과와 시각은 한 판으로 남는다 — 둘로 나눠 저장하면 판이 두 번 올라간다.
+    const versions = (await query("select data->>'result' as result,data->'absences' as absences from db_sheet_history where spreadsheet_id=$1 and lead_id=$2 and revision>$3", [ctx.spreadsheetId, lead.id, revision])).rows;
+    expect(versions).toEqual([{ result: "부재", absences: [{ date: "2027-05-09", hour: 13 }] }]);
     // 대시보드는 이어서 다음 연락일을 보낸다 — 그쪽이 실패해도 앞에서 저장한 결과·시각은 남는다.
     await expect(scheduleDbSheetContact(ctx, lead.id, "2027-05-31", revision)).rejects.toBeInstanceOf(DbSheetConflict);
     expect(await get(lead.id)).toMatchObject({ result: "부재", next: "2027-05-24", absences: [{ date: "2027-05-09", hour: 13 }] });

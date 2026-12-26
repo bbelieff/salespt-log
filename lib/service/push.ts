@@ -18,7 +18,7 @@ import { loadFollowUpMeetings } from "./meeting-follow-ups";
 import { loadDbSheet, resolveDbSheetContext } from "./db-sheet";
 import { buildMeetingResultMessage, buildPushMessage, dueMeetingResults, withDeliveryTag } from "./push-messages";
 import { buildSeedMessage, type SeedSources } from "./push-seed";
-import { dueReminders, REMINDER_DAILY_LIMIT, type ReminderSources } from "./push-reminders";
+import { appointmentsAhead, dueReminders, REMINDER_DAILY_LIMIT, type ReminderSources } from "./push-reminders";
 import { purgeOldReports, reportDueSlots, reportPushMessage, reportsMadeOn, saveDailyReport } from "./push-inbox";
 import { addDaysISO, dueSlots, kstNow, nextNotification, onWeekday, WEEKDAY_LABELS, type KstNow } from "./push-schedule";
 
@@ -109,11 +109,12 @@ export async function loadFollowUpSources(email: string, today: string, nowHHMM?
 }
 
 interface Fanout { sent: number; failed: number; fatal: boolean }
-async function fanout(email: string, payload: { title: string; body: string; url: string; d: string }, slot: store.DeliverySlot): Promise<Fanout> {
+/** topic 이 같으면 아직 배달되지 않은 앞 알림을 새 알림이 대신한다 — 따로 남아야 하는 알림은 topic 을 달리 준다. */
+async function fanout(email: string, payload: { title: string; body: string; url: string; d: string }, slot: store.DeliverySlot, topic: string = slot): Promise<Fanout> {
   const subs = await store.listActiveSubscriptions(email);
   const out: Fanout = { sent: 0, failed: 0, fatal: false };
   for (const sub of subs) {
-    const r = await sendPush(sub, payload, { ttlSeconds: TTL_SECONDS[slot], topic: slot });
+    const r = await sendPush(sub, payload, { ttlSeconds: TTL_SECONDS[slot], topic });
     await store.recordSendResult(sub.id, r.ok, !r.ok && r.gone);
     if (r.ok) out.sent++; else { out.failed++; if (r.fatal) out.fatal = true; }
   }
@@ -291,16 +292,19 @@ async function dispatchReminders(email: string, prefs: PushPreferences, kst: Kst
   if (!prefs.enabled || !prefs.remindersEnabled || !prefs.reminderKinds.length) return "ok";
   if (kst.time < "07:00" || kst.time >= "21:00") return "ok";
   try {
-    const due = dueReminders(await loadReminderSources(email, kst.date, prefs), prefs, kst);
+    const src = await loadReminderSources(email, kst.date, prefs), due = dueReminders(src, prefs, kst);
     if (!due.length) return "ok";
     let used = await store.countDeliveries(email, kst.date, "reminder");
     for (const rem of due) {
       if (used >= REMINDER_DAILY_LIMIT) break;
+      // 다시 걸 업체는 대시보드에도 보인다 — 그날 남은 미팅·할 일 알림이 상한에 걸리지 않게 자리를 비켜 준다.
+      const absence = rem.kind === "absence_retry";
+      if (absence && used + appointmentsAhead(src, prefs, kst) >= REMINDER_DAILY_LIMIT) continue;
       const id = await store.claimDelivery(`${email}:${kst.date}:rem:${rem.key}`, email, "reminder", kst.date);
       if (!id) { stats.duplicate++; continue; }
       stats.candidates++;
       used++;
-      const r = await fanout(email, { title: "경영일지", body: rem.body, url: withDeliveryTag(rem.url, id), d: id }, "reminder");
+      const r = await fanout(email, { title: "경영일지", body: rem.body, url: withDeliveryTag(rem.url, id), d: id }, "reminder", absence ? "reminder-absence" : "reminder");
       await store.finishDelivery(id, { status: r.sent ? "sent" : "failed", messageId: rem.messageId, itemCount: 1, devicesSent: r.sent, devicesFailed: r.failed });
       if (r.sent) stats.sent++; else stats.failed++;
       if (r.fatal) { Sentry.captureMessage("push_vapid_rejected", { level: "error", tags: { where: "push-reminder" } }); return "fatal"; }
