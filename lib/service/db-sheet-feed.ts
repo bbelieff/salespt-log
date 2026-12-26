@@ -15,6 +15,7 @@ import { DbSheetLeadInput, type DbSheetContext } from "@/types/db-sheet";
 import { CHANNEL_ORDER } from "@/types/channel";
 import { FEED_MAX_PER_PERSON, FEED_PAUSE_AFTER, feedInitialSeen, feedLeadInput, feedSlot, planFeedRun } from "@/lib/analytics/db-import/feed";
 import { executeDbSheet, resolveDbSheetContext, DbSheetUnavailable } from "./db-sheet";
+import { isPausedAccount } from "./paused-member";
 import { sendDbFeedPush } from "./push";
 
 export class DbSheetFeedError extends Error {}
@@ -110,6 +111,8 @@ export async function dispatchDbSheetFeeds(now = new Date(), budgetMs = 25_000):
   const worker = async () => {
     while (next < due.length && Date.now() < deadline) {
       const feed = due[next++]!;
+      // 보관한 조직원(ADR-0046)은 쉰다 — 본 줄 기억이 그대로라 되돌리면 그사이 들어온 줄부터 이어진다.
+      if (await isPausedAccount(feed.email)) continue;
       if (!(await feeds.claimFeedSlot(feed.id, slot))) continue;
       try {
         const ctx = await resolveDbSheetContext(feed.email);

@@ -85,7 +85,8 @@ import {
   applyOrgAction, connectOrgInvite, isOrgManageOnly, isOrgManager, loadOrgManage, OrgManageError, peekOrgInvite, resolveOrgViewTarget,
 } from "@/service/org-manage";
 import { blocksOrgViewWrite } from "@/auth/org-view";
-import { findOrgManagerByEmail, isArchivedOrgMember, readOrgStartISO } from "@/repo/db/org-manage";
+import { findOrgManagerByEmail, readOrgStartISO } from "@/repo/db/org-manage";
+import { isPausedOrgMember } from "@/types";
 
 const A = "한빛영업(조직)";
 const B = "다른회사(조직)";
@@ -241,7 +242,8 @@ describe("마스터만 하는 일", () => {
     expect(await row("박서준")).toMatchObject({ status: "archived", captain_of: "", org_manage_only: false });
     expect((await row("정하린")).assigned_trainer).toBe("");
     expect(await findOrgManagerByEmail("seojun@example.test")).toBeNull();
-    expect(await isArchivedOrgMember("seojun@example.test")).toBe(true);
+    const left = await row("박서준");
+    expect(isPausedOrgMember({ cohort: left.cohort!, status: left.status! })).toBe(true);
   });
 });
 

@@ -24,10 +24,11 @@
 import { redirect } from "next/navigation";
 import type { Route } from "next";
 import { findUserByEmail } from "@/repo/users";
-import { findOrgManagerByEmail, isArchivedOrgMember } from "@/repo/db/org-manage";
+import { findOrgManagerByEmail } from "@/repo/db/org-manage";
 import { isOrgCohortLabel } from "@/types";
 import {
   getSessionEmail,
+  getSignedInEmail,
   getEffectiveRole,
   resolveStudentViewContext,
 } from "@/auth/identity";
@@ -50,8 +51,12 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const returnTo = safeLoginReturn(params?.returnTo);
-  const sessionEmail = await getSessionEmail();
+  const sessionEmail = await getSignedInEmail();
   if (!sessionEmail) return <LoginScene returnTo={returnTo ?? "/"} loginError={!!params?.loginError} />;
+  // 로그인은 했지만 접속이 멈춘 조직원(보관·퇴사, ADR-0046) — 다른 화면은 모두 여기로 돌려보내므로 returnTo 보다 먼저 본다.
+  if (!(await getSessionEmail())) {
+    return <PendingApprovalScreen icon="⏸" title="접속이 멈춘 계정이에요" subtitle="조직 관리자에게 문의해 주세요." />;
+  }
 
   // An explicit application/invitation entry wins over the default role landing.
   // The destination still performs its normal authentication/authorization checks.
@@ -95,12 +100,7 @@ export default async function HomePage({
       <PendingApprovalScreen subtitle="관리자 승인 후 작성할 수 있어요. 조금만 기다려 주세요." />
     );
   }
-  // 상시형 조직(ADR-0046): 보관(퇴사)은 기록만 남고 접속을 멈춘다. 관리만 하는 관리자는 조직 관리로 연다.
-  if (isOrgCohortLabel(user.cohort)) {
-    if (await isArchivedOrgMember(sessionEmail)) {
-      return <PendingApprovalScreen icon="⏸" title="접속이 멈춘 계정이에요" subtitle="조직 관리자에게 문의해 주세요." />;
-    }
-    if ((await findOrgManagerByEmail(sessionEmail))?.manageOnly) redirect("/org");
-  }
+  // 상시형 조직(ADR-0046): 관리만 하는 관리자는 조직 관리로 연다.
+  if (isOrgCohortLabel(user.cohort) && (await findOrgManagerByEmail(sessionEmail))?.manageOnly) redirect("/org");
   redirect("/dashboard");
 }

@@ -10,7 +10,9 @@ const h = vi.hoisted(() => ({
   leads: [] as { company: string; phone: string; biz: string }[],
   imported: [] as { recording?: { inflow: boolean } ; company: string }[][],
   pushes: [] as [string, number, string][],
+  user: null as { cohort: string; status: string } | null,
 }));
+vi.mock("@/repo/users", () => ({ findUserByEmail: async () => h.user }));
 vi.mock("@/repo/db/client", () => ({ dbEnabled: () => true, getDbPool: () => h.db }));
 vi.mock("@/repo/google-sheet-export", () => ({
   GoogleSheetImportError: class extends Error {},
@@ -42,7 +44,7 @@ beforeAll(async () => {
   h.db = db;
 }, 60000);
 afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.exec("delete from public.db_sheet_feeds"); h.leads = []; h.imported = []; h.pushes = []; h.fail = null; });
+beforeEach(async () => { await db.exec("delete from public.db_sheet_feeds"); h.leads = []; h.imported = []; h.pushes = []; h.fail = null; h.user = null; });
 
 describe("연결", () => {
   it("연결 때 시트에 있던 줄은 들어오지 않고, 그 뒤 붙은 줄만 매시간 들어온다(유입 반영 안 함)", async () => {
@@ -67,6 +69,16 @@ describe("연결", () => {
     expect((await dispatchDbSheetFeeds(at("11:00"))).checked).toBe(1);
     expect(h.imported).toHaveLength(1);
     expect(h.pushes).toHaveLength(1);
+  });
+  it("보관한 조직원(ADR-0046)은 쉬고, 되돌리면 그사이 붙은 줄부터 들어온다", async () => {
+    h.csv = [HEAD, "가상상회,김가상,010-0000-1001,2026-11-05,"].join("\n");
+    await connectDbSheetFeed(ctx, { url: URL_A, supplier: "애드프로", channel: "매입DB", rules: {} });
+    h.csv += "\n가상꽃집,이가상,010-0000-1002,2026-11-06,";
+    h.user = { cohort: "한길컨설팅(조직)", status: "archived" };
+    expect(await dispatchDbSheetFeeds(at("09:00"))).toMatchObject({ due: 1, checked: 0, added: 0, failed: 0 });
+    expect(h.pushes).toEqual([]);
+    h.user = { cohort: "한길컨설팅(조직)", status: "active" };
+    expect(await dispatchDbSheetFeeds(at("09:15"))).toMatchObject({ checked: 1, added: 1 });
   });
   it("22시~다음 날 07시 전에는 확인하지 않는다", async () => {
     h.csv = HEAD + "\n가상상회,김가상,010-0000-1001,2026-11-05,";

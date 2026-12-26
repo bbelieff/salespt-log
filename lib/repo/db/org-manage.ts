@@ -212,14 +212,3 @@ export async function findOrgManagerByEmail(
   const r = rows[0];
   return r ? { label: r.cohort, memberKey: r.spreadsheet_id, name: r.name, manageOnly: r.org_manage_only === true } : null;
 }
-
-/** 이 구글 계정이 보관(퇴사)된 조직원인가 — 접속을 막는 화면에 쓴다. */
-export async function isArchivedOrgMember(email: string): Promise<boolean> {
-  if (!dbEnabled() || !email.trim()) return false;
-  const { rows } = await getDbPool().query(
-    `select 1 from users where email = $1 and cohort like '%(조직)' and status = 'archived'
-        and not exists (select 1 from users a where a.email = $1 and a.status <> 'archived') limit 1`,
-    [email.trim().toLowerCase()],
-  );
-  return rows.length > 0;
-}

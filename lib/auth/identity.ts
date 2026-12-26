@@ -23,6 +23,8 @@ import { findUserByEmail, findTrainerByEmail, parseAssignedTrainers } from "@/re
 import { resolveOwnArenaIdentity } from "@/repo/users-arena";
 import { findOrgManagerByEmail } from "@/repo/db/org-manage";
 import { ORG_VIEW_COOKIE, ORG_VIEW_MAX_AGE } from "@/auth/org-view";
+import { isPausedAccount } from "@/service/paused-member";
+import { isPausedOrgMember } from "@/types";
 import { canAccessManagedStudent } from "@/service/trainer-student-access";
 
 const AS_COOKIE = "salespt_as";
@@ -57,18 +59,30 @@ export function isAdminEmail(email: string | null | undefined): boolean {
 }
 
 /**
- * 실제 로그인한 사용자 email (impersonation 무시).
+ * 로그인한 구글 계정 그대로 — 보관(퇴사)한 조직원도 돌려준다.
+ * 기록에 닿지 않는 곳에서만 쓴다: 「접속이 멈춘 계정」 안내(/), 조직 연결 링크, 강의 등록(/claim). 나머지는 getSessionEmail.
  *
  * STUB_USER_EMAIL fallback 은 **dev 전용** — 프로덕션에서 이게 살아있으면
  * 미들웨어(쿠키 기반)와 server component(STUB fallback) 간 인증 판정이 어긋나
  * `/` ↔ `/admin` 무한 리다이렉트 루프 발생. (incident: 2026-05-11 ERR_TOO_MANY_REDIRECTS)
  */
-export async function getSessionEmail(): Promise<string | null> {
+export async function getSignedInEmail(): Promise<string | null> {
   const session = await auth();
   if (session?.user?.email) return session.user.email;
   // 미들웨어와 동일 가드(@/auth/dev-stub) — dev stub fallback. 프로덕션 무영향.
   if (isDevStubAuthed()) return process.env.STUB_USER_EMAIL!;
   return null;
+}
+
+/**
+ * 실제 로그인한 사용자 email (impersonation 무시).
+ * 보관(퇴사)한 조직원이면 null — 화면도 API 도 신원을 여기서 얻으므로 함께 멈춘다(ADR-0046 결정 9).
+ * 트레이너로도 일하는 사람은 로그인은 그대로다(트레이너 화면) — 멈춘 본인 기록만 resolveStudentViewContext 가 열지 않는다.
+ */
+export async function getSessionEmail(): Promise<string | null> {
+  const email = await getSignedInEmail();
+  if (!email || isAdminEmail(email) || !(await isPausedAccount(email))) return email;
+  return (await findTrainerByEmail(email))?.status === "active" ? email : null;
 }
 
 export type EffectiveRole = "admin" | "trainer" | "trainee";
@@ -175,7 +189,7 @@ export async function resolveStudentViewContext(options?: {
     findTrainerByEmail(sessionEmail),
   ]);
   const ownStudent =
-    user?.role === "trainee" && user.status !== "pending" && !!user.spreadsheetId;
+    user?.role === "trainee" && user.status !== "pending" && !!user.spreadsheetId && !isPausedOrgMember(user);
 
   if (role.role !== "trainer") {
     return ownStudent
@@ -256,7 +270,7 @@ async function orgViewTarget(): Promise<string> {
  * 조직 관리자 보기 전용(ADR-0046) — 보기 쿠키가 가리키는 그 사람이고, 로그인한 본인이 그 사람 조직의
  * 관리자일 때만(보관한 사람 기록도 본다). 쓰기 권한은 주지 않는다.
  */
-async function canOrgManagerView(sessionEmail: string, targetEmail: string): Promise<boolean> {
+export async function canOrgManagerView(sessionEmail: string, targetEmail: string): Promise<boolean> {
   const target = targetEmail.trim().toLowerCase();
   if (!target || (await orgViewTarget()) !== target) return false;
   const mgr = await findOrgManagerByEmail(sessionEmail);
@@ -287,6 +301,12 @@ export async function setOrgView(target: string | null): Promise<void> {
 /** 보기 쿠키가 가리키는 사람 이메일("" = 보기 중 아님). 쿠키가 있는 동안은 쓰기가 막히므로 띠를 항상 보여 준다. */
 export async function currentOrgViewTarget(): Promise<string> {
   return (await getSessionEmail()) ? orgViewTarget() : "";
+}
+
+/** 「기록 보기」 띠에 쓸 이름("" = 보기 중 아님). 마스터 관리자는 보기 전용이 아니라 띠도 없다. */
+export async function currentOrgViewName(): Promise<string> {
+  const target = isAdminEmail(await getSessionEmail()) ? "" : await currentOrgViewTarget();
+  return target ? (await findUserByEmail(target))?.name || "조직원" : "";
 }
 
 /** 현재 작업 대상 — impersonation 적용. 미인증 시 throw. */

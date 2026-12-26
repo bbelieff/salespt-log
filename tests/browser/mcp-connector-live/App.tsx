@@ -45,18 +45,15 @@ function Chat() {
   const turns: { who: "me" | "ai" | "tool"; text: string }[] = [
     { who: "me", text: "달빛분식 사장님이랑 통화했어. 다음 주 화요일 오후 2시에 가게에서 미팅하기로 했어." },
     { who: "tool", text: "경영일지 · find_company 「달빛분식」 → DB 목록 1건 (2026-12-02 매입DB)" },
-    { who: "tool", text: "경영일지 · book_meeting → 미리보기" },
-    { who: "ai", text: "이렇게 저장할까요?\n· 업체: 달빛분식 (매입DB)\n· 미팅: 12월 15일(화) 14:00 · 장소: 가게\n· 컨택 결과: 컨택진행" },
-    { who: "me", text: "응 저장해" },
-    { who: "tool", text: "경영일지 · confirm → 저장됨" },
-    { who: "ai", text: "STEP 2 일정에 넣었어요. 일정 보기: salesptlog.online/schedule" },
+    { who: "tool", text: "경영일지 · book_meeting → 저장됨" },
+    { who: "ai", text: "달빛분식 미팅을 12월 15일(화) 14:00, 가게로 넣었어요. 일정 보기: salesptlog.online/schedule" },
     { who: "me", text: "그리고 한결인쇄는 오늘 두 번 전화했는데 안 받았어. 목요일에 다시 걸게." },
     { who: "tool", text: "경영일지 · log_contact → 부재 2회 · 다음 연락 12월 17일(목) 저장됨" },
     { who: "ai", text: "한결인쇄에 부재 2번, 다음 연락일 목요일로 적었어요." },
   ];
   return (
     <main className="mx-auto max-w-xl space-y-3 bg-slate-100 px-4 py-8">
-      <p className="text-sm text-slate-500">AI 앱 대화 예시(합성) — 미팅은 미리보기 뒤 저장, 부재·메모는 바로 저장</p>
+      <p className="text-sm text-slate-500">AI 앱 대화 예시(합성) — 바로 저장, 업체 지우기만 한 번 더 확인</p>
       {turns.map((t, i) => t.who === "tool"
         ? <p key={i} className="mx-auto w-fit rounded-full bg-slate-200 px-3 py-1 text-xs text-slate-600">{t.text}</p>
         : <p key={i} className={`max-w-[85%] whitespace-pre-line rounded-2xl px-4 py-2.5 text-sm ${t.who === "me" ? "ml-auto bg-blue-700 text-white" : "border border-slate-200 bg-white text-slate-800"}`}>{t.text}</p>)}

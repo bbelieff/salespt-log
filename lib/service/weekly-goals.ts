@@ -1,4 +1,4 @@
-import { getSessionEmail, getEffectiveRole, resolveStudentViewContext } from "@/auth/identity";
+import { canOrgManagerView, getSessionEmail, getEffectiveRole, resolveStudentViewContext } from "@/auth/identity";
 import { findUserByEmail, listAllUsers, listDistinctUsers, parseAssignedTrainers } from "@/repo/users";
 import { pickCrmUser } from "@/repo/trainer-qualification";
 import { findActiveArenaRowByEmail } from "@/repo/users-arena";
@@ -36,6 +36,10 @@ async function actor() {
 /** Recheck the actual freshly resolved row, including current saved grants between roster and detail. */
 export async function assertGoalStudentAccess(u: User, operation: TrainerAccessOperation = "read") {
   const a = await actor();
+  // 조직 관리자 「기록 보기」(ADR-0046) — 보기 쿠키가 가리키는 자기 조직 사람을 보기만. 트레이너용 내부 기록은 열지 않는다.
+  if (operation === "read" && a.role !== "admin" && u.status !== "pending" && await canOrgManagerView(a.email, u.email)) {
+    return { ...a, internal: false };
+  }
   if (u.role !== "trainee" || u.status === "pending" ||
     (a.role !== "admin" && a.email.toLowerCase() !== u.email.toLowerCase() &&
       a.role !== "trainer")) {

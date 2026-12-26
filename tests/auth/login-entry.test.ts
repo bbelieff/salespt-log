@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
-  getSessionEmail: vi.fn(), getEffectiveRole: vi.fn(), isArenaSelfView: vi.fn(),
+  getSessionEmail: vi.fn(), getSignedInEmail: vi.fn(), getEffectiveRole: vi.fn(), isArenaSelfView: vi.fn(),
   resolveStudentViewContext: vi.fn(), isAdminEmail: vi.fn(), findUserByEmail: vi.fn(), signIn: vi.fn(), restoreRolePath: vi.fn(),
 }));
 vi.stubGlobal("React", React);
@@ -19,6 +19,7 @@ vi.mock("@/components/auth/WebviewWarning", () => ({ default: () => null }));
 import HomePage from "@/app/page";
 import AppLayout from "@/app/(app)/layout";
 import LoginScene from "@/components/auth/LoginScene";
+import PendingApprovalScreen from "@/components/auth/PendingApprovalScreen";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 import middleware from "@/middleware";
 
@@ -27,6 +28,7 @@ describe("recruitment login entry", () => {
     vi.clearAllMocks();
     mocks.restoreRolePath.mockResolvedValue(null);
     mocks.getSessionEmail.mockResolvedValue("student@example.test");
+    mocks.getSignedInEmail.mockResolvedValue("student@example.test");
     mocks.getEffectiveRole.mockResolvedValue({ role: "trainee", status: "active" });
     mocks.findUserByEmail.mockResolvedValue({ role: "trainee", status: "active" });
     mocks.isArenaSelfView.mockResolvedValue(false);
@@ -62,9 +64,19 @@ describe("recruitment login entry", () => {
 
   it("retains the invitation destination on the signed-out login button", async () => {
     mocks.getSessionEmail.mockResolvedValue(null);
+    mocks.getSignedInEmail.mockResolvedValue(null);
     const element = await HomePage({ searchParams: Promise.resolve({ returnTo: "/trainer/invite/fixture" }) });
     expect(element.type).toBe(LoginScene);
     expect(element.props.returnTo).toBe("/trainer/invite");
+  });
+
+  it("shows the paused notice to a signed-in but archived org member, whatever the destination (ADR-0046)", async () => {
+    mocks.getSessionEmail.mockResolvedValue(null); // 로그인은 했지만 보관(퇴사)된 조직원
+    for (const returnTo of [undefined, "/trainer/apply", "/dashboard"]) {
+      const element = await HomePage({ searchParams: Promise.resolve({ returnTo }) });
+      expect(element.type).toBe(PendingApprovalScreen);
+      expect(element.props.title).toBe("접속이 멈춘 계정이에요");
+    }
   });
 
   it("passes the validated destination to Google sign-in", () => {

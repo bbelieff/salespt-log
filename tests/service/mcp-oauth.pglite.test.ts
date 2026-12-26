@@ -7,7 +7,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const fixture = vi.hoisted(() => ({ db: null as PGlite | null, cimd: null as unknown }));
+const fixture = vi.hoisted(() => ({ db: null as PGlite | null, cimd: null as unknown, user: null as { cohort: string; status: string } | null }));
+vi.mock("@/repo/users", () => ({ findUserByEmail: async () => fixture.user }));
 vi.mock("pg", () => ({
   Pool: class {
     async query(text: string, params?: unknown[]) {
@@ -223,6 +224,20 @@ describe("token", () => {
     expect(await svc.disconnect(me, conn!.id)).toBe(true);
     expect(await svc.verifyAccessToken(t2.access_token)).toBeNull();
     expect((await svc.connectionsView(me)).connections).toHaveLength(0);
+  });
+
+  it("보관(퇴사)한 조직원의 연결은 쉬고, 되돌리면 다시 연결하지 않아도 그대로 쓴다(ADR-0046)", async () => {
+    const t = await tokens(await register());
+    try {
+      fixture.user = { cohort: "한길컨설팅(조직)", status: "archived" };
+      expect(await svc.authenticateMcp(t.access_token)).toEqual({ ok: false, reason: "paused" });
+      fixture.user = { cohort: "한길컨설팅(조직)", status: "active" };
+      expect(await svc.authenticateMcp(t.access_token)).toMatchObject({ ok: true, caller: { email: me } });
+      fixture.user = { cohort: "9", status: "archived" }; // 수료생
+      expect(await svc.authenticateMcp(t.access_token)).toMatchObject({ ok: true });
+    } finally {
+      fixture.user = null;
+    }
   });
 
   it("토큰·코드 원문은 DB 어디에도 없고 로그로도 나가지 않는다", async () => {
