@@ -2,6 +2,8 @@
  * 최근 화면 오류 10개를 메모리에만 모아 둔다(오류신고에 붙이는 용도, 저장·전송 없음).
  * 메시지 안의 숫자 9자리 이상(전화·계좌)과 이메일은 지운다.
  */
+import { originalMessage } from "@/util/api-fetch";
+
 const MAX = 10;
 const recent: string[] = [];
 let installed = false;
@@ -22,7 +24,7 @@ export function installErrorLog(): void {
   window.addEventListener("error", e => push(e.message || "알 수 없는 오류"));
   window.addEventListener("unhandledrejection", e => {
     const r: unknown = e.reason;
-    push(r instanceof Error ? r.message : typeof r === "string" ? r : "처리되지 않은 오류");
+    push(r instanceof Error ? originalMessage(r) : typeof r === "string" ? r : "처리되지 않은 오류");
   });
 }
 

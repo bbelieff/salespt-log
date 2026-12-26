@@ -14,23 +14,10 @@ import {
 } from "@tanstack/react-query";
 import type { Todo, TodoRecordKind, TodoType } from "@/types";
 import { track, EVENTS } from "@/analytics";
+import { fetchJSON } from "@/util/api-fetch";
 
 export const todosKey = (contractRef: string) =>
   ["todos", contractRef] as const;
-
-async function fetchJSON<T>(input: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(input, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(
-      typeof data?.error === "string" ? data.error : `HTTP ${res.status}`,
-    );
-  }
-  return data as T;
-}
 
 interface ListResponse {
   todos: Todo[];

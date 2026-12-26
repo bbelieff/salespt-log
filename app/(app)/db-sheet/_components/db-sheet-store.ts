@@ -11,6 +11,7 @@
  * 화면(use-db-sheet)은 subscribe/getState 로 읽고, 쿼리 무효화·오늘 날짜·전송은 바깥에서 넣는다.
  */
 import { DbSheetLeadInput, type DbSheetLead, type DbSheetManualStage, type DbSheetAbsence, type DbSheetTrashItem } from "@/types/db-sheet";
+import { apiFetch, NoAnswerError } from "@/util/api-fetch";
 import type { Row, Key } from "./model";
 import type { ContactDraft } from "./ContactPanel";
 import { SheetRequestError, type Recording, type RecordingImpact, type sheetRequest } from "./recording-client";
@@ -53,6 +54,9 @@ export type DbSheetStoreDeps = {
   clearTimer?: (t: ReturnType<typeof setTimeout>) => void;
 };
 
+/** 새로고침해야 이어지는 실패 — 「다시 시도」 대신 그 말로 맺는다. 다른 실패는 그대로. */
+const needsReload = (what: string, e: Error) => e instanceof NoAnswerError ? new NoAnswerError(what, e.first, e.cause, "새로고침해 주세요.") : e;
+
 export function createDbSheetStore(deps: DbSheetStoreDeps) {
   const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer = deps.clearTimer ?? ((t) => clearTimeout(t));
@@ -90,7 +94,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
       server = new Map(rows.map((r) => [r.id, r]));
       versions.clear(); for (const r of rows) versions.set(r.id, 0);
       show(rows);
-    }).catch((e: Error & { code?: string }) => { if (active) set({ error: e.message, errorCode: e.code }); })
+    }).catch((e: Error & { code?: string }) => { if (active) set({ error: needsReload("DB 목록을 불러오지 못했으니", e).message, errorCode: e.code }); })
       .finally(() => { if (active) set({ loading: false }); });
     return () => { active = false; };
   }
@@ -99,8 +103,10 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
     bumpPending(1);
     const job = tail.then(async () => {
       if (blocked) throw new Error("앞선 저장이 실패했습니다. 입력 내용을 보관한 뒤 새로고침해 주세요.");
-      await work();
-      await deps.invalidate();
+      try {
+        await work();
+        await deps.invalidate();
+      } catch (e) { throw recoverable ? e : needsReload("저장하지 못했으니", e as Error); } // 부른 쪽(여러 줄 바꾸기 등)도 빨간 줄과 같은 말을 한다
     });
     tail = job.catch((e: Error) => { if (!recoverable) { blocked = true; set({ error: e.message }); } }).finally(() => bumpPending(-1));
     return job;
@@ -385,7 +391,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
   async function commitDelete() {}
   /** 휴지통 목록. */
   async function listTrash(): Promise<DbSheetTrashItem[]> {
-    const response = await fetch("/api/db-sheet?trash=1", { cache: "no-store" });
+    const response = await apiFetch("/api/db-sheet?trash=1", { cache: "no-store" });
     const body = await response.json().catch(() => ({})) as { trash?: DbSheetTrashItem[]; error?: string };
     if (!response.ok) throw new SheetRequestError(body.error || "휴지통을 불러오지 못했어요.");
     return body.trash ?? [];

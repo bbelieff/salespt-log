@@ -31,6 +31,7 @@ import type {
   ScheduleWeekView,
 } from "@/service";
 import { track, EVENTS } from "@/analytics";
+import { fetchJSON } from "@/util/api-fetch";
 import { leadsPickerKey } from "./db-hooks";
 import { cpKey } from "./contract-payment-hooks";
 
@@ -38,27 +39,6 @@ import { cpKey } from "./contract-payment-hooks";
 export const dayKey = (date: string) => ["day", date] as const;
 export const weekKey = (weekStart: string) => ["week", weekStart] as const;
 export const monthKey = (yyyyMM: string) => ["month", yyyyMM] as const;
-
-// ── 페치 헬퍼 ─────────────────────────────────────────────────
-async function fetchJSON<T>(
-  input: string,
-  init?: RequestInit,
-): Promise<T> {
-  const res = await fetch(input, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(
-      typeof data?.error === "string" ? data.error : `HTTP ${res.status}`,
-    );
-  }
-  return data as T;
-}
 
 // ── 쿼리 ──────────────────────────────────────────────────────
 export function useDay(date: string): UseQueryResult<ContactDayView> {

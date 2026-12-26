@@ -43,6 +43,14 @@ describe('가져오기 창 — 시트 주소면 매시간 확인 연결', () => 
     expect(apply).toHaveBeenCalled();
     expect(calls.find(c => c.url === '/api/db-sheet/feeds')?.body).toEqual({ action: 'connect', url: URL_A, supplier: '애드프로', channel: '매입DB', rules: {} });
   });
+  it('시트를 내려받다 연결이 끊기면 영어 원문 대신 우리말 한 문장', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    await act(async () => root.render(createElement(ImportDialog, { rows: [], onApply: vi.fn(async () => {}), onClose: vi.fn(), onExisting: vi.fn() })));
+    act(() => setValue(host.querySelector<HTMLTextAreaElement>('#ai-source')!, URL_A));
+    await act(async () => button(/자동 배치/).click());
+    await flush();
+    expect(host.querySelector('.ai-error')!.textContent).toBe('서버에 연결하지 못했으니 인터넷을 확인하고 다시 시도해 주세요.');
+  });
   it('체크를 끄면 연결하지 않고, 붙여넣은 글(주소 아님)에는 체크칸이 없다', async () => {
     await act(async () => root.render(createElement(ImportDialog, { rows: [], onApply: vi.fn(async () => {}), onClose: vi.fn(), onExisting: vi.fn() })));
     act(() => setValue(host.querySelector<HTMLTextAreaElement>('#ai-source')!, URL_A));

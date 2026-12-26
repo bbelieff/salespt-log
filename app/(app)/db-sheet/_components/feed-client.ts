@@ -3,13 +3,14 @@
  * 가져오기 창이 연결하면 'db-sheet-feeds-changed' 이벤트로 알려 목록·안내를 새로 읽는다.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '@/util/api-fetch';
 
 export type FeedView = { id:string; supplier:string; channel:string; sheetUrl:string; enabled:boolean; lastCheckedAt:string|null; lastAdded:number; reviewCount:number; lastError:string|null; pendingInflow:string[] };
 export type FeedAction = {action:'connect';url:string;supplier:string;channel:string;rules:Record<string,string>}|{action:'check';id:string}|{action:'enable';id:string;enabled:boolean}|{action:'remove';id:string}|{action:'answer';ids:string[]};
 export const FEEDS_CHANGED = 'db-sheet-feeds-changed';
 
 export async function feedRequest(body: FeedAction): Promise<{ feeds?: FeedView[]; result?: { added:number; review:number } }> {
-  const res = await fetch('/api/db-sheet/feeds', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify(body) });
+  const res = await apiFetch('/api/db-sheet/feeds', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({})) as { error?: string; feeds?: FeedView[]; result?: { added:number; review:number } };
   if (!res.ok) throw new Error(data.error || '연결 정보를 바꾸지 못했어요.');
   return data;

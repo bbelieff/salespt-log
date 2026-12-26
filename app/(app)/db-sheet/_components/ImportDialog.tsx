@@ -4,6 +4,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Upload,FileSpreadsheet,ClipboardPaste,ArrowLeft,Check,AlertCircle,X,Search,Link2,PenLine} from 'lucide-react';
 import {readImportFile,IMPORT_FILE_ACCEPT} from './import-file';
 import {parseGoogleSheetUrl} from '@/util/google-sheet-url';
+import {apiFetch} from '@/util/api-fetch';
 import {type Row,blank,duplicate,validDate,validChannel,issues,SUPPLIER_GUESS_CHANNEL} from './model';
 import type {DbSheetTrashItem} from '@/types/db-sheet';
 import SupplierInput from './SupplierInput';
@@ -54,7 +55,7 @@ export function ImportDialog({rows,onClose,onApply,onExisting,onListTrash,onDire
  }
  async function file(f?:File){if(!f)return;if(onCallFile&&!review&&isCallImportFile(f.name)){setError('');setCallFile(f);return;}const id=++request.current;setBusy(true);setError('');try{if(review){setError('다시 가져오기를 누른 뒤 파일을 선택해 주세요.');return;}const raw=await readImportFile(f);if(id===request.current){run(raw,f.name);setSheetUrl('');}}catch(e){setError((e as Error).message);}finally{if(id===request.current)setBusy(false);}}
  /** 구글시트 공유 주소면 서버가 CSV 로 내려받아 붙여넣기와 똑같이 배치한다(2026-10-24). */
- async function paste(from?:string){const source=(from??text).trim();if(!parseGoogleSheetUrl(source)){if(from!==undefined){setError('구글시트 공유 주소(https://docs.google.com/spreadsheets/…)를 넣어 주세요.');return;}run(text,'입력한 텍스트');setSheetUrl('');return;}const id=++request.current;setBusy(true);setError('');try{const res=await fetch('/api/db-sheet/import-url',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:source})});const body=await res.json().catch(()=>({})) as {text?:string;error?:string};if(!res.ok||!body.text)throw new Error(body.error||'구글시트를 내려받지 못했어요.');if(id===request.current){run(body.text,'구글시트');setSheetUrl(source);}}catch(e){if(id===request.current)setError((e as Error).message);}finally{if(id===request.current)setBusy(false);}}
+ async function paste(from?:string){const source=(from??text).trim();if(!parseGoogleSheetUrl(source)){if(from!==undefined){setError('구글시트 공유 주소(https://docs.google.com/spreadsheets/…)를 넣어 주세요.');return;}run(text,'입력한 텍스트');setSheetUrl('');return;}const id=++request.current;setBusy(true);setError('');try{const res=await apiFetch('/api/db-sheet/import-url',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:source})});const body=await res.json().catch(()=>({})) as {text?:string;error?:string};if(!res.ok||!body.text)throw new Error(body.error||'구글시트를 내려받지 못했어요.');if(id===request.current){run(body.text,'구글시트');setSheetUrl(source);}}catch(e){if(id===request.current)setError((e as Error).message);}finally{if(id===request.current)setBusy(false);}}
  // 「확인 대기」에서 열면 연결한 시트 주소로 바로 배치한다.
  useEffect(()=>{if(initialUrl){setSheetInput(initialUrl);void paste(initialUrl);}// eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);

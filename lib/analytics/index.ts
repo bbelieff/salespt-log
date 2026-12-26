@@ -14,6 +14,7 @@
  * 참고: docs/plans/active/posthog-analytics.md, docs/decisions/0009-posthog-analytics.md
  */
 import posthog from "posthog-js";
+import { originalMessage } from "@/util/api-fetch";
 
 /**
  * 세션 리플레이 마스킹 토글 (ADR-0009).
@@ -159,7 +160,7 @@ export function trackApiError(
   extra?: { resource?: string },
 ): void {
   const message =
-    error instanceof Error ? error.message : String(error ?? "unknown");
+    error instanceof Error ? originalMessage(error) : String(error ?? "unknown");
   runOrQueue(() =>
     posthog.capture(EVENTS.API_ERROR, {
       kind,
