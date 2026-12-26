@@ -40,7 +40,7 @@ export interface OrgDashPerson {
   weeks: { done: number; contract: number }[];
   /** 이번 주(금~목) 날마다 잡힌 미팅 수(예약·완료·계약) — 길이 7, [0] = 금요일. */
   thisWeek: number[];
-  /** 그 사람 기록이 마지막으로 바뀐 날(KST ISO), "" = 아직 없음. */
+  /** 마지막 기록(KST ISO) — 기록 행이 바뀐 날과 DB 목록에 적은 통화 날짜 중 늦은 날. "" = 아직 없음. */
   lastISO: string;
   /** 지난 30일(어제까지) 미팅 결과를 안 적은(아직 「예약」) 미팅 날짜 — 오래된 것부터. */
   openMeetings: string[];

@@ -1,8 +1,9 @@
 /**
  * 조직 관리 「현황」 탭(lib/service/org-dashboard.ts) — 실제 SQL(PGlite)로 범위·기간·숫자 규칙을 확인한다.
  * 조직 관리자는 자기 조직만, 숫자에는 관리만 하는 관리자·보관한 사람이 빠지고, 연결 전 사람은 0으로 든다.
- * 계약·할 일·마지막 기록은 sheet_rows 실제 행, 영업 기록·미팅은 고정값(profile-stats 대역). 합성 이름·이메일만.
+ * 계약·할 일·마지막 기록은 sheet_rows·DB 목록 실제 행, 영업 기록·미팅은 고정값(profile-stats 대역). 합성 이름·이메일만.
  */
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -59,12 +60,15 @@ async function query(sql: string | { text: string; values?: unknown[] }, params:
 }
 
 import { ensureSchema } from "@/repo/db/client";
+import { addDbSheetAbsence, importDbSheetLeads, saveDbSheetContact } from "@/repo/db/db-sheet";
 import { createOrgMembers } from "@/service/org-create";
 import { applyOrgAction, connectOrgInvite, OrgManageError } from "@/service/org-manage";
 import { loadOrgDashboard, loadOrgViewPeople, orgDashNumbers } from "@/service/org-dashboard";
+import { careList } from "@/util/org-dashboard";
 
 const A = "한빛영업(조직)";
 const B = "다른회사(조직)";
+const C = "새봄영업(조직)";
 const TODAY = "2026-12-21"; // 월요일 — 이번 주 = 12/18(금) ~ 12/24(목)
 const MASTER = { email: "master@example.test", isAdmin: true };
 const MGR = { email: "sky@example.test", isAdmin: false };
@@ -76,8 +80,8 @@ const keyOf = async (name: string, label = A) =>
   (await fx.db.query<{ spreadsheet_id: string }>("select spreadsheet_id from users where cohort = $1 and name = $2", [label, name])).rows[0]!.spreadsheet_id;
 const act = (viewer: { email: string; isAdmin: boolean }, body: unknown, label?: string) => applyOrgAction(viewer, label, body, { quarter: 0 }, TODAY);
 const tokenOf = (url: string | undefined) => (url ?? "").split("#")[1] ?? "";
-async function connect(name: string, email: string) {
-  const r = await act(MASTER, { action: "invite", key: await keyOf(name) }, A);
+async function connect(name: string, email: string, label = A) {
+  const r = await act(MASTER, { action: "invite", key: await keyOf(name, label) }, label);
   expect(await connectOrgInvite(tokenOf(r.inviteUrl), email, false)).toBe("ok");
 }
 async function rejects(p: Promise<unknown>, code: string) {
@@ -103,7 +107,7 @@ beforeAll(async () => {
   process.env.REGISTRY_DB_READ = "1";
   process.env.DATABASE_URL = "postgres://synthetic.invalid/sandbox";
   fx.db = new PGlite();
-  for (const f of ["0001_users_cohorts", "0002_users_natural_key", "0024_org_manage"]) {
+  for (const f of ["0001_users_cohorts", "0002_users_natural_key", "0008_db_sheet", "0024_org_manage"]) {
     await fx.db.exec(readFileSync(`lib/repo/db/migrations/${f}.sql`, "utf8"));
   }
   await createOrgMembers({
@@ -231,6 +235,81 @@ describe("기록 보기 띠의 사람 목록", () => {
     expect(r.currentKey).toBe(await keyOf("박서준"));
     expect((await loadOrgViewPeople(MGR, undefined, "")).currentKey).toBe("");
     await rejects(loadOrgViewPeople(OTHER, undefined, ""), "forbidden");
+  });
+});
+
+describe("마지막 기록 — DB 목록에 통화만 적은 날", () => {
+  type Ctx = Parameters<typeof importDbSheetLeads>[0];
+  /** 저장 함수는 진짜 시계(now())를 쓴다 — 적은 때를 시험 날짜로 맞춘다. */
+  const writtenAt = (ctx: Ctx, id: string, at: string) =>
+    fx.db.query("update db_sheet_leads set updated_at = $3 where spreadsheet_id = $1 and id = $2", [ctx.spreadsheetId, id, at]);
+  /** DB 한 건 — 구글시트 자동 연결이 넣는 모양(유입 숫자에 안 넣어 sheet_rows 는 그대로). */
+  async function feedLead(ctx: Ctx, at: string) {
+    const id = randomUUID();
+    const [added] = await importDbSheetLeads(ctx, randomUUID(), [{ id, date: "2026-12-08", channel: "매입DB", company: `합성 ${id}`, recording: { inflow: false, activities: true } }]);
+    await writtenAt(ctx, id, at);
+    return added!.lead;
+  }
+  /** 화면이 부르는 저장 함수 그대로 통화 결과를 적는다. */
+  async function call(ctx: Ctx, result: string, date: string, at: string) {
+    const lead = await feedLead(ctx, at);
+    const saved = await saveDbSheetContact(ctx, lead.id, { date, result, note: "" }, lead.revision);
+    await writtenAt(ctx, lead.id, at);
+    return saved.lead;
+  }
+  async function absence(ctx: Ctx, lead: { id: string; revision: number }, date: string, at: string) {
+    await addDbSheetAbsence(ctx, lead.id, { date, hour: 14 }, lead.revision);
+    await writtenAt(ctx, lead.id, at);
+  }
+  // 「처음부터」 말고는 모두 12/08 에 실적 한 줄을 남긴 뒤(13일 전) 아래 일만 했다.
+  const did: Record<string, (ctx: Ctx) => Promise<unknown>> = {
+    부재: (ctx) => call(ctx, "부재", TODAY, "2026-12-21T10:00:00+09:00"),
+    재통화: (ctx) => call(ctx, "재통화", TODAY, "2026-12-21T00:10:00+09:00"), // 자정 직후
+    단순거절: (ctx) => call(ctx, "단순거절", TODAY, "2026-12-21T23:50:00+09:00"),
+    // 이미 「부재」인 업체에 오늘 또 걸었다 — 결과는 그대로라 「부재 기록 + 추가」만 남는다
+    또부재: async (ctx) => absence(ctx, await call(ctx, "부재", "2026-12-08", "2026-12-08T10:00:00+09:00"), TODAY, "2026-12-21T14:00:00+09:00"),
+    처음부터: (ctx) => call(ctx, "부재", TODAY, "2026-12-21T10:00:00+09:00"), // 실적 한 줄 없이 전화만 한 새 사람
+    어제통화: (ctx) => call(ctx, "부재", "2026-12-20", "2026-12-21T10:00:00+09:00"), // 어제 건 전화를 오늘 적음 — 건 날로 센다
+    자동유입: (ctx) => feedLead(ctx, "2026-12-21T09:00:00+09:00"),
+    미래날짜: async (ctx) => absence(ctx, await call(ctx, "부재", "2027-01-10", "2026-12-09T10:00:00+09:00"), "2027-01-11", "2026-12-09T10:00:00+09:00"),
+    옛통화: (ctx) => call(ctx, "부재", "2026-09-01", "2026-12-21T10:00:00+09:00"), // 오늘 한꺼번에 넣은 9월 통화
+    // 앱은 받지만 DB 는 못 읽는 0000년 — 한 사람 때문에 조직 화면 전체가 멈추면 안 된다
+    없는연도: async (ctx) => absence(ctx, await call(ctx, "부재", "2026-12-20", "2026-12-20T10:00:00+09:00"), "0000-01-01", "2026-12-21T10:00:00+09:00"),
+  };
+  beforeAll(async () => {
+    await createOrgMembers({ orgName: "새봄영업", members: Object.keys(did).map((name) => ({ name, department: "" })), todayISO: "2026-12-10" });
+    for (const [i, name] of Object.keys(did).entries()) {
+      const ctx = { spreadsheetId: await keyOf(name, C), cohort: C, email: `spring${i}@example.test` };
+      await connect(name, ctx.email, C);
+      if (name !== "처음부터") await putRow(ctx.spreadsheetId, "sales", "w1", { a: 1 }, "2026-12-08T10:00:00+09:00");
+      await did[name]!(ctx);
+    }
+  }, 60000);
+  const load = async () => {
+    const { people } = await loadOrgDashboard(MASTER, C, { quarter: 0 }, TODAY);
+    return {
+      last: Object.fromEntries(people.map((p) => [p.name, p.lastISO])),
+      care: Object.fromEntries(careList(people, TODAY).map((c) => [c.person.name, c.reasons])),
+    };
+  };
+
+  it.each(["부재", "재통화", "단순거절", "또부재", "처음부터"])("오늘 「%s」만 적은 사람 — 마지막 기록은 오늘, 챙길 사람에 안 뜬다", async (name) => {
+    const { last, care } = await load();
+    expect(last[name]).toBe(TODAY);
+    expect(care).not.toHaveProperty(name);
+  });
+  it("저절로 들어온 DB·미래 날짜·늦게 적은 통화는 오늘 기록이 아니다", async () => {
+    const { last, care } = await load();
+    expect(last).toMatchObject({ 어제통화: "2026-12-20", 없는연도: "2026-12-20", 자동유입: "2026-12-08", 미래날짜: "2026-12-09", 옛통화: "2026-12-08" });
+    expect(care).toEqual({
+      자동유입: [{ kind: "noRecord", days: 13 }],
+      미래날짜: [{ kind: "noRecord", days: 12 }],
+      옛통화: [{ kind: "noRecord", days: 13 }],
+    });
+  });
+  it("기록 보기 띠의 사람 목록도 현황과 같은 날", async () => {
+    const { people } = await loadOrgViewPeople(MASTER, C, "");
+    expect(Object.fromEntries(people.map((p) => [p.name, p.lastISO]))).toEqual((await load()).last);
   });
 });
 
