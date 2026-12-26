@@ -79,6 +79,8 @@ export function isDbSheetFollowUpResult(result: string): boolean { return DB_SHE
 export const DbSheetAbsence = z.object({ date: DbSheetDate, hour: z.number().int().min(8).max(21) });
 export type DbSheetAbsence = z.infer<typeof DbSheetAbsence>;
 export const DB_SHEET_CALL_HOURS = [8,9,10,11,12,13,14,15,16,17,18,19,20,21] as const;
+/** 부재 기록이 받는 시각이면 그대로, 8시 전·21시 뒤면 null(기록 안 함) — 부재로 저장할 때 건 시각을 미리 채우는 기준. */
+export function dbSheetCallHour(hour: number): number | null { return (DB_SHEET_CALL_HOURS as readonly number[]).includes(hour) ? hour : null; }
 /** 걸어 본 시간대와 안 걸어 본 시간대(오전 8~11 · 점심 12~13 · 오후 14~17 · 저녁 18~21) 안내 한 줄. */
 export function dbSheetAbsenceHint(absences: readonly DbSheetAbsence[]): string {
   if (!absences.length) return "";

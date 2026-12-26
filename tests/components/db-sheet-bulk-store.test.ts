@@ -24,7 +24,7 @@ function setup(rows: DbSheetLead[], respond: (body: Body) => unknown = () => ({}
     return { leads: [], ...custom };
   });
   const store = createDbSheetStore({
-    transport: transport as never, invalidate: async () => {}, today: () => "2026-10-19", contactDraft: () => ({}) as never,
+    transport: transport as never, invalidate: async () => {}, today: () => "2026-10-19", callHour: () => 13, contactDraft: () => ({}) as never,
     setTimer: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length as unknown as ReturnType<typeof setTimeout>; },
     clearTimer: (t) => { const x = timers[(t as unknown as number) - 1]; if (x) x.live = false; },
   });

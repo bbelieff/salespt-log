@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
   view: vi.fn(), writable: vi.fn(), user: vi.fn(), enabled: vi.fn(),
-  firstDate:vi.fn(),inflow:vi.fn(),suppliers:vi.fn(),recording:vi.fn(),deletion:vi.fn(),list: vi.fn(), save: vi.fn(), schedule: vi.fn(), contact: vi.fn(), meeting: vi.fn(), batch: vi.fn(),
+  firstDate:vi.fn(),inflow:vi.fn(),suppliers:vi.fn(),recording:vi.fn(),deletion:vi.fn(),list: vi.fn(), save: vi.fn(), schedule: vi.fn(), contact: vi.fn(), absence: vi.fn(), meeting: vi.fn(), batch: vi.fn(),
   salesSync: vi.fn(), meetingSync: vi.fn(),
   contracts: vi.fn(), todos: vi.fn(),
 }));
@@ -21,7 +21,7 @@ vi.mock("@/repo/db/db-sheet", () => ({
   DbSheetLinkedMeetingReadOnly: class extends Error { constructor() { super("예약된 업체정보와 일정은 STEP 3 일정·계약에서 수정해 주세요."); } },
   DbSheetOperationBlocked:class extends Error {},DbSheetDuplicate:class extends Error {},listDbSheetSuppliers:mocks.suppliers,changeDbSheetRecording:mocks.recording,deleteDbSheetLead:mocks.deletion,
   DbSheetConflict: class extends Error {}, listDbSheet: mocks.list,
-  setDbSheetFirstDate:mocks.firstDate,changeDbSheetInflow:mocks.inflow,saveDbSheetLead: mocks.save, scheduleDbSheetContact: mocks.schedule, saveDbSheetContact: mocks.contact,
+  setDbSheetFirstDate:mocks.firstDate,changeDbSheetInflow:mocks.inflow,saveDbSheetLead: mocks.save, scheduleDbSheetContact: mocks.schedule, saveDbSheetContact: mocks.contact, addDbSheetAbsence: mocks.absence,
   registerDbSheetMeeting: mocks.meeting, importDbSheetLeads: mocks.batch,
   listDbSheetTrash: vi.fn(async () => []), restoreDbSheetTrash: vi.fn(async () => []), emptyDbSheetTrash: vi.fn(async () => 0),
 }));
@@ -47,7 +47,7 @@ const request = (body: unknown) => new NextRequest("https://app.example.test/api
 });
 const save = () => request({ action: "save", lead: input, revision: null });
 function expectNoWrites() {
-  for (const fn of [mocks.firstDate,mocks.inflow,mocks.save, mocks.schedule, mocks.contact, mocks.meeting, mocks.batch, mocks.salesSync, mocks.meetingSync]) expect(fn).not.toHaveBeenCalled();
+  for (const fn of [mocks.firstDate,mocks.inflow,mocks.save, mocks.schedule, mocks.contact, mocks.absence, mocks.meeting, mocks.batch, mocks.salesSync, mocks.meetingSync]) expect(fn).not.toHaveBeenCalled();
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -58,7 +58,7 @@ beforeEach(() => {
   mocks.suppliers.mockResolvedValue([]);mocks.recording.mockResolvedValue(change);mocks.deletion.mockResolvedValue(change);
   mocks.firstDate.mockResolvedValue({...change,changedSales:[]});mocks.inflow.mockResolvedValue(change);
   mocks.list.mockResolvedValue([lead]); mocks.save.mockResolvedValue(change); mocks.schedule.mockResolvedValue(change);
-  mocks.contact.mockResolvedValue(change); mocks.batch.mockResolvedValue([change]);
+  mocks.contact.mockResolvedValue(change); mocks.absence.mockResolvedValue({ ...change, changedSales: [] }); mocks.batch.mockResolvedValue([change]);
   mocks.meeting.mockResolvedValue({ ...change, meetingId: batchId });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -88,6 +88,9 @@ describe("DB sheet HTTP + real service boundary", () => {
     { action: "save", lead: { ...input, date: "2026-02-30" }, revision: null },
     { action: "save", lead: { ...input, channel: "invented-channel" }, revision: null },
     { action: "contact", id, revision: 1, date: "2026-13-01", result: "컨택진행", note: "" },
+    { action: "contact", id, revision: 1, date: "2026-10-12", result: "부재", note: "", hour: 24 },
+    { action: "contact", id, revision: 1, date: "2026-10-12", result: "부재", note: "", hour: 13.5 },
+    { action: "absence", id, revision: 1, entry: { date: "2026-10-12", hour: 10 }, replace: { date: "2026-10-12", hour: 22 } },
     { action: "save", lead: input, revision: -1 },
     { action: "import", batchId, leads: [] },
     { action: "unknown" },
@@ -115,6 +118,14 @@ describe("DB sheet HTTP + real service boundary", () => {
     const command = { action: "contact", id, revision: 1, date: "2026-10-12", result: "컨택진행", note: "합성 상담" };
     expect((await POST(request(command))).status).toBe(200);
     expect(mocks.contact).toHaveBeenCalledWith(ctx, id, command, 1, { requireMeeting: true });
+    // 건 시각은 결과와 같은 명령에 실린다. 8~21시 밖도 받아들여 결과 저장이 막히지 않는다(시각을 적을지는 저장소가 정한다).
+    const missed = { action: "contact", id, revision: 1, date: "2026-10-12", result: "부재", note: "", hour: 22 };
+    expect((await POST(request(missed))).status).toBe(200);
+    expect(mocks.contact).toHaveBeenLastCalledWith(ctx, id, missed, 1, { requireMeeting: true });
+    // 시각 바꾸기는 옛 줄과 새 줄을 한 명령으로 넘긴다.
+    const entry = { date: "2026-10-12", hour: 10 }, replace = { date: "2026-10-12", hour: 13 };
+    expect((await POST(request({ action: "absence", id, revision: 1, entry, replace }))).status).toBe(200);
+    expect(mocks.absence).toHaveBeenCalledWith(ctx, id, entry, 1, replace);
     expect((await POST(request({ action: "import", batchId, leads: [input] }))).status).toBe(200);
     expect(mocks.batch).toHaveBeenCalledWith(ctx, batchId, [input]);
   });

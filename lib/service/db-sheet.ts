@@ -15,7 +15,8 @@ import { withImportedConsultNote } from "@/lib/analytics/db-sheet-memo";
 const revision = z.number().int().positive();
 export const DbSheetCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), lead: DbSheetLeadInput, revision: revision.nullable(), scheduleNext: z.boolean().optional(), allowDuplicate:z.boolean().optional() }),
-  z.object({ action: z.literal("contact"), id: z.string().uuid(), revision, date: DbSheetDate, result: DbSheetResult, note: z.string().max(20000) }),
+  // hour: 부재로 저장할 때 전화를 건 시각 — 부재 기록에 함께 남긴다. 하루 24시를 받고 8~21시만 적는다(밖이어도 결과 저장은 된다, 2026-12-26).
+  z.object({ action: z.literal("contact"), id: z.string().uuid(), revision, date: DbSheetDate, result: DbSheetResult, note: z.string().max(20000), hour: z.number().int().min(0).max(23).optional() }),
   z.object({ action: z.literal("first-date"), id:z.string().uuid(), revision, first:z.union([DbSheetDate,z.literal("")]) }),
   z.object({action:z.literal("inflow-preview"),id:z.string().uuid(),revision,inflow:z.boolean()}),
   z.object({action:z.literal("inflow"),id:z.string().uuid(),revision,inflow:z.boolean()}),
@@ -23,7 +24,7 @@ export const DbSheetCommand = z.discriminatedUnion("action", [
   // place: 통화 정리 확정이 넘기는 들은 장소(없으면 업체 소재지, 2026-11-03).
   z.object({ action: z.literal("meeting"), id: z.string().uuid(), revision, place: z.string().max(200).optional() }),
   z.object({ action: z.literal("stage"), id: z.string().uuid(), revision, stage: DbSheetManualStage }),
-  z.object({ action: z.literal("absence"), id: z.string().uuid(), revision, entry: DbSheetAbsence, remove: z.boolean().optional() }),
+  z.object({ action: z.literal("absence"), id: z.string().uuid(), revision, entry: DbSheetAbsence, remove: z.boolean().optional(), replace: DbSheetAbsence.optional() }),
   z.object({ action: z.literal("link-meeting"), id: z.string().uuid(), revision, meetingId: z.string().uuid() }),
   z.object({ action: z.literal("unlink-meeting"), id: z.string().uuid(), revision }),
   // 유형 바꾸기 — 미팅이 잡힌 DB 도 미팅·일별 숫자를 함께 옮긴다(2026-12-07, ADR-0040 후속).
@@ -89,7 +90,7 @@ export async function executeDbSheet(ctx: DbSheetContext, command: z.infer<typeo
     case "first-date": changes = [await ledger.setDbSheetFirstDate(ctx, command.id, command.first, command.revision)]; break;
     case "inflow-preview": case "inflow": changes=[await ledger.changeDbSheetInflow(ctx,command.id,command.revision,command.inflow,command.action==="inflow-preview")];break;
     case "stage": changes = [await ledger.setDbSheetManualStage(ctx, command.id, command.stage, command.revision)]; break;
-    case "absence": changes = [command.remove ? await ledger.removeDbSheetAbsence(ctx, command.id, command.entry, command.revision) : await ledger.addDbSheetAbsence(ctx, command.id, command.entry, command.revision)]; break;
+    case "absence": changes = [command.remove ? await ledger.removeDbSheetAbsence(ctx, command.id, command.entry, command.revision) : await ledger.addDbSheetAbsence(ctx, command.id, command.entry, command.revision, command.replace)]; break;
     case "link-meeting": changes = [await ledger.linkDbSheetMeeting(ctx, command.id, command.meetingId, command.revision)]; break;
     case "unlink-meeting": changes = [await ledger.unlinkDbSheetMeeting(ctx, command.id, command.revision)]; break;
     case "channel": { const moved = await ledger.changeDbSheetChannel(ctx, command.id, command.channel, command.revision); movedMeetingIds = moved.movedMeetingIds; changes = [moved]; break; }
