@@ -4,8 +4,10 @@
  * fall inside the tick. The after-meeting result ask already exists (#1233, 시작 3시간 뒤) and stays there. Never before 07:00 or from 21:00; at most REMINDER_DAILY_LIMIT a day.
  *   meeting_before  미팅 시각 − (30·60·120분, 기본 60)
  *   todo_before     시간을 적은 할 일 15분 전
- *   absence_retry   부재로 오늘 다시 걸 DB — 지난 부재와 다른 시간대(오전↔오후) 15분 전
+ *   absence_retry   부재로 오늘 다시 걸 DB — 지난 부재와 다른 시간대(오전↔오후) 15분 전, 같은 시각은 한 번에.
+ *                   그날 남은 미팅·할 일 알림 자리는 비워 둔다(appointmentsAhead).
  */
+import { leadIsActive } from "@/lib/analytics/dashboard-follow-ups";
 import type { ContractPayment, Meeting, Todo } from "@/types";
 import type { DbSheetLead } from "@/types/db-sheet";
 import type { PushPreferences, ReminderKind } from "@/types/push";
@@ -65,20 +67,32 @@ export function dueReminders(src: ReminderSources, prefs: ReminderPrefs, now: Ks
     }
   }
 
-  if (on("absence_retry")) {
-    for (const l of src.leads ?? []) {
-      if (l.result !== "부재" || l.next !== now.date || l.meetingId || l.followUp?.lastContactDate === now.date) continue;
+  // 같은 시각에 다시 걸 DB 는 한 번에 알린다 — 하나씩 보내면 하루 6건을 다 써서 그날 미팅·할 일 알림이 나가지 못한다(2026-12-26). 같은 칸에서는 맨 뒤.
+  const retryHour = [10, 15].find(h => dueNow(h * 60 - ABSENCE_LEAD_MINUTES, tick));
+  if (on("absence_retry") && retryHour) {
+    const again = (src.leads ?? []).flatMap(l => {
+      if (l.result !== "부재" || l.next !== now.date || !leadIsActive(l) || l.followUp?.lastContactDate === now.date) return [];
       const last = [...(l.absences ?? [])].filter(a => a.date < now.date).sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour).at(-1);
-      if (!last) continue;
-      const suggest = last.hour < 13 ? 15 : 10;
-      if (!dueNow(suggest * 60 - ABSENCE_LEAD_MINUTES, tick)) continue;
+      return last && (last.hour < 13 ? 15 : 10) === retryHour ? [{ l, last }] : [];
+    });
+    if (again.length) {
+      const { l, last } = again[0]!, one = again.length === 1, company = clip(l.company || "이름 없는 업체");
       const when = last.date === addDaysISO(now.date, -1) ? "어제" : "지난번";
-      out.push({ order: suggest * 60, kind: "absence_retry", key: `absence_retry:${l.id}`, at: hhmm(suggest * 60), messageId: "reminder.absence_retry.v1",
-        url: show ? `/db-sheet?lead=${encodeURIComponent(l.id)}` : "/db-sheet",
-        body: show ? `${when} ${clock(last.hour)}엔 부재였던 ${clip(l.company || "이름 없는 업체")}, ${clock(suggest)}에 다시 걸어 볼까요?`
-          : `부재였던 DB에 다시 걸어 볼 시간이에요. 지난번과 다른 시간대예요.` });
+      out.push({ order: QUIET_END, kind: "absence_retry", key: `absence_retry:${retryHour}`, at: hhmm(retryHour * 60), messageId: `reminder.absence_retry.${one ? "" : "many."}v1`,
+        url: !one ? "/dashboard" : show ? `/db-sheet?lead=${encodeURIComponent(l.id)}` : "/db-sheet",
+        body: !show ? "부재였던 DB에 다시 걸어 볼 시간이에요. 지난번과 다른 시간대예요."
+          : one ? `${when} ${clock(last.hour)}엔 부재였던 ${company}, ${clock(retryHour)}에 다시 걸어 볼까요?`
+          : `부재였던 ${company} 외 ${again.length - 1}곳, ${clock(retryHour)}에 다시 걸어 볼까요?` });
     }
   }
 
   return out.sort((a, b) => a.order - b.order || a.key.localeCompare(b.key)).map(({ order, ...r }) => { void order; return r; });
+}
+
+/** 오늘 이 칸 다음부터 나갈 미팅·할 일 알림 수 — 부재 알림은 이만큼 자리를 남기고 보낸다. */
+export function appointmentsAhead(src: ReminderSources, prefs: ReminderPrefs, now: KstNow): number {
+  const reminderKinds = prefs.reminderKinds.filter(k => k !== "absence_retry");
+  let ahead = 0;
+  for (let t = toMin(now.time)! + TICK; t < QUIET_END; t += TICK) ahead += dueReminders(src, { ...prefs, reminderKinds }, { ...now, time: hhmm(t) }).length;
+  return ahead;
 }

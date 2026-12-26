@@ -824,5 +824,20 @@
   </div>
   <p style="font-size:12px">숫자 뒤 배경 퍼널(blue-100→300, 계약 green) · 챙길 사람(빨강 사유) · 사람별 표(정렬·매출 막대 green-700) · 이번 주 미팅 7칸 · 주별 추이 · 채널별 · 부서별. PC 왼쪽 사람 목록(w-60), 폰은 맨 위 사람 칩. 실제 컴포넌트 합성 검증: <code>tests/browser/org-manage-server.mjs</code> → <code>?view=home</code> · <code>home&amp;empty=1</code> · <code>banner</code>.</p>
 </section>
+<section style="max-width:960px;margin:24px auto;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a">
+  <h2>부재 건 시각 (2026-12-26)</h2>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;font-size:13px">
+    <div style="width:300px;padding:12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;font-weight:700">
+      <label style="display:flex;justify-content:space-between;align-items:center;gap:6px">건 시각<select style="height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a"><option>13시</option><option>기록 안 함</option></select></label>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">다음 연락일<span style="padding:4px 10px;border:1px solid #2563eb;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-size:12px">익일</span></div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;padding:12px 20px;background:#0f172a;color:#fff;border-radius:12px;font-weight:500">
+      샘플 업체 · 부재
+      <label style="display:flex;gap:8px;align-items:center;color:#cbd5e1">건 시각<select style="height:36px;padding:0 8px;border:0;border-radius:8px;background:#fff;color:#0f172a;font-weight:700"><option>13시</option><option>기록 안 함</option></select></label>
+      <span style="color:#cbd5e1">✕</span>
+    </div>
+  </div>
+  <p style="font-size:12px">왼쪽 = 대시보드 연락 줄(저장 전, <code>CallHourSelect</code>) · 오른쪽 = DB 목록 표에서 부재를 고른 뒤 알림(<code>CallHourToast</code>, slate-900 · 10초). 휴대폰은 고르는 칸·닫기 44px, 이름이 길면 두 줄. 아침 8시 전·밤 10시부터는 「기록 안 함」으로 시작.</p>
+</section>
 </body>
 </html>

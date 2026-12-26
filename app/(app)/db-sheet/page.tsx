@@ -21,6 +21,7 @@ import {CHANNEL_ORDER} from '@/types/channel';
 import {Row,Key,columns,defaults,blank,formatPhone} from './_components/model';
 import {callFilePhone,recordedAt,type CallImportChannel} from './_components/call-import';
 import {Grid} from './_components/Grid';
+import {CallHourToast} from './_components/CallHour';
 import {ImportDialog} from './_components/ImportDialog';
 import {DbDetail} from './_components/DbDetail';
 import {useDbSheet} from './_components/use-db-sheet';
@@ -113,6 +114,8 @@ export default function DbSheetPage(){
  const filtered=filterDbSheetRows(rows,{search,selectedSuppliers,from:rangeFrom,to:rangeTo,selectedStatuses});
  const shownIds=new Set(filtered.map(r=>r.id)),chosen=new Set([...picked].filter(id=>shownIds.has(id)));
  const selected=rows.find(r=>r.id===detail),statusRestricted=hasStatusRestriction(selectedStatuses),activeFilters=!!(search||selectedSuppliers.length||period!=='all'||selectedStatuses.length);
+ // DB정보가 열려 있으면 그 안의 「부재 기록」이 대신한다 — 창 뒤에 눌리지 않는 건 시각 알림을 남기지 않는다.
+ useEffect(()=>{if(selected&&data.called)data.clearCalled();},[selected,data.called]);// eslint-disable-line react-hooks/exhaustive-deps
  const suppliers=[...new Set(rows.map(r=>r.supplier))];
  const restricted=!!(search||rangeFrom||rangeTo||statusRestricted||(selectedSuppliers.length&&suppliers.some(value=>!selectedSuppliers.includes(value))));
  async function changeInflow(id:string,value:boolean){const impact=await data.inflowPreview(id,value);if(impact.blockedReason)throw new Error(impact.blockedReason);await data.configureInflow(id,value);}
@@ -182,6 +185,7 @@ export default function DbSheetPage(){
  {/* 오늘 활동(2026-11-07 belie → 2026-12-06 일별 기록 흡수): 하루 마감 자리 — 이번 주·빠진 것·목록 밖 숫자. 닫혀도 살짝 나와 있다. DB 전환 전 기수는 이 화면에 오지 않는다. */}
  {!data.loading&&!data.errorCode&&<TodayActivity key={openDay||'today'} rows={rows} openOn={openDay||undefined} onOpenLead={(id,day)=>{setBookFor('');setRecordDay(day);setDetail(id);}}/>}
  {callUi.layer}
+ {data.called&&<CallHourToast key={`called-${data.called.id}`} company={rows.find(r=>r.id===data.called!.id)?.company||'이름 없는 업체'} hour={data.called.hour} onHour={(from,to)=>data.changeCalled(data.called!,from,to)} onClose={data.clearCalled}/>}
  {supplierOpen&&<BulkSupplierDialog count={chosen.size} suppliers={data.suppliers} onApply={bulkSupplier} onClose={()=>setSupplierOpen(false)}/>}
  </SupplierOptions.Provider>;
 }

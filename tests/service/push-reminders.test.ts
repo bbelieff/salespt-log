@@ -52,12 +52,34 @@ describe("absence_retry", () => {
     expect(r!.url).toBe("/db-sheet?lead=l1");
     const [m] = dueReminders({ leads: [lead({ absences: [{ date: "2026-10-20", hour: 16 }] })] }, prefs, at("09:45"));
     expect(m!.body).toBe("지난번 오후 4시엔 부재였던 새봄유통, 오전 10시에 다시 걸어 볼까요?");
+    // 낮 12시까지는 오후 3시, 여러 번 걸었으면 마지막 부재가 기준이다.
+    const several = [{ date: "2026-10-26", hour: 12 }, { date: "2026-10-26", hour: 9 }, { date: "2026-10-25", hour: 16 }];
+    expect(dueReminders({ leads: [lead({ absences: several })] }, prefs, at("14:45")).map(x => x.body)).toEqual(["어제 낮 12시엔 부재였던 새봄유통, 오후 3시에 다시 걸어 볼까요?"]);
   });
   it("only for 부재 due today, not already called today, with a past absence", () => {
-    expect(dueReminders({ leads: [lead({ next: "2026-10-28" })] }, prefs, at("14:45"))).toEqual([]);
+    for (const next of ["2026-10-26", "2026-10-28"]) expect(dueReminders({ leads: [lead({ next })] }, prefs, at("14:45"))).toEqual([]);
     expect(dueReminders({ leads: [lead({ result: "재통화" } as Partial<DbSheetLead>)] }, prefs, at("14:45"))).toEqual([]);
     expect(dueReminders({ leads: [lead({ followUp: { generation: 2, completedGeneration: 2, lastContactDate: DAY } })] }, prefs, at("14:45"))).toEqual([]);
     expect(dueReminders({ leads: [lead({ absences: [] })] }, prefs, at("14:45"))).toEqual([]);
+  });
+  // 2026-12-26: 부재로 저장하면 시각이 저절로 남아 대상이 크게 는다. 하나씩 보내면 하루 6건을 다 써서 미팅 알림이 나가지 못한다.
+  it("asks once for every company to call at the same hour, naming the first and linking today's list", () => {
+    const leads = Array.from({ length: 6 }, (_, i) => lead({ id: `l${i + 1}`, company: i ? `합성업체${i}` : "새봄유통", absences: [{ date: "2026-10-26", hour: 14 }] }));
+    const due = dueReminders({ leads }, prefs, at("09:45"));
+    expect(due).toEqual([{ kind: "absence_retry", key: "absence_retry:10", at: "10:00", messageId: "reminder.absence_retry.many.v1", url: "/dashboard", body: "부재였던 새봄유통 외 5곳, 오전 10시에 다시 걸어 볼까요?" }]);
+    expect(dueReminders({ leads }, { ...prefs, showCompanyNames: false }, at("09:45")).map(r => [r.body, r.url])).toEqual([["부재였던 DB에 다시 걸어 볼 시간이에요. 지난번과 다른 시간대예요.", "/dashboard"]]);
+    expect(dueReminders({ leads: [leads[0]!] }, { ...prefs, showCompanyNames: false }, at("09:45")).map(r => [r.body, r.url])).toEqual([["부재였던 DB에 다시 걸어 볼 시간이에요. 지난번과 다른 시간대예요.", "/db-sheet"]]);
+  });
+  it("counts only the companies whose turn is at that hour", () => {
+    const leads = [lead({ id: "am", company: "오전부재", absences: [{ date: "2026-10-26", hour: 10 }] }), lead({ id: "pm1", company: "오후부재", absences: [{ date: "2026-10-26", hour: 13 }] }), lead({ id: "pm2", company: "저녁부재", absences: [{ date: "2026-10-26", hour: 19 }] })];
+    expect(dueReminders({ leads }, prefs, at("09:45")).map(r => r.body)).toEqual(["부재였던 오후부재 외 1곳, 오전 10시에 다시 걸어 볼까요?"]);
+    expect(dueReminders({ leads }, prefs, at("14:45")).map(r => r.body)).toEqual(["어제 오전 10시엔 부재였던 오전부재, 오후 3시에 다시 걸어 볼까요?"]);
+    expect(dueReminders({ leads }, prefs, at("13:00"))).toEqual([]);
+  });
+  it("leaves out companies the dashboard no longer lists", () => {
+    for (const p of [{ stage: "장기관리" }, { stage: "진행종료" }, { stage: "계약해지" }, { funnel: "계약" }, { meetingId: "m1" }]) {
+      expect(dueReminders({ leads: [lead(p as Partial<DbSheetLead>)] }, prefs, at("14:45"))).toEqual([]);
+    }
   });
 });
 

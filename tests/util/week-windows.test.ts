@@ -1,6 +1,6 @@
 /** 구조 개선 ⑧ — 주차 창·오늘 날짜를 week.ts 하나로. 옛 계산과 같은 답인지 고정. */
 import { describe, expect, it } from "vitest";
-import { addDays, fmtISO, friOf, friWeekIndexOf, goalWeekOf, goalWeekWindow, parseISO, todayKST } from "@/util/week";
+import { addDays, fmtISO, friOf, friWeekIndexOf, goalWeekOf, goalWeekWindow, hourKST, parseISO, todayKST } from "@/util/week";
 import { periodBounds } from "@/util/finance-period";
 import { activityTodayISO } from "@/app/(app)/payment/_lib/payment-progress";
 
@@ -8,6 +8,11 @@ describe("오늘(KST) 한 곳", () => {
   it("UTC 15시 이후는 다음 날", () => {
     expect(todayKST(new Date("2026-10-07T15:30:00Z"))).toBe("2026-10-08");
     expect(todayKST(new Date("2026-10-07T14:59:00Z"))).toBe("2026-10-07");
+  });
+  it("지금 몇 시인지도 한국 시간으로, 자정은 0시", () => {
+    expect(hourKST(new Date("2026-10-07T04:59:00Z"))).toBe(13);
+    expect(hourKST(new Date("2026-10-07T15:30:00Z"))).toBe(0);
+    expect(hourKST(new Date("2026-10-07T14:59:00Z"))).toBe(23);
   });
   it("옛 이름들은 같은 함수", () => {
     expect(activityTodayISO).toBe(todayKST);

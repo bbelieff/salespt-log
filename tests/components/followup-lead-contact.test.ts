@@ -41,6 +41,15 @@ describe("saveLeadContact", () => {
     expect(s.sent).toEqual([{ action: "contact", id: ID, revision: 4, date: "2026-12-04", result: "부재", note: "합성 메모" }]);
     expect(msg).toBe("✓ 부재로 기록 · 다음 연락 12/05");
   });
+  it("부재는 건 시각을 결과와 같은 명령에 싣고, 「기록 안 함」이면 싣지 않는다", async () => {
+    const absent = { kind: "result", result: "부재", next: "2026-12-05", note: "" } as const;
+    const a = fakeServer("2026-12-05"), b = fakeServer("2026-12-05");
+    await saveLeadContact(lead(), { ...absent, hour: 13 }, "2026-12-04", a.send);
+    await saveLeadContact(lead(), { ...absent, hour: null }, "2026-12-04", b.send);
+    const contact = { action: "contact", id: ID, revision: 4, date: "2026-12-04", result: "부재", note: "" };
+    expect(a.sent).toEqual([{ ...contact, hour: 13 }]);
+    expect(b.sent).toEqual([contact]);
+  });
   it("다른 다음 연락일을 골랐으면 contact 뒤 새 revision 으로 schedule", async () => {
     const s = fakeServer("2026-12-05");
     await saveLeadContact(lead(), { kind: "result", result: "재통화", next: "2026-12-11", note: "" }, "2026-12-04", s.send);

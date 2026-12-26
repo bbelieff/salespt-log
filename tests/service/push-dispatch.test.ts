@@ -209,4 +209,31 @@ describe("미리 알림 (belie 2026-10-26)", () => {
     await dispatchDuePush(AT_1300);
     expect(store.claimDelivery).not.toHaveBeenCalledWith(expect.stringContaining(":rem:"), expect.anything(), "reminder", expect.anything());
   });
+  const missed = (id: string, hour: number) => ({ id, company: `합성업체${id}`, result: "부재", next: "2026-10-23", meetingId: null, date: "2026-10-20", absences: [{ date: "2026-10-22", hour }] });
+  /** 그날 07:00~20:45 를 15분 칸마다 돌려 나간 미리 알림을 순서대로 — 상한은 실제 저장소처럼 그날 보낸 수로 센다. */
+  async function sentAllDay() {
+    const sent: string[] = [];
+    store.claimDelivery.mockImplementation(async (key: string, _email: string, slot: string) => { if (slot === "reminder") sent.push(key.split(":rem:")[1]!); return "11111111-1111-1111-1111-111111111111"; });
+    store.countDeliveries.mockImplementation(async () => sent.length);
+    for (let tick = 0; tick < 56; tick++) await dispatchDuePush(new Date(Date.UTC(2026, 9, 22, 22, tick * 15)));
+    return sent;
+  }
+  it("still sends the day's meeting reminder after a morning with six companies to call again", async () => {
+    leads = Array.from({ length: 6 }, (_, i) => missed(`l${i}`, 14));
+    meetings = [reserved];
+    expect(await sentAllDay()).toEqual(["absence_retry:10", "meeting_before:m9"]);
+    // topic 이 미팅 알림과 다르다 — 같으면 꺼져 있던 휴대폰에서 부재 알림이 미팅 알림을 대신한다.
+    expect(sendPush.mock.calls.find(c => (c[1] as { body: string }).body.startsWith("부재였던"))![2]).toEqual({ ttlSeconds: 1800, topic: "reminder-absence" });
+  });
+  // 미팅 다섯에 남는 자리는 하나 — 오전 10시 부재 알림이 쓰고, 오후 3시 것은 빠진다. 같은 칸이면 미팅이 먼저다.
+  it.each([
+    ["later that day", ["10:45", "13:00", "14:00", "16:00", "17:00"], 1],
+    ["due in the same quarter hour", ["11:00", "12:00", "13:00", "14:00", "15:45"], 0],
+  ])("keeps the last place for a meeting %s instead of a second absence reminder", async (_name, times, before) => {
+    leads = [missed("pm", 14), missed("am", 10)];
+    meetings = times.map(time => ({ ...reserved, id: time, 미팅시간: time }));
+    const expected = times.map(time => `meeting_before:${time}`);
+    expected.splice(before, 0, "absence_retry:10");
+    expect(await sentAllDay()).toEqual(expected);
+  });
 });
