@@ -19,7 +19,7 @@ import {
   type SimpleAuthLink, type SimpleAuthRequest,
 } from "@/types/simple-auth";
 import {
-  SIMPLE_AUTH_CONFIRM_TRIES, SIMPLE_AUTH_DAILY_LIMIT, SIMPLE_AUTH_KEEP_DAYS, SIMPLE_AUTH_WAIT_MS, simpleAuthDocLabel,
+  SIMPLE_AUTH_CONFIRM_TRIES, SIMPLE_AUTH_DAILY_LIMIT, SIMPLE_AUTH_KEEP_DAYS, SIMPLE_AUTH_PAUSED, SIMPLE_AUTH_WAIT_MS, simpleAuthDocLabel,
 } from "@/config/simple-auth";
 import { codefCall, codefConfigured, CodefNotConfigured, type CodefResult } from "@/repo/codef-client";
 import * as store from "@/repo/db/simple-auth";
@@ -266,8 +266,9 @@ async function finish(job: Job) {
 
 export type SimpleAuthWho = { email: string; spreadsheetId: string };
 
-/** CODEF 키가 서버에 있는지 — 없으면 화면이 「준비 중」으로 보내기를 막는다. */
-export const simpleAuthReady = () => codefConfigured();
+/** 보낼 수 있는지 — 잠시 멈춤(SIMPLE_AUTH_PAUSED)이거나 CODEF 키가 없으면 화면이 「준비 중」으로 보내기를 막는다. */
+export const simpleAuthReady = () => !SIMPLE_AUTH_PAUSED && codefConfigured();
+const PAUSED = "서류 조회 연결을 준비하고 있어요. 연결되면 바로 보낼 수 있어요.";
 
 /** 로그인한 수강생 → 테넌트(개인 시트). 조회 중인 시트가 내 것이 아니면 거절. */
 export async function simpleAuthWho(email: string, sheetOverride?: string): Promise<SimpleAuthWho> {
@@ -280,6 +281,7 @@ export async function simpleAuthWho(email: string, sheetOverride?: string): Prom
 const DRAINING = "곧 업데이트가 있어요. 2~3분 뒤 다시 보내 주세요.";
 
 export async function startSimpleAuth(who: SimpleAuthWho, raw: unknown): Promise<SimpleAuthRequest> {
+  if (SIMPLE_AUTH_PAUSED) throw new SimpleAuthError(PAUSED, 503);
   if (!codefConfigured()) throw new SimpleAuthError(new CodefNotConfigured().message, 503);
   if (simpleAuthDraining()) throw new SimpleAuthError(DRAINING, 503);
   const input = SimpleAuthStart.parse(raw);
@@ -404,6 +406,7 @@ export async function actSimpleAuth(who: SimpleAuthWho, id: string, action: Simp
 export async function resendSimpleAuth(who: SimpleAuthWho, id: string): Promise<SimpleAuthRequest> {
   const r = await own(who, id);
   const old = jobs.get(id);
+  if (SIMPLE_AUTH_PAUSED) throw new SimpleAuthError(PAUSED, 503);
   if (simpleAuthDraining()) throw new SimpleAuthError(DRAINING, 503);
   if (!old || old.input.mode !== "simple") throw new SimpleAuthError("처음 보낸 정보가 없어요. 왼쪽에서 다시 입력해 보내 주세요.", 409);
   if (r.status === "waiting" || r.status === "scraping") old.finished = true;
