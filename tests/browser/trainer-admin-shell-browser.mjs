@@ -2,8 +2,8 @@
 // QA_TOOLS_DIR 은 playwright 를 담은 외부 도구 디렉터리(제품 의존성 아님)를 가리킨다.
 // 실행: QA_TOOLS_DIR=<도구경로> node tests/browser/trainer-admin-shell-browser.mjs
 import { build } from "esbuild";
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
@@ -19,7 +19,7 @@ const VIEWPORTS = [
   { name: "pc", width: 1440, height: 900 },
   { name: "mobile", width: 390, height: 844 },
 ];
-const dir = mkdtempSync(join(tmpdir(), "trainer-admin-shell-"));
+const dir = makeTempDir("trainer-admin-shell");
 mkdirSync(EVIDENCE, { recursive: true });
 
 await build({

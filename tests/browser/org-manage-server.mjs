@@ -1,14 +1,14 @@
 // 조직 관리(ADR-0046) 화면 확인용 합성 서버 — 실제 컴포넌트·CSS·글꼴, 합성 /api/org(메모리, 지어낸 이름).
 // production build 뒤에 `node tests/browser/org-manage-server.mjs` (PORT 로 포트 지정).
 import { context } from "esbuild";
-import { mkdtempSync, readFileSync, readdirSync, existsSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join, normalize } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const dir = mkdtempSync(join(tmpdir(), "org-manage-"));
+const dir = makeTempDir("org-manage");
 const css = spawnSync(process.execPath, ["node_modules/tailwindcss/lib/cli.js", "-i", "app/globals.css", "-o", join(dir, "style.css")], { encoding: "utf8" });
 assert.equal(css.status, 0, css.stderr);
 const bundle = await context({

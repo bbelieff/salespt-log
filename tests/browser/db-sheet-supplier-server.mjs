@@ -9,13 +9,13 @@ import {PGlite} from '@electric-sql/pglite';
 import {createRequire} from 'node:module';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID} from 'node:crypto';
-import {readFileSync,readdirSync,mkdtempSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
+import {makeTempDir} from './_temp-dir.mjs';
 import {join,resolve} from 'node:path';
-import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {spawnSync} from 'node:child_process';
 
-const dir=mkdtempSync(join(tmpdir(),'db-sheet-supplier-mockup-'));
+const dir=makeTempDir('db-sheet-supplier-mockup');
 const tenantStore=new AsyncLocalStorage();
 globalThis.__supplierTenant=tenantStore;
 const TENANTS={default:'fixture-sheet',empty:'fixture-empty',few:'fixture-few',many:'fixture-many'};

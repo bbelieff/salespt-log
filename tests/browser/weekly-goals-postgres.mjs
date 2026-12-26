@@ -1,8 +1,8 @@
 // Disposable embedded PostgreSQL (PGlite), real repository SQL. No production connection or data.
 // QA_TOOLS_DIR: external tooling install containing @electric-sql/pglite.
 import { createRequire } from "node:module";
-import { readFileSync, mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 const tools = createRequire(resolve(process.env.QA_TOOLS_DIR, "package.json"));
 const { PGlite } = tools("@electric-sql/pglite");
 const db = new PGlite();
-const dir = mkdtempSync(join(tmpdir(), "weekly-goals-pg-"));
+const dir = makeTempDir("weekly-goals-pg");
 globalThis.__goalDb = { query: async (sql, params) => {
   const r = await db.query(sql, params);
   return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length };

@@ -4,13 +4,13 @@
  * 글꼴은 이 작업 폴더나 메인 체크아웃의 .next 빌드 산출물에서 읽는다(없으면 시스템 글꼴).
  */
 import { context } from "esbuild";
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { makeTempDir } from "../_temp-dir.mjs";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 
-const dir = mkdtempSync(join(tmpdir(), "work-tools-live-"));
+const dir = makeTempDir("work-tools-live");
 const nav = `import React,{useSyncExternalStore} from 'react';const subscribe=f=>{window.addEventListener('popstate',f);return()=>window.removeEventListener('popstate',f)};export const usePathname=()=>useSyncExternalStore(subscribe,()=>location.pathname);export const go=p=>{history.pushState({},'',p);window.dispatchEvent(new PopStateEvent('popstate'))};export const useRouter=()=>({push:go,replace:go,refresh:()=>{},prefetch:()=>{}});export const useSearchParams=()=>new URLSearchParams(location.search);export default function Link({href,children,...p}){return <a {...p} href={href}>{children}</a>}`;
 const mocks = { "next-auth/react": `export const signOut=()=>{};export const useSession=()=>({data:null});` };
 const ctx = await context({

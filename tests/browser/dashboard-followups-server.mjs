@@ -15,14 +15,14 @@
 //   ?staleChannels=1 ?renamed=1 ?stuck=1. 계약·DB·원장·대시보드 응답을 C 데이터로 바꾼다(dashboard-channel-profit-data.mjs).
 import { context } from "esbuild";
 
-import { mkdtempSync, readFileSync, readdirSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join, dirname } from "node:path";
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const dir = mkdtempSync(join(tmpdir(), "dashboard-followups-"));
+const dir = makeTempDir("dashboard-followups");
 const paymentDetailsMock=process.env.PAYMENT_DETAILS_MOCK==='1';
 const paymentBaseline=paymentDetailsMock&&process.env.PAYMENT_DETAILS_BASELINE==='1';
 const baselinePaths=new Set(['components/CompanyInfoEditor.tsx','app/(app)/payment/payment-company-compact.css','app/(app)/payment/_components/ContractRow.tsx','app/(app)/payment/_components/LinkedFieldsEditor.tsx','app/(app)/payment/_components/ContractListTable.tsx','app/(app)/payment/page.tsx','lib/query/contract-payment-hooks.ts']);

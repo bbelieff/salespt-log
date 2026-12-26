@@ -9,7 +9,7 @@
  * Next 전용 모듈(next/cache·server-only)은 이 스크립트 안에서만 빈 껍데기로 바꾼다(캐시 없이 직접 읽음).
  * ★쓰기 없음 — 알림 발송 경로와 같은 읽기만. ★출력은 건수만: 이름·이메일·업체명·시트 ID 없음(공개 로그).
  */
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire, isBuiltin } from "node:module";
@@ -34,7 +34,9 @@ const STUBS = {
   "next/headers": "export const cookies=async()=>({get:()=>undefined,getAll:()=>[]});export const headers=async()=>new Headers();",
 };
 const req = createRequire(join(process.cwd(), "package.json"));
-const out = join(mkdtempSync(join(tmpdir(), "followups-typology-")), "entry.cjs");
+const outDir = mkdtempSync(join(tmpdir(), "followups-typology-"));
+process.once("exit", () => rmSync(outDir, { recursive: true, force: true }));
+const out = join(outDir, "entry.cjs");
 await build({
   entryPoints: ["scripts/ops/followups-typology.entry.ts"], bundle: true, platform: "node", format: "cjs",
   target: "node20", outfile: out, logLevel: "warning", tsconfig: "tsconfig.json",

@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { mkdtemp, readFile, writeFile, readdir } from "node:fs/promises";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdtemp, rm, readFile, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { buildArtifact, verifyArtifact, validateInputs, validateInventory, sha256, PAYLOAD } from "../../scripts/ops/weekly-goals-delivery.mjs";
@@ -9,9 +9,12 @@ const root = process.cwd();
 const inputs = { sha: "a".repeat(40), actualSha: "a".repeat(40), sqlChecksum: EXPECTED_CHECKSUM,
   mode: VERSION, execute: "false", runId: "123", attempt: "1" };
 let artifact: string;
+const fixtures: string[] = [];
+afterAll(async () => { for (const dir of fixtures) await rm(dir, { recursive: true, force: true }); });
 let report: Awaited<ReturnType<typeof buildArtifact>>;
 beforeAll(async () => {
   const fixture = await mkdtemp(join(tmpdir(), "weekly-delivery-fixture-"));
+  fixtures.push(fixture);
   artifact = join(fixture, "payload");
   report = await buildArtifact(root, artifact, inputs);
 });
@@ -52,6 +55,7 @@ describe("weekly-goals immutable delivery (synthetic filesystem, no SSH/DB)", ()
   });
   it("rejects helper tampering and an extra unapproved SQL file", async () => {
     const fixture = await mkdtemp(join(tmpdir(), "weekly-delivery-tamper-"));
+    fixtures.push(fixture);
     const path = join(fixture, "payload");
     const made = await buildArtifact(root, path, inputs);
     await writeFile(join(path, "scripts/ops/weekly-goals-migrate.mjs"), "// altered fixture");

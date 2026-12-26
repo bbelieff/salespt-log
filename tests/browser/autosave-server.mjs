@@ -1,12 +1,12 @@
 // Actual UI components, synthetic in-memory API only. No production credentials.
 import { context } from "esbuild";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-const dir = mkdtempSync(join(tmpdir(), "salespt-autosave-"));
+const dir = makeTempDir("salespt-autosave");
 const bundle = await context({ entryPoints: ["tests/browser/autosave-fixture.tsx"], bundle: true,
   outfile: join(dir, "app.js"), platform: "browser", jsx: "automatic",
   define: { "process.env": "{}", "process.env.NODE_ENV": '"development"' },

@@ -1,14 +1,14 @@
 // Production component/CSS/font reuse; synthetic reads only. Build first, then node this file.
 import { context } from "esbuild";
 import { channelProfitRoute } from "./dashboard-channel-profit-data.mjs";
-import { mkdtempSync, readFileSync, readdirSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const dir = mkdtempSync(join(tmpdir(), "dashboard-followups-"));
+const dir = makeTempDir("dashboard-followups");
 const css = spawnSync(process.execPath, ["node_modules/tailwindcss/lib/cli.js", "-i", "app/globals.css", "-o", join(dir, "style.css")], { encoding: "utf8" });
 assert.equal(css.status, 0, css.stderr);
 const bundle = await context({

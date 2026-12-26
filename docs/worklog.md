@@ -1,3 +1,6 @@
+## 2026-12-27 · 테스트가 끝나면 임시 폴더를 스스로 지움
+- fix/test-temp-cleanup. belie 「고쳐줘」(C 드라이브 정리 중 발견). 화면 테스트 서버 28개가 공용 makeTempDir 를 쓰고, 강제 종료로 남은 폴더는 다음 실행이 치움. 구조 시험으로 재발 차단. 운영 앱 변경 없음. 되돌리기 = squash revert. [plan](plans/active/test-temp-cleanup.md).
+
 ## 2026-11-22 · 앱 아이콘을 루비 $(j4-02)로 교체
 - feat/app-icon-ruby. belie 루비 시안 4차 중 「02로 가자」 = j4-02 겹겹 입체 빨강 그림자(2차 면 그대로 + 십자 반짝임을 각진 빛 면으로). 파일 자리는 반반 타일 때와 같음. [plan](plans/active/app-icon-ruby.md).
 

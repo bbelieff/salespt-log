@@ -1,11 +1,11 @@
 /** 일정·계약 합성 화면 서버(localhost 전용). node tests/browser/schedule-live/server.mjs — 먼저 npm run build(글꼴). 가상 업체 미팅(긴 이름·연달아·겹침·계약·취소). */
 import {context} from 'esbuild';
-import {mkdtempSync,readFileSync,readdirSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {readFileSync,readdirSync} from 'node:fs';
+import {makeTempDir} from '../_temp-dir.mjs';
 import {join} from 'node:path';
 import {createServer} from 'node:http';
 import {spawnSync} from 'node:child_process';
-const dir=mkdtempSync(join(tmpdir(),'schedule-live-'));
+const dir=makeTempDir('schedule-live');
 const nav=`import React,{useSyncExternalStore} from 'react';const subscribe=f=>{window.addEventListener('popstate',f);return()=>window.removeEventListener('popstate',f)};export const usePathname=()=>useSyncExternalStore(subscribe,()=>location.pathname);export const go=p=>{history.pushState({},'',p);window.dispatchEvent(new PopStateEvent('popstate'))};export const useRouter=()=>({push:go,replace:go,refresh:()=>{},prefetch:()=>{}});export const useSearchParams=()=>new URLSearchParams(location.search);export default function Link({href,children,...p}){return <a {...p} href={href}>{children}</a>}`;
 const mocks={'next-auth/react':`export const signOut=()=>{};export const useSession=()=>({data:null});`};
 const ctx=await context({entryPoints:['tests/browser/schedule-live/App.tsx'],bundle:true,outfile:join(dir,'app.js'),platform:'browser',jsx:'automatic',logLevel:'warning',external:['tesseract.js','pdfjs-dist/*'],define:{'process.env':'{}','process.env.NODE_ENV':'"development"'},plugins:[{name:'mock',setup(b){
