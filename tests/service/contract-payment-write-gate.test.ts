@@ -25,7 +25,7 @@ vi.mock("@/repo/db/client", () => ({
   dbEnabled: (...a: unknown[]) => dbEnabled(...(a as [])),
 }));
 vi.mock("@/repo/db/read-daily", () => ({
-  readContractsFromDb: vi.fn(),
+  readContractsFromDb: vi.fn(async () => []),
   readCompanyInfoFromDb: vi.fn(),
 }));
 vi.mock("@/repo/contract-payment", () => ({
@@ -37,6 +37,7 @@ vi.mock("@/repo/contract-payment", () => ({
   updateLinkFields: (...a: unknown[]) => updateLinkFields(...(a as [])),
   updateUserFields: (...a: unknown[]) => updateUserFields(...(a as [])),
 }));
+vi.mock("@/service/todos", () => ({ listTodos: vi.fn(async () => []), patchTodo: vi.fn() })); // 할 일 이동 = contract-key-move.pglite
 vi.mock("@/repo/contract-payment-termination", () => ({
   writeTermination: (...a: unknown[]) => writeTermination(...(a as [])),
 }));
@@ -46,10 +47,12 @@ vi.mock("@/repo/meetings", () => ({
 }));
 vi.mock("@/repo/company-info-archive", () => ({
   readCompanyInfoArchiveRow: vi.fn(),
-  renameCompanyInfoKey: vi.fn(),
+  renameCompanyInfoKey: vi.fn(async () => ({ moved: true })),
   upsertCompanyInfoArchive: vi.fn(),
 }));
 
+import { readContractsFromDb } from "@/repo/db/read-daily";
+import { listTodos } from "@/service/todos";
 import {
   addPriorContract,
   editContractLinkedFields,
@@ -70,6 +73,8 @@ function setCohort(cohort: string) {
 beforeEach(() => {
   for (const m of [findUserByEmail, dbEnabled, updateUserFields, updateLinkFields, syncFeeFromContract, writeTermination, appendFromContract, readAll])
     m.mockReset();
+  vi.mocked(readContractsFromDb).mockClear();
+  vi.mocked(listTodos).mockClear();
   dbEnabled.mockReturnValue(true);
   setCohort("8"); // 파일럿 기본
   updateUserFields.mockResolvedValue(undefined);
@@ -163,7 +168,9 @@ describe("editContractLinkedFields — 링크/수임비 동시 편집 게이트"
       old: { 계약일: "2026-07-10", 업체명: "가나상사" },
       next: { 계약일: "2026-07-11", 업체명: "가나상사", 수임비: 700 },
     });
-    expect(updateLinkFields).toHaveBeenCalledWith(SHEET, expect.anything(), expect.anything(), { syncDb: false });
+    expect(updateLinkFields).toHaveBeenCalledWith(SHEET, expect.anything(), { 계약일: "2026-07-11", 업체명: "가나상사" }, { syncDb: false });
+    expect(readContractsFromDb).not.toHaveBeenCalled(); // 시트 기수 — 할 일을 옮기지 않고 시트도 더 부르지 않는다
+    expect(listTodos).not.toHaveBeenCalled();
     expect(syncFeeFromContract).toHaveBeenCalledWith(SHEET, expect.anything(), { syncDb: false });
   });
 });

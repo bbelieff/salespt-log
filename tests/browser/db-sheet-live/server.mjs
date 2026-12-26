@@ -23,6 +23,7 @@ const mocks={
 const database=new PGlite();
 await database.exec(`create table sheet_rows(cohort text,email text,spreadsheet_id text,tab text,row_key text,payload jsonb,mirror_pending boolean default false,updated_at timestamptz default now(),unique(spreadsheet_id,tab,row_key));`);
 await database.exec(readFileSync('lib/repo/db/migrations/0008_db_sheet.sql','utf8'));
+await database.exec(readFileSync('lib/repo/db/migrations/0014_call_records.sql','utf8'));
 globalThis.__dbSheetFixture={query:async(sql,params=[])=>{const r=await database.query(sql,params);return {rows:r.rows,rowCount:r.affectedRows??r.rows.length};}};
 const apiMocks={
  '@/service/db-sheet-sync':`export const queueDbSheetProductionSync=()=>{};`,

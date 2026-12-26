@@ -32,8 +32,10 @@ vi.mock("@/repo/db", () => ({ readBanners: vi.fn() }));
 vi.mock("@/repo/dashboard", () => ({ readChannelStacking: vi.fn() }));
 vi.mock("@/repo/db/read-daily", () => ({
   readBannerOrderQtyFromDb: vi.fn(),
+  readContractsFromDb: vi.fn(async () => []),
   readMeetingsFromDb: vi.fn(async () => []),
 }));
+vi.mock("@/service/todos", () => ({ listTodos: vi.fn(async () => []), patchTodo: vi.fn() })); // 할 일 이동 = contract-key-move.pglite
 vi.mock("@/repo/sales", () => ({
   decrementMeetingReservation: vi.fn(),
   readCourseStart: vi.fn(),
@@ -61,10 +63,12 @@ vi.mock("@/repo/contract-payment", () => ({
 }));
 vi.mock("@/repo/company-info-archive", () => ({
   hasCompanyInfoArchiveRow: vi.fn(async () => false),
-  renameCompanyInfoKey: vi.fn(),
+  renameCompanyInfoKey: vi.fn(async () => ({ moved: true })),
   upsertCompanyInfoArchive: vi.fn(),
 }));
 
+import { readContractsFromDb } from "@/repo/db/read-daily";
+import { listTodos } from "@/service/todos";
 import {
   patchMeeting,
   removeMeetingWithCascade,
@@ -91,6 +95,8 @@ beforeEach(() => {
   for (const m of [findUserByEmail, dbEnabled, getMeetingRecord, patchMeetingRecord,
     clearMeetingRecord, findChildMeetingRecord, clearRowByLink, updateLinkFields,
     persistMeetingReservationCount]) m.mockReset();
+  vi.mocked(readContractsFromDb).mockClear();
+  vi.mocked(listTodos).mockClear();
   dbEnabled.mockReturnValue(true);
   setCohort("8"); // 파일럿 기본
   getMeetingRecord.mockResolvedValue(CONTRACT);
@@ -145,6 +151,8 @@ describe("② 계약 미팅의 날짜·업체명 수정 (patchMeeting 링크 편
     await patchMeeting(EMAIL, "m1", RENAME);
     const calls = updateLinkFields.mock.calls;
     expect(calls[calls.length - 1]?.[3]).toEqual({ syncDb: false });
+    expect(readContractsFromDb).not.toHaveBeenCalled(); // 시트 기수 — 할 일을 옮기지 않고 시트도 더 부르지 않는다
+    expect(listTodos).not.toHaveBeenCalled();
   });
 });
 

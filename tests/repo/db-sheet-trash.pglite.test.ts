@@ -17,6 +17,7 @@ beforeAll(async () => {
   fixture.db = new PGlite();
   await fixture.db.exec(`create table sheet_rows(cohort text,email text,spreadsheet_id text,tab text,row_key text,payload jsonb,mirror_pending boolean default false,updated_at timestamptz default now(),unique(spreadsheet_id,tab,row_key));`);
   await fixture.db.exec(readFileSync("lib/repo/db/migrations/0008_db_sheet.sql", "utf8"));
+  await fixture.db.exec(readFileSync("lib/repo/db/migrations/0014_call_records.sql", "utf8"));
   const { lockedMeetingCounts } = await import("@/repo/db/sales-meeting-counts");
   await lockedMeetingCounts({ query } as never, ctx.spreadsheetId);
 }, 60000);
@@ -46,6 +47,36 @@ it("삭제 = 휴지통: 활성 목록·STEP 2 에서 빠지고, 같은 DB 를 �
   // 되돌린 DB 는 다시 지울 수 있다(이력이 함께 돌아와 「유입 연결 기록 확인」에 막히지 않음).
   const restored = (await listDbSheet(ctx)).find((x) => x.id === lead.id)!;
   await expect(deleteDbSheetLead(ctx, restored.id, restored.revision)).resolves.toBeDefined();
+});
+
+it("통화 정리도 함께 돌아온다 — 정리가 덜 끝난 통화는 다시 올릴 수 있게, 녹음 파일 경로는 보관하지 않는다", async () => {
+  const lead = (await saveDbSheetLead(ctx, input(), null)).lead;
+  const call = (id: string, status: string, over: Record<string, unknown> = {}) => {
+    const row: Record<string, unknown> = { id, spreadsheet_id: ctx.spreadsheetId, lead_id: lead.id, email: ctx.email, status, called_at: "2027-01-09T05:02:00Z", created_at: "2027-01-09T05:03:00Z", ...over };
+    return query(`insert into call_records(${Object.keys(row).join(",")}) values(${Object.keys(row).map((_, i) => "$" + (i + 1)).join(",")})`, Object.values(row));
+  };
+  const done = randomUUID(), busy = randomUUID();
+  await call(done, "confirmed", { source: "text", transcript: "나: 가상 통화입니다", raw: '{"답":["가상"]}', extraction: '{"summary":["가상 요약"]}', confirmed_at: "2027-01-09T05:10:00Z", updated_at: "2027-01-09T05:10:00Z" });
+  await call(busy, "processing", { source: "audio", audio_path: "/tmp/call-audio/synthetic.m4a", started_at: "2027-01-09T05:03:00Z", attempts: 1 });
+  const rows = async () => (await query("select * from call_records where lead_id=$1", [lead.id])).rows as Record<string, unknown>[];
+  const before = (await rows()).find((r) => r.id === done);
+  await deleteDbSheetLead(ctx, lead.id, lead.revision);
+  expect(await rows()).toEqual([]);
+  const kept = JSON.stringify((await query("select payload from sheet_rows where tab='db_sheet_trash' and row_key=$1", [lead.id])).rows);
+  expect(kept).toContain("가상 통화입니다"); expect(kept).not.toContain("synthetic.m4a");
+  expect(JSON.stringify(await listDbSheetTrash(ctx))).not.toContain("가상 통화입니다"); // 휴지통 목록에는 통화 글이 실리지 않는다
+  await restoreDbSheetTrash(ctx, [lead.id]);
+  const after = await rows();
+  expect(after.find((r) => r.id === done)).toEqual(before);
+  expect(after.find((r) => r.id === busy)).toMatchObject({ status: "failed", error: "정리가 끝나지 않았어요", audio_path: null, source: "audio" });
+  expect(after).toHaveLength(2);
+});
+
+it("통화 기록을 넣기 전에 만든 옛 보관본도 그대로 되돌린다", async () => {
+  const lead = (await saveDbSheetLead(ctx, input(), null)).lead;
+  await deleteDbSheetLead(ctx, lead.id, lead.revision);
+  await query("update sheet_rows set payload=payload-'calls' where tab='db_sheet_trash' and row_key=$1", [lead.id]);
+  expect((await restoreDbSheetTrash(ctx, [lead.id]))[0]!.lead.id).toBe(lead.id);
 });
 
 it("영구 삭제·비우기는 보관본만 지운다", async () => {

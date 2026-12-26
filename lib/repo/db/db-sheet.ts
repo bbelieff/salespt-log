@@ -385,19 +385,22 @@ export async function changeDbSheetChannel(ctx:DbSheetContext,leadId:string,chan
 }
 
 /** 휴지통(2026-10-26 belie 「10초가 아니라 휴지통에서 되돌리기, 비우기도」) — 삭제 직전 DB·상담 기록·이력을 sheet_rows(tab=db_sheet_trash)에 그대로 보관한다.
- *  시트 미러 대상이 아니다(mirror_pending=false). 되돌리면 같은 id 로 다시 넣고 STEP 2 기여분을 되살린다. 비우면 보관본만 지운다. */
+ *  시트 미러 대상이 아니다(mirror_pending=false). 되돌리면 같은 id 로 다시 넣고 STEP 2 기여분을 되살린다. 비우면 보관본만 지운다.
+ *  통화 정리(call_records)는 DB 행을 지울 때 함께 지워지므로(0014 cascade) 보관본에 넣어 둔다(2026-12-26, 그 전 보관본에는 calls 가 없다).
+ *  녹음 파일은 보관하지 않는다 — 정리가 덜 끝난 통화는 「정리가 끝나지 않았어요」로 돌아와 다시 올릴 수 있다. */
 const TRASH_TAB="db_sheet_trash";
-type TrashSnapshot={lead:DbSheetLead;contacts:Record<string,unknown>[];history:Record<string,unknown>[];deletedAt:string};
+type TrashSnapshot={lead:DbSheetLead;contacts:Record<string,unknown>[];history:Record<string,unknown>[];calls?:Record<string,unknown>[];deletedAt:string};
 async function moveToTrash(c:PoolClient,ctx:DbSheetContext,old:DbSheetLead){
  const contacts=(await c.query("select contact_date::text as contact_date,qualified,result,note from db_sheet_contacts where spreadsheet_id=$1 and lead_id=$2",[ctx.spreadsheetId,old.id])).rows;
  const history=(await c.query("select revision,data,recorded_at::text as recorded_at from db_sheet_history where spreadsheet_id=$1 and lead_id=$2",[ctx.spreadsheetId,old.id])).rows;
  const raw=(await c.query("select data from db_sheet_leads where spreadsheet_id=$1 and id=$2",[ctx.spreadsheetId,old.id])).rows[0]?.data??old;
- const snapshot:TrashSnapshot={lead:{...raw,_recorded:old._recorded},contacts,history,deletedAt:new Date().toISOString()};
+ const calls=(await c.query("select to_jsonb(r)-'audio_path' as call from call_records r where spreadsheet_id=$1 and lead_id=$2",[ctx.spreadsheetId,old.id])).rows.map((x:{call:Record<string,unknown>})=>x.call);
+ const snapshot:TrashSnapshot={lead:{...raw,_recorded:old._recorded},contacts,history,calls,deletedAt:new Date().toISOString()};
  await c.query(`insert into sheet_rows(cohort,email,spreadsheet_id,tab,row_key,payload,mirror_pending) values($1,$2,$3,$4,$5,$6::jsonb,false)
   on conflict(spreadsheet_id,tab,row_key) do update set payload=excluded.payload,updated_at=now()`,[ctx.cohort,ctx.email,ctx.spreadsheetId,TRASH_TAB,old.id,JSON.stringify(snapshot)]);
 }
 export async function listDbSheetTrash(ctx:DbSheetContext):Promise<DbSheetTrashItem[]>{
- guard(ctx);const r=await getDbPool().query("select payload from sheet_rows where spreadsheet_id=$1 and tab=$2 order by payload->>'deletedAt' desc",[ctx.spreadsheetId,TRASH_TAB]);
+ guard(ctx);const r=await getDbPool().query("select payload-'calls' as payload from sheet_rows where spreadsheet_id=$1 and tab=$2 order by payload->>'deletedAt' desc",[ctx.spreadsheetId,TRASH_TAB]);
  return r.rows.map(({payload:p}:{payload:TrashSnapshot})=>({id:p.lead.id,company:p.lead.company,owner:p.lead.owner,phone:p.lead.phone,channel:p.lead.channel,supplier:p.lead.supplier,date:p.lead.date,deletedAt:p.deletedAt}));
 }
 /** 되돌리기 — 같은 업체가 이미 있으면(allowDuplicate 아니면) DbSheetDuplicate. 한 건이라도 막히면 전부 되돌리지 않는다. */
@@ -414,6 +417,10 @@ export async function restoreDbSheetTrash(ctx:DbSheetContext,ids:string[],allowD
    await c.query(`insert into db_sheet_leads(spreadsheet_id,id,revision,data,meeting_id) values($1,$2,$3,$4::jsonb,$5)`,[ctx.spreadsheetId,id,stored.revision,JSON.stringify(stored),stored.meetingId??null]);
    for(const h of snap.history)await c.query("insert into db_sheet_history(spreadsheet_id,lead_id,revision,data,recorded_at) values($1,$2,$3,$4::jsonb,$5::timestamptz)",[ctx.spreadsheetId,id,h.revision,JSON.stringify(h.data),h.recorded_at]);
    for(const x of snap.contacts)await c.query("insert into db_sheet_contacts(spreadsheet_id,lead_id,contact_date,qualified,result,note) values($1,$2,$3::date,$4,$5,$6) on conflict do nothing",[ctx.spreadsheetId,id,x.contact_date,x.qualified,x.result,x.note]);
+   if(snap.calls?.length)await c.query(`insert into call_records(id,spreadsheet_id,lead_id,email,status,called_at,source,audio_seconds,transcript,raw,extraction,error,attempts,created_at,updated_at,confirmed_at)
+    select id,spreadsheet_id,lead_id,email,case when status in ('queued','processing') then 'failed' else status end,called_at,source,audio_seconds,transcript,raw,extraction,
+     case when status in ('queued','processing') then '정리가 끝나지 않았어요' else error end,attempts,created_at,updated_at,confirmed_at
+    from jsonb_populate_recordset(null::call_records,$1::jsonb) on conflict(id) do nothing`,[JSON.stringify(snap.calls)]);
    if(stored.meetingId)await c.query("update sheet_rows set payload=payload-'_dbSheetLeadDeleted',updated_at=now() where spreadsheet_id=$1 and tab='meetings' and row_key=$2",[ctx.spreadsheetId,stored.meetingId]);
    const changedSales=await applyDeltas(c,ctx,await contributions(c,ctx,snap.lead,1));
    await c.query("delete from sheet_rows where spreadsheet_id=$1 and tab=$2 and row_key=$3",[ctx.spreadsheetId,TRASH_TAB,id]);

@@ -33,11 +33,11 @@ import {
 } from "./meetings-write";
 import {
   readCompanyInfoArchiveRow,
-  renameCompanyInfoKey,
   upsertCompanyInfoArchive,
 } from "@/repo/company-info-archive";
 import { writeTermination } from "@/repo/contract-payment-termination";
 import { isManualContractLink, meetingIdFromLink } from "@/util/contract-link";
+import { hasCompanyInfo, moveCompanyInfo, moveContractKey } from "./contract-key-move";
 import { syncMeetingMemo } from "./contract-memo-sync";
 
 /** R3-2: 04 미팅 프리미티브(meetings-write)에 게이트 판정 재료(cohort·email)를 넘기기 위해
@@ -121,6 +121,7 @@ export async function loadContractPayments(
  * 계약 핵심필드(업체명·계약일·수임료) 편집 — 실무/수납에서. 연결 미팅 id 로 대상 특정(개명 안전).
  * 멀티시트 건별 try/catch 격리 → 실패한 시트명 배열 반환(반쪽 동기화 침묵 금지).
  *   · 업체명 → 02 D + 04 G + 06 스냅샷   · 계약일 → 02 C + 06 (04 미팅날짜 비접촉)   · 수임료 → 02 E + 04 L
+ *   · 업체명·계약일 → 05 할 일·지난 기록도 새 키로(contract-key-move — 여기서 실패·거절하면 아무것도 안 바꾼다)
  */
 export async function editContractLinkedFields(
   email: string,
@@ -133,11 +134,14 @@ export async function editContractLinkedFields(
   // R3-2+R3-3 병합: syncDb(02 편집 dual-sync)·ctx(04 미팅 프리미티브) 둘 다 필요.
   const { spreadsheetId, syncDb, ctx } = await resolveSheetWithSyncDb(email);
   const failures: string[] = [];
-  const new계약일 = input.next.계약일 ?? input.old.계약일;
-  const new업체명 = input.next.업체명 ?? input.old.업체명;
-  const 업체명Changed = input.next.업체명 !== undefined && new업체명 !== input.old.업체명;
-  const 계약일Changed = input.next.계약일 !== undefined && new계약일 !== input.old.계약일;
+  const 업체명Changed = input.next.업체명 !== undefined && input.next.업체명 !== input.old.업체명;
+  const 계약일Changed = input.next.계약일 !== undefined && input.next.계약일 !== input.old.계약일;
   const 수임료Changed = input.next.수임비 !== undefined;
+  // 보내지 않은 칸은 장부의 지금 값 — 옛 화면에서 계약일만 고쳐도 다른 기기에서 먼저 고친 이름이 되돌아가지 않는다.
+  const moved = 업체명Changed || 계약일Changed
+    ? await moveContractKey({ email, spreadsheetId, syncDb, meetingId: input.meetingId, known: input.old, change: input.next })
+    : { from: input.old, to: input.old };
+  const { 계약일: new계약일, 업체명: new업체명 } = moved.to;
 
   if (업체명Changed || 계약일Changed) {
     try {
@@ -182,12 +186,7 @@ export async function editContractLinkedFields(
   }
   if (업체명Changed || 계약일Changed) {
     try {
-      await renameCompanyInfoKey(
-        spreadsheetId,
-        input.old,
-        { 계약일: new계약일, 업체명: new업체명 },
-        { syncDb }, // R3-3 PR-2: 파일럿=06 DB 동기 정본
-      );
+      await moveCompanyInfo(spreadsheetId, moved, syncDb); // R3-3 PR-2: 파일럿=06 DB 동기 정본
     } catch {
       failures.push("06 업체정보");
     }
@@ -197,21 +196,6 @@ export async function editContractLinkedFields(
 
 // addFromContract(미팅에서 계약)·addPriorContract(이전 계약 직접등록) — 500줄 캡으로 분리(R3-3 선례).
 export { addFromContract, addPriorContract, addStandaloneContract } from "./contract-payment-add";
-
-/** CompanyInfo 에 채워진 값이 하나라도 있는지(전부 빈 문자열·빈 커스텀이면 false). */
-function hasCompanyInfo(ci: CompanyInfo | null | undefined): boolean {
-  if (!ci) return false;
-  for (const [k, v] of Object.entries(ci)) {
-    if (k === "커스텀") {
-      const c = v as CompanyInfo["커스텀"];
-      if (c && (Object.keys(c.업체 ?? {}).length || Object.keys(c.대표자 ?? {}).length))
-        return true;
-      continue;
-    }
-    if (typeof v === "string" && v.trim() !== "") return true;
-  }
-  return false;
-}
 
 /**
  * 계약 키(계약일|업체명)로 업체정보 읽기 — payment 카드용.
