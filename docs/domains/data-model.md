@@ -323,10 +323,10 @@ formatDisplay(cohort, name) = "{cohort} {name} 대표님"
 
 ### 조직 관리자 대시보드 — `lib/types/org-dashboard.ts` (ADR-0046, 2026-12-20)
 
-조직 관리 「현황」 탭(GET /api/org/dashboard, 기간 = `OrgPeriodPick` 주소 규칙). 새 표·migration 없음 — 명단(`users`) + `sheet_rows`(contracts·todos 탭, 마지막 저장 시각) + 조직원 통계(`readProfileStatsRowsFromDbBatch`)를 한 번에 읽어 계산만 한다.
+조직 관리 「현황」 탭(GET /api/org/dashboard, 기간 = `OrgPeriodPick` 주소 규칙). 새 표·migration 없음 — 명단(`users`) + `sheet_rows`(contracts·todos 탭, 마지막 저장 시각) + DB 목록 통화 날짜(`db_sheet_contacts.contact_date`·`db_sheet_leads.data.absences`, 마지막 기록용) + 조직원 통계(`readProfileStatsRowsFromDbBatch`)를 한 번에 읽어 계산만 한다.
 
 - `OrgDashFunnel` — `db`(DB 유입 합) · `contact`(컨택 진행 합) · `planned`·`done`·`contract`(미팅 예정·완료·계약 — `traineeFunnelStatsInRange`, 구분 「이월」 제외, 미팅날짜 기준).
-- `OrgDashPerson` — `key`·`name`·`department`·`managerKey`·`isManager`·`connected` · `funnel` · `revenue`(`periodRevenue` = 수임비 + 수납 − 반환, ADR-0034) · `channels`(채널 4색별 `{db, contract}` — DB 는 영업 행 채널, 계약은 상태 「계약」 미팅의 채널) · `weeks`(기간 주마다 `{done, contract}`, 길이 = `periodWeekCount`) · `thisWeek`(이번 주 금~목 7칸, 예약·완료·계약 미팅 수) · `lastISO`(아무 탭이든 마지막 저장의 한국 날짜, 없으면 빈칸) · `openMeetings`(지난 30일~어제, 아직 「예약」인 미팅 날짜) · `overdueTodos`(지난 30일~어제가 예정일인 안 끝난 할 일 — 기록종류 todo, 「일반」 제외).
+- `OrgDashPerson` — `key`·`name`·`department`·`managerKey`·`isManager`·`connected` · `funnel` · `revenue`(`periodRevenue` = 수임비 + 수납 − 반환, ADR-0034) · `channels`(채널 4색별 `{db, contract}` — DB 는 영업 행 채널, 계약은 상태 「계약」 미팅의 채널) · `weeks`(기간 주마다 `{done, contract}`, 길이 = `periodWeekCount`) · `thisWeek`(이번 주 금~목 7칸, 예약·완료·계약 미팅 수) · `lastISO`(마지막 기록의 한국 날짜 — 아무 탭이든 마지막 저장과 DB 목록에 적은 통화 날짜 중 늦은 쪽, 없으면 빈칸. 미래로 적은 통화는 그 업체가 마지막으로 바뀐 날로. `readOrgLastRecordAt`) · `openMeetings`(지난 30일~어제, 아직 「예약」인 미팅 날짜) · `overdueTodos`(지난 30일~어제가 예정일인 안 끝난 할 일 — 기록종류 todo, 「일반」 제외).
 - `OrgDashboardView` — `orgName`·`label`·`meKey`·`orgStartISO`·`periodFrom`·`periodTo`·`quarterNo`·`currentQuarterNo` · `todayISO`·`weekFrom`·`weekTo`(오늘이 든 금~목) · `currentWeekNo`(기간 안이면 오늘의 주차, 지난 기간 0) · `counts{players, connected, manageOnly, archived}` · `people`. 숫자에 드는 사람 = 보관 아님 + 관리만 하는 관리자 아님. 연결 전인 사람은 0으로 나온다.
 - `OrgViewPeople`(GET /api/org/view) — 보기 전용 띠의 앞·뒤 사람: `currentKey` + `people[{key, name, department, mine, lastISO}]`(연결함·보관 아님·관리만 아님·자기 자신 제외, 내 담당 먼저 가나다).
 - 계산 순수 함수 = `lib/util/org-dashboard.ts`(보는 범위 칩·합계·챙길 사람·정렬·화면 순서 저장). 화면 순서는 서버에 저장하지 않는다 — 이 기기 `localStorage` `org-dash-order:v1` = `{order, hidden}`.

@@ -3,8 +3,8 @@
  *
  * 범위·기간 판정은 조직 관리 화면과 같다(resolveOrgScope·resolveOrgPeriod — 조직 관리자는 자기 조직만).
  * 숫자 규칙도 같다: 미팅 예정 = 영업 기록 미팅예약 합, 미팅 완료·계약 = 미팅 카드(이월 제외, 미팅날짜),
- * DB 유입 = 유입 합, 컨택 = 컨택진행 합, 매출 = periodRevenue(ADR-0034). 마지막 기록 = 그 사람 기록 행이
- * 마지막으로 바뀐 날(KST). 숫자에 드는 사람 = 보관하지 않았고 관리만 하는 관리자가 아닌 조직원.
+ * DB 유입 = 유입 합, 컨택 = 컨택진행 합, 매출 = periodRevenue(ADR-0034). 마지막 기록 = 기록 행이
+ * 마지막으로 바뀐 날과 DB 목록에 적은 통화 날짜 중 늦은 날(KST). 숫자에 드는 사람 = 보관하지 않았고 관리만 하는 관리자가 아닌 조직원.
  * 서버는 사람마다의 숫자만 — 범위별 합계는 화면이 더한다(lib/util/org-dashboard.ts).
  */
 import { periodWeekCount } from "@/config/cohort-dates";
