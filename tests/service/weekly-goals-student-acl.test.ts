@@ -87,6 +87,18 @@ it("조직 관리자 「기록 보기」 — 그 사람 주간 목표는 보이�
   await expect(loadWeeklyGoals(params())).rejects.toMatchObject({ status: 403 });
 });
 
+it("보관한 조직원이 트레이너로도 일하면 — 멈춘 본인 주간 목표는 열리지도 저장되지도 않고, 되돌리면 다시 열린다(ADR-0046 결정 9)", async () => {
+  actAs("trainer", TARGET.email);
+  const own = (status: "active" | "archived") => m.findUserByEmail.mockResolvedValue({ ...TARGET, cohort: "한길컨설팅(조직)", status });
+  const mine = new URLSearchParams({ student: TARGET.email, week: "1", enrollment: JSON.stringify(["한길컨설팅(조직)", "2026-09-04"]) });
+  own("archived");
+  await expect(loadWeeklyGoals(mine)).rejects.toMatchObject({ status: 403 });
+  await expect(updateWeeklyGoals(mine, publicInput())).rejects.toMatchObject({ status: 403 });
+  expect(m.readWeeklyGoal).not.toHaveBeenCalled(); expect(m.saveWeeklyGoal).not.toHaveBeenCalled();
+  own("active");
+  await expect(loadWeeklyGoals(mine)).resolves.toBeTruthy();
+});
+
 it("roster hides enrollments the trainer has no grant for", async () => {
   m.canAccess.mockResolvedValue(false);
   expect(await listGoalStudents()).toEqual([]);

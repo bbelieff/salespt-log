@@ -19,7 +19,7 @@
  *   탭이 필요한 건 "바뀌었나?"뿐이라 원문이 필요 없다.
  */
 import { NextResponse } from "next/server";
-import { getActiveUserEmail, getSessionEmail } from "@/auth/identity";
+import { getActiveUserEmail, getSessionEmail, StudentViewContextError } from "@/auth/identity";
 import { withApiTiming } from "@/lib/analytics/api-timing";
 import { identityFingerprint } from "@/auth/identity-fingerprint";
 
@@ -36,7 +36,11 @@ async function GET_handler() {
   if (!sessionEmail) {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   }
-  const active = await getActiveUserEmail();
+  // 멈춘 본인 기록(보관한 조직원이 트레이너로도 일할 때)은 열 수 없어도 「이 탭은 이제 본인」은 알려 준다. 다른 실패는 그대로 실패(오탐 금지).
+  const active = await getActiveUserEmail().catch((e) => {
+    if (e instanceof StudentViewContextError) return sessionEmail;
+    throw e;
+  });
   return NextResponse.json(
     {
       // 이 탭이 지금 "누구로" 읽고 쓰는지의 지문. 값이 바뀌면 대리접속 대상이 바뀐 것이다.

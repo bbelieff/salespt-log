@@ -74,15 +74,22 @@ export async function getSignedInEmail(): Promise<string | null> {
   return null;
 }
 
+/** 로그인한 사람과, 그 사람 본인 기록이 멈췄는지(보관한 조직원, ADR-0046 결정 9). 멈춘 사람은 트레이너로도 일할 때만 남는다. */
+async function currentSession(): Promise<{ email: string; ownPaused: boolean } | null> {
+  const email = await getSignedInEmail();
+  if (!email) return null;
+  const ownPaused = !isAdminEmail(email) && (await isPausedAccount(email));
+  return ownPaused && (await findTrainerByEmail(email))?.status !== "active" ? null : { email, ownPaused };
+}
+
 /**
  * 실제 로그인한 사용자 email (impersonation 무시).
  * 보관(퇴사)한 조직원이면 null — 화면도 API 도 신원을 여기서 얻으므로 함께 멈춘다(ADR-0046 결정 9).
- * 트레이너로도 일하는 사람은 로그인은 그대로다(트레이너 화면) — 멈춘 본인 기록만 resolveStudentViewContext 가 열지 않는다.
+ * 트레이너로도 일하는 사람은 로그인은 그대로다(트레이너 화면·담당 수강생). 멈춘 본인 기록은
+ * resolveStudentViewContext(화면) · getActiveUserEmail(이메일로 읽고 쓰는 API) · canImpersonate(대상이 본인일 때)가 열지 않는다.
  */
 export async function getSessionEmail(): Promise<string | null> {
-  const email = await getSignedInEmail();
-  if (!email || isAdminEmail(email) || !(await isPausedAccount(email))) return email;
-  return (await findTrainerByEmail(email))?.status === "active" ? email : null;
+  return (await currentSession())?.email ?? null;
 }
 
 export type EffectiveRole = "admin" | "trainer" | "trainee";
@@ -205,7 +212,8 @@ export async function resolveStudentViewContext(options?: {
   if (ownStudent) {
     return { ok: true, mode: "own", email: sessionEmail.toLowerCase() };
   }
-  if (!trainer || trainer.status !== "active") {
+  // 멈춘 조직원 — 아래 아레나 찾기는 보관 여부를 보지 않고 같은 행을 다시 찾아 주므로 여기서 끝낸다.
+  if (!trainer || trainer.status !== "active" || isPausedOrgMember(user)) {
     return { ok: false, status: 403, code: "student_view_forbidden" };
   }
   const ownArenaIdentity = await resolveOwnArenaIdentity(sessionEmail, trainer.name);
@@ -231,7 +239,7 @@ export async function requireStudentViewContext(): Promise<
 
 /**
  * impersonation 권한 게이트.
- *   - 본인 (self): OK
+ *   - 본인 (self): OK (멈춘 조직원은 아님)
  *   - admin: 누구든
  *   - active trainer: 자기가 (다중) 담당 매핑에 포함된 trainee
  *     + 트레이너관리 권한(등급·활성 수강생 조회/수정)이 허락하는 trainee (2026-11-06 belie
@@ -245,7 +253,7 @@ export async function canImpersonate(
   targetEmail: string,
   operation: "read" | "write" = "read",
 ): Promise<boolean> {
-  if (sessionEmail.toLowerCase() === targetEmail.toLowerCase()) return true;
+  if (sessionEmail.toLowerCase() === targetEmail.toLowerCase()) return !(await isPausedAccount(sessionEmail));
   if (isAdminEmail(sessionEmail)) return true;
   if (operation === "read" && (await canOrgManagerView(sessionEmail, targetEmail))) return true;
   const session = await findTrainerByEmail(sessionEmail);
@@ -309,18 +317,15 @@ export async function currentOrgViewName(): Promise<string> {
   return target ? (await findUserByEmail(target))?.name || "조직원" : "";
 }
 
-/** 현재 작업 대상 — impersonation 적용. 미인증 시 throw. */
+/** 현재 작업 대상 — impersonation 적용. 미인증이거나, 대상이 멈춘 본인 기록이면 throw. */
 export async function getActiveUserEmail(operation: "read" | "write" = "read"): Promise<string> {
-  const sessionEmail = await getSessionEmail();
-  if (!sessionEmail) throw new Error("[auth] 로그인이 필요합니다.");
+  const session = await currentSession();
+  if (!session) throw new Error("[auth] 로그인이 필요합니다.");
 
-  const jar = await cookies();
-  const as = jar.get(AS_COOKIE)?.value;
-  if (!as || !as.includes("@")) return sessionEmail;
-
-  const allowed = await canImpersonate(sessionEmail, as, operation);
-  if (!allowed) return sessionEmail;
-  return as.toLowerCase();
+  const as = (await cookies()).get(AS_COOKIE)?.value;
+  if (as?.includes("@") && (await canImpersonate(session.email, as, operation))) return as.toLowerCase();
+  if (session.ownPaused) throw new StudentViewContextError("student_view_forbidden", 403);
+  return session.email;
 }
 
 /**

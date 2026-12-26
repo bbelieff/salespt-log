@@ -14,7 +14,7 @@ import { activeAssigned, activeTrainerEmails } from "./trainer-pool";
 import { adminEmails, adminNames } from "@/config";
 import { ceremonyISO } from "@/config/cohort-dates";
 import type { TrainerAccessOperation, TrainerStudentTarget } from "@/types/trainer-access";
-import { isOrgCohortLabel, type User } from "@/types";
+import { isOrgCohortLabel, isPausedOrgMember, type User } from "@/types";
 
 /** Exact enrollment key. Email alone is insufficient when a person has several registrations. */
 function targetOf(u: User): TrainerStudentTarget {
@@ -40,7 +40,9 @@ export async function assertGoalStudentAccess(u: User, operation: TrainerAccessO
   if (operation === "read" && a.role !== "admin" && u.status !== "pending" && await canOrgManagerView(a.email, u.email)) {
     return { ...a, internal: false };
   }
+  // 보관한 조직원이 트레이너로도 일할 때 — 멈춘 본인 기록은 여기서도 열지 않는다(ADR-0046 결정 9).
   if (u.role !== "trainee" || u.status === "pending" ||
+    (isPausedOrgMember(u) && a.email.toLowerCase() === u.email.toLowerCase()) ||
     (a.role !== "admin" && a.email.toLowerCase() !== u.email.toLowerCase() &&
       a.role !== "trainer")) {
     throw new WeeklyGoalError(403, "이 수강생을 조회할 권한이 없어요.");

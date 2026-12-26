@@ -27,7 +27,7 @@ export default async function AdminLandingPage() {
     redirect("/");
   }
   const isMaster = isAdminEmail(sessionEmail);
-  const activeEmail = await getActiveUserEmail();
+  const activeEmail = await getActiveUserEmail().catch(() => sessionEmail);
   const impersonating = activeEmail !== sessionEmail ? activeEmail : null;
   const counts = await getAdminTodoCounts();
 
