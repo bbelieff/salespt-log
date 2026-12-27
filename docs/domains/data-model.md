@@ -309,7 +309,7 @@ formatDisplay(cohort, name) = "{cohort} {name} 대표님"
 
 ### 조직 관리 — `lib/types/org-manage.ts` · migration 0024 (ADR-0046, 2026-12-17)
 
-- **역할을 명단 칸으로**: 조직 관리자 = 자기 행 `captain_of` = 조직 라벨(아레나 회장과 같은 방식), 관리만 하는 관리자 = `users.org_manage_only = true`(0024, 기본 false — 조직 관리자일 때만 뜻이 있다), 담당 관리자 = `assigned_trainer` 에 관리자의 명단 행 번호(`local:…`), 부서 = `team`, 보관(퇴사) = `status = "archived"`(접속만 막고 기록은 남긴다). 사람은 이메일이 아니라 명단 행 번호(`key` = `spreadsheet_id`)로 가리킨다 — 계정을 바꿔도 같은 사람.
+- **역할을 명단 칸으로**: 조직 관리자 = 자기 행 `captain_of` = 조직 라벨(아레나 회장과 같은 방식), 관리만 하는 관리자 = `users.org_manage_only = true`(0024, 기본 false — 조직 관리자일 때만 뜻이 있다), 담당 관리자 = `assigned_trainer` 에 관리자의 명단 행 번호(`local:…`), 부서 = `team`, 보관(퇴사) = `status = "archived"`(접속만 막고 기록은 남긴다 — 판별은 `isPausedOrgMember`(`lib/types/org-cohort.ts`) 하나: 화면·API·AI 연결·알림·자동 가져오기가 함께 쉰다. 숫자 기수의 `archived` 는 수료라 계속 쓴다, ADR-0031). 사람은 이메일이 아니라 명단 행 번호(`key` = `spreadsheet_id`)로 가리킨다 — 계정을 바꿔도 같은 사람.
 - **`org_member_changes`**(0024): `id uuid`(앱이 만듦) · `org_label` · `actor`(바꾼 사람 이름, 마스터는 「마스터」) · `text`(한 줄, 200자까지) · `at`. 화면 「최근 변경」 20개. 이름 외 개인정보는 넣지 않는다.
 - **`org_invites`**(0024): `token_hash`(SHA-256 hex, 링크 원문은 저장 안 함) · `org_label` · `member_key` · `created_by` · `created_at` · `used_at` · `used_by`. 한 사람에 열린 링크는 하나 — 새로 만들면 앞 링크 행을 지운다. 쓰면 `used_at` 이 차고 그 사람 행의 `email` 이 링크를 쓴 계정이 된다(이미 다른 행에 쓰인 계정·마스터 계정은 거절). 링크 모양 `{앱 주소}/join#oi_` + 32자.
 - 두 표 모두 anon·authenticated·public 권한 회수 + RLS(0021·0023 과 같은 방식) — 서버만 읽고 쓴다.

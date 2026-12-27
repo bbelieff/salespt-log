@@ -28,6 +28,7 @@ import { importTodoId, planGcalImport } from "./gcal-import-plan";
 import { planPullback } from "./gcal-pullback-plan";
 import { patchMeeting, resolveCtx } from "./contact";
 import { listAllMeetingsRecord } from "./meetings-write";
+import { isPausedAccount } from "./paused-member";
 
 const PAST_DAYS = 7;
 const FUTURE_DAYS = 90;
@@ -189,6 +190,7 @@ export async function dispatchGcalImports(
   const deadline = Date.now() + budgetMs;
   let i = 0;
   for (; i < emails.length && Date.now() < deadline; i++) {
+    if (await isPausedAccount(emails[i]!)) continue; // 보관한 조직원(ADR-0046)은 쉰다
     try {
       const r = await importGcalEvents(emails[i]!, now);
       if (r.ran) stats.ran++;

@@ -80,7 +80,7 @@ async function POST_handler(req: Request) {
     const arenaSheet = await resolveOwnArenaSheetId(user.email, user.name);
     if (!arenaSheet) {
       // 같은 대상에 이미 걸린 쿠키가 있으면 함께 해제 — 스테일 쿠키(30일)로 500 잔존 방지.
-      const active = await getActiveUserEmail();
+      const active = await getActiveUserEmail().catch(() => sessionEmail);
       if (
         active.toLowerCase() === user.email.toLowerCase() &&
         active.toLowerCase() !== sessionEmail.toLowerCase()
