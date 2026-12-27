@@ -32,9 +32,10 @@ vi.mock("@/repo/contract-payment", () => ({
 vi.mock("@/repo/contract-payment-termination", () => ({ writeTermination: vi.fn() }));
 vi.mock("@/repo/company-info-archive", () => ({
   readCompanyInfoArchiveRow: vi.fn(),
-  renameCompanyInfoKey: vi.fn(),
+  renameCompanyInfoKey: vi.fn(async () => ({ moved: true })),
   upsertCompanyInfoArchive: vi.fn(),
 }));
+vi.mock("@/service/todos", () => ({ listTodos: vi.fn(async () => []), patchTodo: vi.fn() })); // 할 일 이동 = contract-key-move.pglite
 vi.mock("@/service/meetings-write", () => ({
   findMeetingsByDateRecord: (...a: unknown[]) => findMeetingsByDateRecord(...(a as [])),
   patchMeetingRecord: (...a: unknown[]) => patchMeetingRecord(...(a as [])),

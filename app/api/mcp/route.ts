@@ -1,7 +1,7 @@
 /**
  * /api/mcp — 경영일지 MCP 서버(mcp-connector PR-3). Bearer 토큰만 받는다(쿠키 로그인 무관).
  * 토큰 없음·무효 = 401 + WWW-Authenticate(resource_metadata, RFC 9728) → AI 앱이 OAuth 로 다시 연결.
- * 스위치(MCP_CONNECTOR_EMAILS) 밖 = 403. 상태 없는 JSON 응답 — GET 스트림·세션 삭제는 405.
+ * 스위치(MCP_CONNECTOR_EMAILS) 밖·보관한 조직원(ADR-0046) = 403. 상태 없는 JSON 응답 — GET 스트림·세션 삭제는 405.
  */
 import { appBaseUrl } from "@/config";
 import { authenticateMcp } from "@/service/mcp-oauth";
@@ -27,7 +27,10 @@ async function POST_handler(req: Request) {
       "WWW-Authenticate": `Bearer resource_metadata="${metadata}", scope="records:read records:write offline_access"`,
     });
   }
-  if (!auth.ok) return json(rpcError(null, -32003, "경영일지 AI 연결이 아직 이 계정에 열리지 않았어요."), 403);
+  if (!auth.ok) {
+    const why = auth.reason === "paused" ? "접속이 멈춘 계정이에요. 조직 관리자에게 문의해 주세요." : "경영일지 AI 연결이 아직 이 계정에 열리지 않았어요.";
+    return json(rpcError(null, -32003, why), 403);
+  }
 
   const version = req.headers.get("mcp-protocol-version");
   if (version && !isSupportedProtocol(version)) return json(rpcError(null, -32600, `Unsupported MCP-Protocol-Version: ${version}`), 400);

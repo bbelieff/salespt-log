@@ -136,7 +136,7 @@ export default function LinkedFieldsEditor({ cp, initiallyEditing = false, compa
         }
       }}
     >
-      <div data-payment-linked-status className="mb-2 flex items-center justify-between gap-1.5">
+      <div data-payment-linked-status className={`mb-2 flex items-center justify-between gap-1.5 ${status === "error" ? "flex-wrap" : ""}`}>
         <span data-payment-linked-note className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">
           🔗 일정·계약·시트 연동
         </span>

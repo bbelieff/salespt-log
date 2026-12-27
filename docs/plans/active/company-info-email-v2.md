@@ -30,6 +30,8 @@ DB payload 에만** 저장한다 — census·DB 감사 워크플로·registry-pa
   - 06 계약 키 개명(`renameCompanyInfoKey`) — 새 키 DB 행은 키필드만, 화면은 시트 스냅샷으로 fallback →
     결제카드 06 화면에서 이메일이 안 보인다(04 미팅 원본에는 남음, 04 업체정보를 다시 저장하면 06 에도 다시 실림).
     파일 주석이 개명 컨텐츠 캐리오버 재설계를 「섣부른 재설계 금지」로 막고 있어 손대지 않았다.
+    → 2026-12-27 풀림: 실무/수납·컨택관리에서 이름·날짜를 고칠 때 부르는 쪽이 DB 내용을 새 키에도 싣는다
+    ([keep-linked-records](../completed/keep-linked-records.md) 규칙 6). 그 전에 고친 계약은 그대로다.
   - 기수 이월(`carriedMeetingPayload`) — 시트 행(열문자) 기반이라 이메일이 따라가지 않는다.
 
 ## Acceptance Criteria (수용 기준)

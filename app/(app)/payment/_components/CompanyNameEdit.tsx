@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ContractPayment } from "@/types";
 import { useEditContractLinkedFields } from "@/query/contract-payment-hooks";
+import { CONTRACT_KEY_TAKEN } from "@/util/contract-ref";
 import { hasRescheduleMark, stripRescheduleMark } from "@/util/reschedule-mark";
 
 function Pencil() {
@@ -38,8 +39,8 @@ export default function CompanyNameEdit({ cp }: { cp: ContractPayment }) {
       });
       if (res.failures.length) { setError(`일부만 바뀌었어요: ${res.failures.join(", ")}`); return; }
       setEditing(false);
-    } catch {
-      setError("바꾸지 못했어요. 잠시 후 다시 눌러 주세요");
+    } catch (e) {
+      setError(e instanceof Error && e.message === CONTRACT_KEY_TAKEN ? e.message : "바꾸지 못했어요. 잠시 후 다시 눌러 주세요");
     }
   };
 

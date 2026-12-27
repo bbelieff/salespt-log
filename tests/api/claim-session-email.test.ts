@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
   claim: vi.fn(async (email: string) => ({ email, cohort: "0", name: "코스텝", spreadsheetId: "s", role: "trainee", status: "active" })),
 }));
 vi.mock("@/auth/identity", () => ({
-  getSessionEmail: m.session,
+  getSignedInEmail: m.session,
   isAdminEmail: () => false,
   // 대리 보기 대상 — 클레임 라우트가 이걸 쓰면 안 된다.
   getActiveUserEmail: async () => "student@example.test",

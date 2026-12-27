@@ -13,6 +13,7 @@ import {
   openMcpGrant, revokeMcpGrant, rotateMcpRefreshToken, upsertMcpClient, type McpClientRow, type McpGrantSummary,
 } from "@/repo/db/mcp-oauth";
 import { fetchClientMetadata, isFetchableClientIdUrl } from "@/repo/mcp-client-metadata";
+import { isPausedAccount } from "./paused-member";
 
 const ALL_SCOPES = McpScope.options;
 const DEFAULT_SCOPES: McpScope[] = ["records:read", "records:write", "offline_access"];
@@ -244,12 +245,13 @@ export async function exchangeToken(form: Record<string, string>): Promise<Token
 /** MCP 요청의 Bearer 토큰 → 누구인지. aud(resource)·연결·스위치가 모두 맞아야 한다(PR-3 이 쓴다). */
 export type McpCaller = { email: string; grantId: string; scopes: McpScope[] };
 
-/** MCP 요청의 Bearer 토큰 확인 — invalid = 401(다시 연결), forbidden = 스위치 밖 403(연결은 살아 있음). */
-export async function authenticateMcp(raw: string | null | undefined): Promise<{ ok: true; caller: McpCaller } | { ok: false; reason: "invalid" | "forbidden" }> {
+/** MCP 요청의 Bearer 토큰 확인 — invalid = 401(다시 연결), forbidden = 스위치 밖 403, paused = 보관한 조직원 403(둘 다 연결은 살아 있어 되돌리면 그대로 쓴다). */
+export async function authenticateMcp(raw: string | null | undefined): Promise<{ ok: true; caller: McpCaller } | { ok: false; reason: "invalid" | "forbidden" | "paused" }> {
   if (!raw || raw.length > 200) return { ok: false, reason: "invalid" };
   const t = await findLiveMcpAccessToken(sha256Hex(raw));
   if (!t || !sameResource(t.resource)) return { ok: false, reason: "invalid" };
   if (!isMcpConnectorUser(t.email)) return { ok: false, reason: "forbidden" };
+  if (await isPausedAccount(t.email)) return { ok: false, reason: "paused" };
   return { ok: true, caller: { email: t.email, grantId: t.grantId, scopes: t.scopes } };
 }
 
