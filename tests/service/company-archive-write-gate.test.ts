@@ -29,7 +29,7 @@ vi.mock("@/repo/db/client", () => ({
   dbEnabled: (...a: unknown[]) => dbEnabled(...(a as [])),
 }));
 vi.mock("@/repo/db/read-daily", () => ({
-  readContractsFromDb: vi.fn(),
+  readContractsFromDb: vi.fn(async () => []),
   readCompanyInfoFromDb: vi.fn(),
   readMeetingsFromDb: vi.fn(async () => []), // R3-2(#541): findMeetingsByDateRecord 파일럿 경로 — 매칭 0 → patchMeetingRecord 우회
 }));
@@ -42,6 +42,7 @@ vi.mock("@/repo/contract-payment", () => ({
   updateLinkFields: (...a: unknown[]) => updateLinkFields(...(a as [])),
   updateUserFields: vi.fn(),
 }));
+vi.mock("@/service/todos", () => ({ listTodos: vi.fn(async () => []), patchTodo: vi.fn() })); // 할 일 이동 = contract-key-move.pglite
 vi.mock("@/repo/contract-payment-termination", () => ({
   writeTermination: vi.fn(),
 }));

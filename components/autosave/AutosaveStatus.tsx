@@ -4,6 +4,7 @@
  */
 "use client";
 
+import { CONTRACT_KEY_TAKEN } from "@/util/contract-ref";
 import type { AutosaveStatus as Status } from "./useAutosave";
 
 export default function AutosaveStatus({
@@ -46,6 +47,8 @@ export default function AutosaveStatus({
           )}
         </span>
       )}
+      {/* 다시 눌러도 안 되는 거절은 이유를 글로 — title 은 휴대폰에서 안 보인다. 글이 길어서, 옆에 다른 것이 있는 줄은 실패일 때 flex-wrap 으로 줄을 나눈다. */}
+      {status === "error" && error === CONTRACT_KEY_TAKEN && <span className="w-full break-keep text-red-600">{error}</span>}
       {status !== "error" && canUndo && onUndo && (
         <button
           type="button"

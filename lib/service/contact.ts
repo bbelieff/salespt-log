@@ -39,9 +39,10 @@ import {
 } from "@/repo/contract-payment";
 import {
   hasCompanyInfoArchiveRow,
-  renameCompanyInfoKey,
   upsertCompanyInfoArchive,
 } from "@/repo/company-info-archive";
+import { carryCompanyInfo, ledgerContractKey, moveCompanyInfo, moveContractKey } from "./contract-key-move";
+import { contractRef } from "@/util/contract-ref";
 import { syncDirectProductionForDate } from "./db";
 import {
   Channel,
@@ -326,28 +327,46 @@ export async function patchMeeting(
   const syncDb = syncDbOf(ctx);
   const droppingContract = partial.상태 !== undefined && partial.상태 !== "계약";
   const linkChange = partial.미팅날짜 !== undefined || partial.업체명 !== undefined;
+  const cur = droppingContract || linkChange || (syncDb && partial.업체정보 !== undefined) ? await getMeetingRecord(ctx, id) : null;
   if (droppingContract || linkChange) {
-    const cur = await getMeetingRecord(ctx, id);
     if (cur?.상태 === "계약" && cur.미팅날짜 && cur.업체명) {
       if (droppingContract) {
         await clearContractPaymentByLink(spreadsheetId, cur.미팅날짜, cur.업체명, { syncDb }, id);
       } else {
-        const oldKey = { 계약일: cur.미팅날짜, 업체명: cur.업체명 };
-        const next = { 계약일: partial.미팅날짜 ?? cur.미팅날짜, 업체명: partial.업체명 ?? cur.업체명 };
+        // 실제로 바꾼 칸만 계약에 옮긴다 — 컨택관리는 장소만 고쳐도 날짜·업체명을 함께 보내,
+        // 실무/수납에서 따로 고친 계약일이 미팅 날짜로 돌아갔다(2026-12-26).
+        const moved = await moveContractKey({
+          email, spreadsheetId, syncDb, meetingId: id,
+          known: { 계약일: cur.미팅날짜, 업체명: cur.업체명 },
+          change: {
+            계약일: partial.미팅날짜 === cur.미팅날짜 ? undefined : partial.미팅날짜,
+            업체명: partial.업체명 === cur.업체명 ? undefined : partial.업체명,
+          },
+        });
         // id 키로 02 행 특정(개명 안전) + 업체명 개명 시 06 키 이동(실패해도 04 저장은 성공).
         // meetingId 를 키로 넘기므로 시트가 새 값으로 바뀐 뒤 재시도해도 같은 행을 찾는다 → 순서 유지.
-        await updateContractLink(spreadsheetId, { ...oldKey, meetingId: id }, next, { syncDb });
+        await updateContractLink(spreadsheetId, { ...moved.from, meetingId: id }, moved.to, { syncDb });
         if (partial.업체명 !== undefined && partial.업체명 !== cur.업체명) {
-          try { await renameCompanyInfoKey(spreadsheetId, oldKey, next, { syncDb }); }
+          try { await moveCompanyInfo(spreadsheetId, moved, syncDb); }
           catch (e) { console.warn("[contact] 06 키 이동 실패:", e instanceof Error ? e.message : e); }
         }
       }
     }
   }
+  // 계약일·이름을 따로 고쳐 미팅과 키가 다른 계약 — 업체정보를 미팅보다 **먼저** 카드에 옮긴다. 미팅을 먼저 바꾸면
+  // 도중에 끊겼을 때, 다시 저장해도 무엇이 바뀌었는지 알 수 없어 카드만 옛 값으로 남는다.
+  let apart = false;
+  if (syncDb && cur && partial.업체정보 && (partial.상태 ?? cur.상태) === "계약") {
+    const own = { 계약일: partial.미팅날짜 ?? cur.미팅날짜, 업체명: partial.업체명 ?? cur.업체명 };
+    const card = await ledgerContractKey(spreadsheetId, id, own, syncDb);
+    apart = contractRef(card.계약일, card.업체명) !== contractRef(own.계약일, own.업체명);
+    if (apart) await carryCompanyInfo(spreadsheetId, card, cur.업체정보, partial.업체정보);
+  }
+
   const merged = await patchMeetingRecord(ctx, id, partial); // gcal reconcile 포함(경로별 내부)
 
   // 06 업체정보 동기화(§1-2) — 계약 고객이면 06 같은 키 행 갱신. 실패해도 04 저장은 성공(warn).
-  if (partial.업체정보 !== undefined) {
+  if (partial.업체정보 !== undefined && !apart) {
     try {
       const m = merged ?? (await getMeetingRecord(ctx, id)); // 시트 경로만 merge 후 재읽기
       if (m?.미팅날짜 && m.업체명 &&

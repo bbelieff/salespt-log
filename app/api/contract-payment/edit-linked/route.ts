@@ -12,6 +12,7 @@ import {
   StudentViewContextError,
 } from "@/auth/identity";
 import { withApiTiming } from "@/lib/analytics/api-timing";
+import { CONTRACT_KEY_TAKEN } from "@/util/contract-ref";
 
 // 학생 컨텍스트 오류와 기존 쓰기 권한 결정은 각각 보존한다.
 function studentContextFailure(error: unknown) {
@@ -53,7 +54,7 @@ async function POST_handler(req: NextRequest) {
     const denied = studentContextFailure(e);
     if (denied) return denied;
     const msg = e instanceof Error ? e.message : "unknown";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: msg }, { status: msg === CONTRACT_KEY_TAKEN ? 409 : 500 });
   }
 }
 

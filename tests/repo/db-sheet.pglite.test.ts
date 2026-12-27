@@ -17,6 +17,7 @@ async function sales(date:string){const r=await query("select payload from sheet
 beforeAll(async()=>{
  fixture.db=new PGlite();await fixture.db.exec(`create table sheet_rows(cohort text,email text,spreadsheet_id text,tab text,row_key text,payload jsonb,mirror_pending boolean default false,updated_at timestamptz default now(),unique(spreadsheet_id,tab,row_key));`);
  await fixture.db.exec(readFileSync("lib/repo/db/migrations/0008_db_sheet.sql","utf8"));
+ await fixture.db.exec(readFileSync("lib/repo/db/migrations/0014_call_records.sql","utf8"));
  // Load the shared meeting parser in setup; parallel suite module boot is not a query timeout.
  const {lockedMeetingCounts}=await import("@/repo/db/sales-meeting-counts");
  await lockedMeetingCounts({query} as never,ctx.spreadsheetId);

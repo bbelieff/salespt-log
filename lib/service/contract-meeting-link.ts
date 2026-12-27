@@ -25,7 +25,7 @@ import { persistCompanyArchiveRename } from "@/repo/db/company-archive-sync";
 import { readRowsUpdatedAt } from "@/repo/db/row-updated-at";
 import { getMeetingRecord, listAllMeetingsRecord, patchMeetingRecord } from "./meetings-write";
 import { loadContractPayments, resolveSheetWithSyncDb } from "./contract-payment";
-import { listTodos, patchTodo } from "./todos";
+import { moveContractTodos } from "./contract-key-move";
 
 export class ContractLinkError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -169,15 +169,7 @@ export async function linkMeetingToContract(email: string, input: LinkInput): Pr
   }
 
   try {
-    const oldRefs = new Set([companyContractRef(cp.계약일, cp.업체명)]); // 조회가 공백 차이를 무시한다(contract-ref)
-    const newRef = companyContractRef(계약일, 업체명);
-    const todos = (await Promise.all([...oldRefs].map((r) => listTodos(email, r)))).flat();
-    const seen = new Set<string>();
-    for (const t of todos) {
-      if (seen.has(t.id) || t.contractRef === newRef) continue;
-      seen.add(t.id);
-      await patchTodo(email, t.id, { contractRef: newRef, 업체명 });
-    }
+    await moveContractTodos(email, oldKey, next);
   } catch {
     failures.push("할일·History");
   }

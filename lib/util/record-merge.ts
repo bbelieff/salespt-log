@@ -63,6 +63,27 @@ export function mergeRecords(
   return out;
 }
 
+/**
+ * base 에 before → after 로 **바뀐 칸만** 얹는다(없앤 칸은 없앤다). 객체 칸(커스텀)은 하위 칸별로 같은 규칙.
+ * 한쪽에서만 고친 칸을 다른 쪽의 통째 저장이 덮지 않게 할 때 쓴다.
+ */
+export function applyChanges(
+  base: Record<string, unknown>,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Record<string, unknown> {
+  const obj = (v: unknown) => (isPlainObject(v) ? v : {});
+  const out = { ...base };
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const a = before[key];
+    const b = after[key];
+    if (isPlainObject(a) || isPlainObject(b)) out[key] = applyChanges(obj(base[key]), obj(a), obj(b));
+    else if (a !== b && b === undefined) delete out[key];
+    else if (a !== b) out[key] = b;
+  }
+  return out;
+}
+
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }

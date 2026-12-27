@@ -92,6 +92,7 @@ export async function persistCompanyArchiveRow(
  *
  * → `CompanyInfo.parse({})`(모든 스칼라 default "") + `커스텀:{}` 을 실어 **옛 content 를 확실히 덮는다.**
  * 그래야 "키필드만" 이라는 불변식이 DB 에서도 실제로 참이 되고, 시트 fallback 이 정본으로 동작한다.
+ * payload 에 업체정보가 실려 오면(시트 없는 계정 · contract-key-move.ts moveCompanyInfo) 그 값이 이긴다.
  */
 function renameKeyOnlyPayload(payload: Record<string, unknown>): Record<string, unknown> {
   return { ...CompanyInfo.parse({}), 커스텀: {}, ...payload };

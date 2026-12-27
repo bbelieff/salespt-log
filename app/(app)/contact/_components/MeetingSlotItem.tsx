@@ -278,7 +278,7 @@ function SavedItem({ index, meeting, reservationDate, onPatch, onRemove }: Saved
 
       {open && (
         <div className="space-y-3 border-t border-slate-200 px-3 py-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className={`flex items-center justify-between gap-2 ${auto.status === "error" ? "flex-wrap" : ""}`}>
             <ExpandHeader saved reservationDate={meeting.예약일} />
             <AutosaveStatus status={auto.status} error={auto.error}
               savedAt={auto.savedAt} onRetry={auto.retry} />
