@@ -166,8 +166,6 @@
   .tz-row { position:relative; gap:6px 8px; }
   .tz-row > .tz-tap { grid-column:2; grid-row:1; }
   .tz-row > .tz-call { grid-column:3; grid-row:1; width:44px; height:44px; }
-  .tz-inline .wb-links button { min-height:40px; padding:6px 14px; font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); }
-  .tz-inline-open { min-height:44px; }
   /* 폰: 펼침 단추·「열기」·펼친 상세를 빼고 .tz-tap 하나만 남긴다. */
   .tz-row > :is(.tz-what, .tz-go, .tz-detail) { display:none; }
   /* 분류칩(전체·밀림·오늘)과 보기 전환(단계·종류·이유)은 PC 와 같은 28px 로 낮게 — belie 2026-12-04·12-06 「칩 높이가 높다」.
@@ -231,7 +229,7 @@ html.tz-vt::view-transition-old(tz-zone), html.tz-vt::view-transition-new(tz-zon
    폰·PC 모두 보인다. 폰 줄의 .tz-tap::after(줄 전체 누름 영역)가 입력칸을 덮지 않게 위로 올린다. */
 .tz-inline { position:relative; z-index:1; grid-column:1 / -1; border:1px solid var(--ui-border); border-radius:12px; background:var(--ui-surface); padding:4px 14px 12px; }
 .tz-inline .wb-presets { display:flex; flex-wrap:wrap; gap:8px; }
-.tz-inline-open { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:10px; min-height:40px; border:1px solid color-mix(in srgb, var(--ui-accent) 30%, transparent); border-radius:10px; background:var(--ui-accent-soft); color:var(--ui-accent-strong); font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; }
+.tz-inline-open { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:10px; min-height:32px; border:1px solid color-mix(in srgb, var(--ui-accent) 30%, transparent); border-radius:10px; background:var(--ui-accent-soft); color:var(--ui-accent-strong); font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; }
 .tz-inline-open:hover { border-color:var(--ui-accent); }
 /* 부 선택(다음 연락일만 정하기·장기관리·진행종료·중도중지 …) — 밑줄 글 대신 칩(belie 2026-12-04). 되돌리기 어려운 것은 붉은 글. 일정 탭 원본(week-board.css)은 그대로. */
 .tz-inline .wb-links { justify-content:flex-start; gap:6px; margin-top:12px; border-top:1px dashed var(--ui-border); padding-top:10px; }
@@ -260,10 +258,37 @@ button.tz-tap { width:100%; text-align:left; }
 .tz-lead-picks { display:inline-flex; gap:4px; }
 .tz-lead-picks button { height:28px; padding:0 10px; border-radius:8px; border:1px solid var(--ui-border); background:var(--ui-surface); color:var(--ui-text-body); font:inherit; font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1)); font-weight:700; cursor:pointer; }
 .tz-lead-picks button[aria-pressed="true"] { border-color:var(--ui-accent); color:var(--ui-accent-strong); background:var(--ui-accent-soft); }
-@media (max-width:1023px) { .tz-lead-picks button { height:36px; padding:0 12px; } }
 /* 부재 「건 시각」(2026-12-26) — 다음 연락일 머리 줄처럼 이름은 왼쪽, 고르는 칸은 오른쪽 한 줄. */
 .tz-lead .tz-lead-hour { display:flex; align-items:center; justify-content:space-between; gap:6px; }
 .tz-lead .tz-lead-hour .wb-in { width:auto; }
 /* 진행건 줄 입력칸(2026-12-04, useFollowUpStalledWork) — 연락 줄과 같은 머리 줄(.tz-lead-who)에 저장된 진행기관을 표시. */
 .tz-stalled-inst { color:var(--ui-accent-strong); }
-.tz-inline .wb-fld .time-select-wrapper { height:36px; }
+
+/* 펼친 창의 크기 통일(belie 2026-12-28 「작은 것 기준으로 전부 맞춰」) — 한 줄짜리 칸·단추는 폰·PC 모두 32px 하나(tokens.md 「입력 줄 32px」).
+   빌려 쓰는 week-board.css(폰 44px·PC 36px)와 .follow-ups-card button(폰 44px)보다 앞서도록 .follow-ups-card 부터 적는다. 일정·캘린더 탭의 창은 그대로.
+   여러 줄 메모만 56px. 폰 글자는 14px, PC 는 13px. */
+.follow-ups-card .tz-inline :is(.wb-act, .wb-save, .wb-date, .wb-qa button, .wb-presets button, .wb-more > button, .tz-lead-picks button),
+.follow-ups-card .tz-inline :is(input, select).wb-in,
+.follow-ups-card .tz-inline .time-select-wrapper { box-sizing:border-box; height:32px; min-height:32px; }
+.follow-ups-card .tz-inline :is(.wb-links button, .tz-inline-open) { min-height:32px; padding-block:4px; }
+.follow-ups-card .tz-inline textarea.wb-in { height:56px; padding:6px 10px; }
+.follow-ups-card .tz-inline :is(.wb-in, .wb-date, .time-select-wrapper) { border-radius:8px; padding-inline:10px; }
+.follow-ups-card .tz-inline :is(.wb-date, .time-select-wrapper):not(:hover, :focus, :focus-within) { border-color:color-mix(in srgb, var(--ui-text) 12%, transparent); }
+.follow-ups-card .tz-inline .wb-foot { align-items:flex-end; }
+.follow-ups-card .tz-inline :is(.wb-in, .custom-date-display, .time-hour, .time-minute, .wb-save) { font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); }
+.follow-ups-card .tz-inline :is(.wb-act, .wb-qa button, .wb-presets button, .tz-inline-open) { font-size:calc(12.5 * var(--app-px, 1px) * var(--font-scale, 1)); }
+.follow-ups-card .tz-inline .wb-basic :is(.custom-date-wrapper, select, input) { box-sizing:border-box; height:32px; min-height:32px; padding-block:0; }
+.follow-ups-card .tz-inline .wb-basic .hit-44-y { min-height:30px; padding-block:0; }
+/* 날짜 옆에 시·분이 다 들어가지 않는 폭이면 시간을 아랫줄로 — 폰에서 :30·:45 가 창 밖으로 잘리던 것. */
+.follow-ups-card .tz-inline .wb-basic-when { flex-wrap:wrap; }
+.follow-ups-card .tz-inline .wb-basic-when > :last-child { flex-basis:14rem; }
+.follow-ups-card .tz-inline .wb-basic-when select { width:4.75rem; flex:none; }
+.follow-ups-card .tz-inline .tz-lead-acts { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+@media (max-width:1023.98px) {
+  .follow-ups-card .tz-inline :is(.wb-in, .custom-date-display, .time-hour, .time-minute, .wb-save) { font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1)); }
+  .follow-ups-card .tz-inline :is(.wb-act, .wb-qa button, .wb-presets button, .tz-inline-open) { font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1)); }
+  .follow-ups-card .tz-inline .wb-more > button { width:32px; }
+  /* 보이는 높이는 32px, 누르는 높이는 44px. 두 줄로 붙은 연락 결과 6칸은 넓히면 윗줄을 덮어 뺀다. */
+  .follow-ups-card .tz-inline :is(.wb-save, .tz-inline-open, .wb-qa button, .wb-more > button, .wb-links button, .tz-lead-picks button, .wb-acts:not(.tz-lead-acts) > .wb-act) { position:relative; }
+  .follow-ups-card .tz-inline :is(.wb-save, .tz-inline-open, .wb-qa button, .wb-more > button, .wb-links button, .tz-lead-picks button, .wb-acts:not(.tz-lead-acts) > .wb-act)::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); }
+}
