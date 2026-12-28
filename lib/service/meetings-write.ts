@@ -191,10 +191,10 @@ export async function patchMeetingRecord(
 ): Promise<Meeting | null> {
   if (isDb(ctx)) {
     const state = await readMeetingRowStateFromDb(ctx.spreadsheetId, id);
-    if (state?.cleared) throw new Error(`[meetings] 이미 삭제된 미팅: ${id}`);
+    if (state?.cleared) throw new Error("이미 지운 미팅이에요."); // 화면에 그대로 나온다
     let base = state?.meeting ?? undefined;
     if (!base) base = (await findById(ctx.spreadsheetId, id)) ?? undefined;
-    if (!base) throw new Error(`[meetings] 존재하지 않는 미팅: ${id}`);
+    if (!base) throw new Error("미팅을 찾지 못했어요.");
     const merged = Meeting.parse({ ...base, ...partial });
     await writeRowToDb({ ...ctx, tab: "meetings", rowKey: id, payload: merged });
     queueMeetingSheetSync(ctx, id); // 시트 반영 + gcal reconcile(잡 내부, 행 보장 후)

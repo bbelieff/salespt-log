@@ -53,6 +53,15 @@ export async function fetchJSON<T>(input: string, init?: RequestInit): Promise<T
   throw data === undefined ? noAnswer(new Error(`HTTP ${res.status}`)) : refused(res.status, data?.error);
 }
 
+/**
+ * 저장·지우기가 실패했다고 화면에 내는 한 줄 — 「{무엇을 못 했나} {이유}」.
+ * 이유는 우리말로 시작하는 것만 낸다. 서버의 코드(view_only)·개발용 문구([todos.ts] …)는 읽어도 할 일을 알 수 없다.
+ */
+export function failLine(what: string, e: unknown): string {
+  const why = (e instanceof Error ? e.message : "").replace(/^\[auth\] /, "");
+  return `${what} ${/^[가-힣]/.test(why) ? why : "잠시 뒤 다시 해 주세요."}`;
+}
+
 /** 오류 수집에 남길 원문 — 화면 문구로 바꾼 실패는 바꾸기 전 메시지, 나머지는 메시지 그대로. */
 export function originalMessage(e: Error): string {
   return e instanceof NoAnswerError && e.cause instanceof Error ? e.cause.message : e.message;

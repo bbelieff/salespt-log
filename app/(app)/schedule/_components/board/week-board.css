@@ -159,7 +159,7 @@
 .wb-form .wb-in[readonly] { color: rgb(100 116 139); }
 .wb-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .wb-fixnote { margin: 0; font-size: 12px; color: rgb(100 116 139); }
-.wb-warn { margin: 0; font-size: 12px; font-weight: 700; color: rgb(185 28 28); }
+.wb-warn { margin: 0; font-size: 12px; font-weight: 700; color: rgb(185 28 28); word-break: keep-all; overflow-wrap: anywhere; }
 /* 사유 빠른 선택 — 아래에서 올라오는 창(.wb-sheet, 폰·태블릿)에서만. PC 칸 옆 창은 시안 구성 그대로 둔다. */
 .wb-presets { display: none; }
 .wb-sheet .wb-presets { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -184,7 +184,7 @@ describe("patchTodo — 삭제됨/부재 방어 + 병합 저장 (파일럿 DB)",
   it("_cleared 상태 → throw(부활 금지), DB 저장 안 함", async () => {
     readTodoRowStateFromDb.mockResolvedValue({ cleared: true, todo: null });
     await expect(patchTodo(EMAIL, "t1", { 완료여부: true })).rejects.toThrow(
-      "이미 삭제된 ToDo",
+      /^이미 지운 할 일이에요\.$/, // 화면에 그대로 나온다
     );
     expect(writeRowToDb).not.toHaveBeenCalled();
   });
@@ -193,7 +193,7 @@ describe("patchTodo — 삭제됨/부재 방어 + 병합 저장 (파일럿 DB)",
     readTodoRowStateFromDb.mockResolvedValue(undefined);
     findById.mockResolvedValue(null);
     await expect(patchTodo(EMAIL, "t1", { 완료여부: true })).rejects.toThrow(
-      "존재하지 않는 ToDo",
+      /^할 일을 찾지 못했어요\.$/,
     );
     expect(writeRowToDb).not.toHaveBeenCalled();
   });

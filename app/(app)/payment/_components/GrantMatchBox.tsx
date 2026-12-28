@@ -14,10 +14,11 @@ import DisclosureChevron from "@/components/ui/DisclosureChevron";
 import type { Todo } from "@/types";
 import { grantTodoDue, type GrantMatchesResponse } from "@/lib/analytics/grant-match";
 import { GRANT_TODO_PREFIX, grantIdOfTodo, isGrantTodo } from "@/lib/analytics/todo-slot";
-import { newTodoOperationId, useCreateTodo, usePatchTodo, useRemoveTodo } from "@/query/todos-hooks";
+import { newTodoOperationId, useCreateTodo, usePatchTodo } from "@/query/todos-hooks";
 import { contractRef } from "@/util/contract-ref";
 import { todayKST } from "@/util/week";
 import TodoRow from "./TodoRow";
+import { useTodoRemoval } from "./useUnsavedTodo";
 
 const BADGE = {
   urgent: ["소진 임박", "bg-rose-50 text-rose-700 ring-rose-200"],
@@ -30,10 +31,10 @@ interface Props { 계약일: string; 업체명: string; grants?: GrantMatchesRes
 export default function GrantMatchBox({ 계약일, 업체명, grants: data, todos = [] }: Props) {
   const create = useCreateTodo();
   const patch = usePatchTodo();
-  const remove = useRemoveTodo();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const ref = contractRef(계약일, 업체명);
+  const remove = useTodoRemoval(ref);
   const taken = todos.filter(isGrantTodo);
   const takenIds = new Set(taken.map(grantIdOfTodo));
   const mine = data && !data.unavailable ? data.companies[ref] : undefined;
@@ -91,15 +92,15 @@ export default function GrantMatchBox({ 계약일, 업체명, grants: data, todo
           );
         })}
       </ul>}
-      {error && <p role="alert" className="border-t border-slate-100 px-3 py-1.5 text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="break-keep break-words border-t border-slate-100 px-3 py-1.5 text-xs text-red-600">{error}</p>}
       {taken.length > 0 && (
         <div className="space-y-1.5 border-t border-slate-100 px-3 py-2">
           <p className="text-xs font-bold text-slate-600">담은 공고</p>
           {taken.map((t) => (
             <TodoRow key={t.id} todo={t}
-              onToggleDone={(done) => patch.mutate({ contractRef: ref, id: t.id, partial: { 완료여부: done } })}
-              onSaveResult={(result) => patch.mutate({ contractRef: ref, id: t.id, partial: { result } })}
-              onRemove={() => remove.mutate({ contractRef: ref, id: t.id })} />
+              onToggleDone={(done) => patch.mutateAsync({ contractRef: ref, id: t.id, partial: { 완료여부: done } })}
+              onSaveResult={(result) => patch.mutateAsync({ contractRef: ref, id: t.id, partial: { result } })}
+              onRemove={() => void remove(t)} />
           ))}
         </div>
       )}

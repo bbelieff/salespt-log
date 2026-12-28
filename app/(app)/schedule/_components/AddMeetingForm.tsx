@@ -19,7 +19,8 @@ interface Props {
   defaultDate: string; // YYYY-MM-DD (초기값 = 오늘)
   /** 선택 가능 하한 = 원래 미팅 날짜. 복기 기록 위해 오늘 이전도 허용(단 원래 날짜 이후). */
   minDate: string;
-  onConfirm: (newDate: string, newTime: string) => void;
+  /** 못 했으면 이유를 돌려준다 — 고른 날짜를 그대로 두고 보여 준다. */
+  onConfirm: (newDate: string, newTime: string) => Promise<string | undefined>;
   onCancel: () => void;
   pending: boolean;
 }
@@ -36,17 +37,19 @@ export default function AddMeetingForm({
   const [newTime, setNewTime] = useState("10:00");
   const [warn, setWarn] = useState("");
 
-  const submit = () => {
+  const submit = async (): Promise<boolean> => {
     if (!newDate || !newTime) {
       setWarn("새 날짜와 시간을 모두 입력해주세요");
-      return;
+      return false;
     }
     if (newDate < minDate) {
       setWarn("원래 미팅 날짜 이후로 선택해 주세요");
-      return;
+      return false;
     }
     setWarn("");
-    onConfirm(newDate, newTime);
+    const why = await onConfirm(newDate, newTime);
+    if (why) setWarn(why);
+    return !why;
   };
 
   // 초안 보존 — 기본값과 다르면 dirty. 저장하고 이동 시 유효하면 확정.
@@ -54,10 +57,8 @@ export default function AddMeetingForm({
   useDirtyEntry(
     `add-meeting-${vendor}-${minDate}`,
     dirty,
-    () => {
-      if (!newDate || !newTime) throw new Error("새 날짜와 시간을 입력해주세요");
-      if (newDate < minDate) throw new Error("원래 미팅 날짜 이후로 선택해 주세요");
-      onConfirm(newDate, newTime);
+    async () => {
+      if (!(await submit())) throw new Error("추가 미팅을 잡지 못했어요");
     },
     onCancel,
     `추가 미팅 ${vendor}`,
@@ -81,7 +82,7 @@ export default function AddMeetingForm({
       </div>
 
       {warn && (
-        <div className="border-l-2 border-red-500 py-0.5 pl-2 text-xs font-medium text-red-700">
+        <div role="alert" className="break-keep break-words border-l-2 border-red-500 py-0.5 pl-2 text-xs font-medium text-red-700">
           ⚠ {warn}
         </div>
       )}
@@ -97,7 +98,7 @@ export default function AddMeetingForm({
         </button>
         <button
           type="button"
-          onClick={submit}
+          onClick={() => void submit()}
           disabled={pending}
           className="btn-depth-blue min-h-11 rounded-lg py-2 text-sm font-bold disabled:cursor-not-allowed pc:min-h-0"
         >

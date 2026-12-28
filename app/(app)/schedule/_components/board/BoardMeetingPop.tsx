@@ -9,8 +9,10 @@
  *  - 계약 칸(업체명·수임비·계약일·메모)은 실무/수납이 고친다 — 계약 미팅은 읽기만 + 「실무/수납에서 고치기」(그 장부 행으로).
  *    장부 행이 없으면(저장 중 끊김 등) 「실무/수납에 넣기」 — 같은 계약 저장을 다시 태운다(멱등, contract-fanout.ts).
  *  - 삭제는 맨 아래 「더 보기(⋯)」 한 곳, 결과가 난 미팅도. 확인은 모두 앱 확인 창(브라우저 confirm 없음).
+ *
+ * 저장은 결과를 기다렸다가 됐을 때만 칸을 비운다(2026-12-29). 저장 함수는 못 했으면 이유를, 됐으면 undefined 를 돌려준다.
  */
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { CompanyInfo, type Meeting } from "@/types";
@@ -30,11 +32,11 @@ import { meetingMinutes } from "@/util/schedule-length";
 import BoardCompanyRoute from "./BoardCompanyRoute";
 import ResearchDrawer from "@/components/research/ResearchDrawer";
 import { queryFromRecord } from "@/lib/analytics/research";
-import { useBoardPopWide } from "./BoardPopover";
+import { useBoardPopHold, useBoardPopWide } from "./BoardPopover";
 import MeetingNameFix from "./MeetingNameFix";
 import MeetingMoreMenu from "./MeetingMoreMenu";
 import { findMeetingContract, paymentHref } from "../../_lib/contract-row";
-import { CONTRACT_RETRY_LABEL } from "../../_lib/useMeetingPatch";
+import { CONTRACT_RETRY_LABEL, type PatchOpts } from "../../_lib/useMeetingPatch";
 
 type Act = "con" | "done" | "chg" | "can";
 const ACTS: [Act, string][] = [["con", "계약"], ["done", "완료"], ["chg", "변경"], ["can", "취소"]];
@@ -52,9 +54,9 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   meeting: Meeting; pending: boolean;
   /** 예약 미팅을 열 때 미리 골라 둘 결과(「날짜·시간 고치기」로 들어오면 변경). */
   initialAct?: Act;
-  onPatch: (partial: Partial<Omit<Meeting, "id">>, opts?: { quiet?: boolean }) => Promise<void> | void;
-  onReschedule: (newDate: string, newTime: string, reason: string) => void;
-  onRevert: () => void; onAddMeeting: (newDate: string, newTime: string) => void;
+  onPatch: (partial: Partial<Omit<Meeting, "id">>, opts?: PatchOpts) => Promise<string | undefined>;
+  onReschedule: (newDate: string, newTime: string, reason: string) => Promise<string | undefined>;
+  onRevert: () => void; onAddMeeting: (newDate: string, newTime: string) => Promise<string | undefined>;
   /** reschedule = 삭제 확인 창의 「날짜·시간만 바꾸기」를 이 창에서 처리(「변경」을 골라 둔다). 무시하는 화면은 일정·계약 탭으로 보낸다. */
   onDelete: (opts?: { reschedule?: () => void }) => void;
   hasFollowUp: boolean; onReviveCase: () => void;
@@ -66,7 +68,7 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   const [research, setResearch] = useState(false); // 맞춤검색엔진 서랍(2026-11-30)
   const [nameFix, setNameFix] = useState(false); // 결과가 난 미팅의 업체명·장소 고치기
   const [ciDraft, setCiDraft] = useState<CompanyInfo | undefined>(m.업체정보);
-  const [ciTouched, setCiTouched] = useState(false);
+  const [ciSaved, setCiSaved] = useState(ciDraft);
   const [ciEdit, setCiEdit] = useState(false);
   const [fee, setFee] = useState(m.수임비 > 0 ? m.수임비 : 0);
   const [terms, setTerms] = useState(m.계약조건);
@@ -85,40 +87,52 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   const openPayment = () => guarded(() => router.push(paymentHref(contractRow?.row) as Route));
 
   useBoardPopWide(ciEdit); // 업체정보 입력칸이 열리면 창을 넓힌다 — 320px 에 두 묶음이 나란히 끼던 것(2026-11-16 belie)
-  const withCi = (p: Partial<Omit<Meeting, "id">>) => (ciTouched ? { ...p, 업체정보: ciDraft } : p);
-  const settle = () => { setAct(null); setCiTouched(false); setReason(""); setWarn(""); };
+  useBoardPopHold(pending && (act !== null || nameFix || addOpen || basic)); // 저장하는 동안 닫히면, 실패했을 때 적던 글이 남을 자리가 없다
+  /** 고치던 업체정보는 다음 저장에 함께 보낸다. */
+  const ciTouched = ciDraft !== ciSaved;
+  const patch = async (p: Partial<Omit<Meeting, "id">>, opts?: PatchOpts) => {
+    const why = await onPatch(ciTouched ? { ...p, 업체정보: ciDraft } : p, opts);
+    if (!why) setCiSaved(ciDraft);
+    return why;
+  };
+  const settle = () => { setAct(null); setReason(""); setWarn(""); };
   // 사유는 회차별로 쌓는다 — 목록 화면 미팅 카드와 같은 규칙.
   const stack = (next: string) => {
     const t = next.trim(), prev = (m.미팅사유 ?? "").trim();
     return !t ? prev : !prev ? t : `${prev}\n${prev.split("\n").length + 1}회차: ${t}`;
   };
-  const submit = (): boolean => {
-    if (act === "con") {
-      if (!Number.isFinite(fee) || fee <= 0) { setWarn("수임비를 원 단위로 적어 주세요 (0보다 큰 숫자)"); return false; }
-      onPatch(withCi({ 상태: "계약", 계약여부: true, 수임비: fee, 계약조건: terms.trim() }));
-    } else if (act === "done" || act === "can") {
-      onPatch(withCi({ 상태: act === "done" ? "완료" : "취소", 계약여부: false, 미팅사유: stack(reason) }));
-    } else if (act === "chg") {
+  /** 저장이 됐나. 아니면 적은 글을 그대로 두고 이유를 저장 단추 위에 보여 준다. */
+  const save = async (): Promise<boolean> => {
+    if (act === "con" && (!Number.isFinite(fee) || fee <= 0)) { setWarn("수임비를 원 단위로 적어 주세요 (0보다 큰 숫자)"); return false; }
+    if (act === "chg") {
       if (!newDate || !newTime) { setWarn("새 날짜와 시각을 모두 골라 주세요"); return false; }
       if (newDate < todayKST()) { setWarn("지난 날짜로는 옮길 수 없어요"); return false; }
       if (newDate === m.미팅날짜 && newTime === m.미팅시간) { setWarn("지금과 같은 일정이에요"); return false; }
-      onReschedule(newDate, newTime, reason.trim());
-    } else return false;
+    }
+    setWarn("");
+    const why = act === "con" ? await patch({ 상태: "계약", 계약여부: true, 수임비: fee, 계약조건: terms.trim() }, { shown: true })
+      : act === "chg" ? await onReschedule(newDate, newTime, reason.trim())
+      : await patch({ 상태: act === "done" ? "완료" : "취소", 계약여부: false, 미팅사유: stack(reason) }, { shown: true });
+    if (why) { setWarn(why); return false; }
     settle();
     return true;
   };
+  /** 저장 단추를 누른 뒤 답이 오기 전에 「저장하고 이동」을 눌러도 한 번만 보낸다. */
+  const saving = useRef<Promise<boolean> | null>(null);
+  const submit = () => (saving.current ??= save().finally(() => { saving.current = null; }));
 
-  useDirtyEntry(useId(), act !== null || ciTouched, async () => {
-    if (act) { if (!submit()) throw new Error("입력칸을 마저 채워 주세요"); return; }
-    onPatch({ 업체정보: ciDraft });
-    setCiTouched(false);
-  }, settle, `${m.업체명} · ${st}`);
+  const choosing = st === "예약";
+  // 답만 못 받고 저장은 됐으면, 목록을 다시 읽은 뒤 결과가 보인다 — 그때는 저장하지 못한 글이 아니다.
+  const writing = act !== null && (choosing || pending);
+  useDirtyEntry(useId(), writing || ciTouched, async () => {
+    if (writing ? !(await submit()) : await patch({})) throw new Error("저장하지 못했어요");
+  }, () => { settle(); setCiDraft(ciSaved); }, `${m.업체명} · ${st}`);
 
   // 길찾기에서 직접 적은 주소를 업체정보 소재지로 저장 — 열려 있던 입력칸은 닫아 옛 값으로 덮어쓰지 않게 한다.
-  const saveAddress = (addr: string) => {
+  const saveAddress = async (addr: string) => {
     const next = CompanyInfo.parse({ ...ciDraft, 소재지: addr });
-    setCiDraft(next); setCiEdit(false); setCiTouched(false);
-    onPatch({ 업체정보: next });
+    setCiDraft(next); setCiEdit(false);
+    if (!(await onPatch({ 업체정보: next }))) setCiSaved(next);
   };
   const presets = act && act !== "con" && (
     <div className="wb-presets" role="group" aria-label="사유 빠른 선택">
@@ -126,7 +140,6 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
     </div>
   );
   const pick = (a: Act) => { setWarn(""); setReason(""); setAct((cur) => (cur === a ? null : a)); };
-  const choosing = st === "예약";
   const tone = st === "계약" ? "con" : st === "완료" ? "done" : st === "변경" ? "chg" : "can";
   const rows: [string, string][] = st === "계약" ? [["수임비", m.수임비 > 0 ? formatWon(m.수임비) : ""], ["계약일", dateKO(m.미팅날짜)], ["메모", m.계약조건]]
     : st === "완료" ? [["미팅 결과", m.미팅사유]] : st === "변경" ? [["변경 사유", m.미팅사유]] : [["취소 사유", m.미팅사유]];
@@ -139,7 +152,7 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
       : { title: "예약으로 되돌릴까요?", confirmLabel: "예약으로 되돌리기",
         body: `적어 둔 ${st === "완료" ? "미팅 결과" : "취소 사유"}가 비워져요.` },
     );
-    if (ok) { onRevert(); settle(); }
+    if (ok) onRevert();
   };
   // 「날짜·시간만 바꾸기」(삭제 확인 창) — 예약 미팅은 이 창에서 바로 「변경」을 골라 둔다.
   const askDelete = () => onDelete(st === "예약" ? { reschedule: () => { setWarn(""); setReason(""); setAct("chg"); } } : undefined);
@@ -154,7 +167,7 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
         <div className="mt-2" id="wb-qinfo">
           {/* value 는 고치던 값(ciDraft) — 입력칸을 닫았다 다시 열어도 적던 내용이 그대로 보인다. */}
           <CompanyInfoEditor key={m.id} value={ciDraft} busy={pending} txtCompanyName={m.업체명} identityKey={m.id} vaultTarget={{ meetingId: m.id }} hideSave stacked
-            onChange={(ci) => { setCiDraft(ci); setCiTouched(true); }} onSave={(ci) => onPatch({ 업체정보: ci })} />
+            onChange={setCiDraft} onSave={async (ci) => { await onPatch({ 업체정보: ci }); }} />
           <div className="wb-links"><button type="button" onClick={() => setCiEdit(false)}>업체정보 입력칸 닫기</button></div>
         </div>
       )}
@@ -196,11 +209,15 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
             </div>
             {more}
           </div>
-          {nameFix && <MeetingNameFix name={m.업체명} place={m.장소} contract={st === "계약"} pending={pending} onSave={(partial) => onPatch(partial)} onCancel={() => setNameFix(false)} />}
+          {nameFix && <MeetingNameFix name={m.업체명} place={m.장소} contract={st === "계약"} pending={pending} onSave={(partial) => onPatch(partial, { shown: true })} onCancel={() => setNameFix(false)} />}
           {addOpen && (
             <div className="mt-2">
               <AddMeetingForm vendor={m.업체명.replace(/^\(변경\)\s*/, "")} defaultDate={todayKST()} minDate={m.미팅날짜} pending={pending}
-                onConfirm={(d, t) => { onAddMeeting(d, t); setAddOpen(false); }} onCancel={() => setAddOpen(false)} />
+                onConfirm={async (d, t) => {
+                  const why = await onAddMeeting(d, t);
+                  if (!why) setAddOpen(false);
+                  return why;
+                }} onCancel={() => setAddOpen(false)} />
             </div>
           )}
         </>
@@ -210,11 +227,11 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
         <>
           <div className="wb-acts" role="group" aria-label="결과 선택" data-first-steps="meeting-actions">
             {ACTS.map(([k, l]) => (
-              <button key={k} type="button" className={`wb-act wb-st-${k}`} aria-pressed={act === k} onClick={() => pick(k)}>{l}</button>
+              <button key={k} type="button" disabled={pending} className={`wb-act wb-st-${k}`} aria-pressed={act === k} onClick={() => pick(k)}>{l}</button>
             ))}
           </div>
           {act && (
-            <form className="wb-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            <form className="wb-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
               {act === "con" && (
                 <>
                   <div className="wb-row2">
@@ -258,14 +275,15 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
             </div>
             {more}
           </div>
-          {basic && (
-            <div className="mt-2">
-              <BasicEditDetails targetKey={m.id} pending={pending}
-                initial={{ 미팅날짜: m.미팅날짜, 미팅시간: m.미팅시간, 업체명: m.업체명, 장소: m.장소, 예약비고: m.예약비고, 미팅길이: meetingMinutes(m) }}
-                onSave={(partial) => { const r = onPatch(withCi(partial), { quiet: true }); setCiTouched(false); return r; }} />
-            </div>
-          )}
         </>
+      )}
+      {/* 결과를 저장하는 동안에는 결과가 먼저 보인다 — 그때 이 칸을 없애면, 실패해 돌아왔을 때 적던 글이 없다. */}
+      {basic && (choosing || pending) && (
+        <div className="mt-2" hidden={!choosing}>
+          <BasicEditDetails targetKey={m.id} pending={pending}
+            initial={{ 미팅날짜: m.미팅날짜, 미팅시간: m.미팅시간, 업체명: m.업체명, 장소: m.장소, 예약비고: m.예약비고, 미팅길이: meetingMinutes(m) }}
+            onSave={async (partial) => { await patch(partial, { quiet: true }); }} />
+        </div>
       )}
       {confirm.element}
     </div>

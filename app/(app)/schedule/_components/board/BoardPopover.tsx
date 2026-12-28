@@ -13,11 +13,19 @@ export function useBoardPopWide(on: boolean) {
   useEffect(() => { set(on); return () => set(false); }, [on, set]);
 }
 
+const HoldContext = createContext<(on: boolean) => void>(() => {});
+/** 켜 둔 동안에는 바깥 누르기·Esc·✕ 로 창이 닫히지 않는다 — 적던 글을 저장하는 중. 뒤 보드도 덮는다: 빈칸을 누르면 이 창 자리에 새 일정 창이 뜬다. */
+export function useBoardPopHold(on: boolean) {
+  const set = useContext(HoldContext);
+  useEffect(() => { set(on); return () => set(false); }, [on, set]);
+}
+
 export default function BoardPopover({ anchor, title, onClose, children, label, width = 320, glass = false, onBack }: {
   /** glass = 시안 v44 미팅 창 재질(.wb-pop). 폰 시트에서는 쓰지 않는다. onBack = 제목 왼쪽 「뒤로」(폰 월 보기: 일정 → 그 날 목록). */
   anchor: DOMRect | null; title: ReactNode; label: string; onClose: () => void; children: ReactNode; width?: number; glass?: boolean; onBack?: () => void;
 }) {
   const [wide, setWide] = useState(false);
+  const [held, setHeld] = useState(false);
   const W = wide ? Math.max(width, WIDE) : width;
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -44,6 +52,7 @@ export default function BoardPopover({ anchor, title, onClose, children, label, 
   }, [anchor, W]);
 
   useEffect(() => {
+    if (held) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
@@ -54,11 +63,11 @@ export default function BoardPopover({ anchor, title, onClose, children, label, 
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown, true);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown, true); };
-  }, [onClose]);
+  }, [onClose, held]);
 
   return (
     <>
-      {sheet && <div aria-hidden="true" className="fixed inset-0 z-[70] bg-slate-900/30" />}
+      {(sheet || held) && <div aria-hidden="true" className={`fixed inset-0 z-[70] ${sheet ? "bg-slate-900/30" : ""}`} />}
       <div
         ref={ref}
         role="dialog"
@@ -72,16 +81,16 @@ export default function BoardPopover({ anchor, title, onClose, children, label, 
         {sheet && <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 rounded-full bg-slate-300" />}
         <div className="flex items-start gap-2">
           {onBack && (
-            <button type="button" onClick={onBack} aria-label="목록으로" className="-ml-2 -mt-2 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100">
+            <button type="button" onClick={onBack} disabled={held} aria-label="목록으로" className="-ml-2 -mt-2 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
             </button>
           )}
           <div className="min-w-0 flex-1">{title}</div>
-          <button type="button" onClick={onClose} aria-label="닫기" className="-mr-2 -mt-2 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100">
+          <button type="button" onClick={onClose} disabled={held} aria-label="닫기" className="-mr-2 -mt-2 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>
-        <div className="mt-2"><WideContext.Provider value={setWide}>{children}</WideContext.Provider></div>
+        <div className="mt-2"><WideContext.Provider value={setWide}><HoldContext.Provider value={setHeld}>{children}</HoldContext.Provider></WideContext.Provider></div>
       </div>
     </>
   );
