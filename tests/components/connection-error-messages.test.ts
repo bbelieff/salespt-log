@@ -63,37 +63,34 @@ describe("DB 목록", () => {
     return { store, row: () => store.getState().leads[0]!, fire: async () => { timers.splice(0).forEach((f) => f()); await settle(); await settle(); } };
   }
 
-  it.each([["연결 끊김", cut, "인터넷을 확인하고"], ["502 HTML", html, "잠시 뒤"]])("첫 불러오기 실패(%s)", async (_name, fail, first) => {
+  // 목록·저장의 문구는 목록이 따로 정한다(recording-client) — 여기서는 화면에 남는 글이 그것뿐인지 본다.
+  const SHEET = "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  it.each([["연결 끊김", cut], ["502 HTML", html]])("첫 불러오기 실패(%s)", async (_name, fail) => {
     const { store } = await open(fail);
-    expect(store.getState()).toMatchObject({ loading: false, error: `DB 목록을 불러오지 못했으니 ${first} 새로고침해 주세요.` });
+    expect(store.getState()).toMatchObject({ loading: false, error: SHEET });
   });
 
-  it.each([["연결 끊김", cut, "인터넷을 확인하고"], ["502 HTML", html, "잠시 뒤"]])("저장 실패(%s) — 앞 값·입력은 남고 이후 저장은 새로고침까지 막힌다", async (_name, fail, first) => {
+  it.each([["연결 끊김", cut], ["502 HTML", html]])("저장 실패(%s) — 앞 값·입력은 남고 그 업체 줄에 다시 저장할 이유가 남는다", async (_name, fail) => {
     const { store, row, fire } = await open();
     net.mockImplementation(fail);
     store.edit(ID, "owner", "고친 이름"); await fire();
-    expect(store.getState().error).toBe(`저장하지 못했으니 ${first} 새로고침해 주세요.`);
-    const sent = net.mock.calls.length;
-    net.mockImplementation(json({ leads: [{ ...lead, result: "단순거절" }] })); // 서버가 돌아와도
-    await expect(store.record(ID, "단순거절", "2026-10-19")).rejects.toThrow();
-    expect(net).toHaveBeenCalledTimes(sent); // 보내지 않는다
+    expect(store.getState()).toMatchObject({ error: "", failed: [{ id: ID, message: SHEET, retry: true }] });
     expect(row()).toMatchObject({ owner: "고친 이름", result: "미컨택" });
   });
 
-  it("여러 줄 공급처 바꾸기 — 저장이 막힌 실패라 까닭도 빨간 줄처럼 새로고침이라고 한다", async () => {
+  it("여러 줄 공급처 바꾸기 — 까닭도 그 업체에 남는 이유와 같은 말을 한다", async () => {
     const { store } = await open();
     net.mockImplementation(cut);
     const out = await store.bulkSupplier([ID], { supplier: "다른 공급처" });
-    const reason = "저장하지 못했으니 인터넷을 확인하고 새로고침해 주세요.";
-    expect(bulkOutcomeText("공급처 변경", out)).toBe(`0건 공급처 변경 · 1건은 바꾸지 못했어요(예시상사: ${reason})`);
-    expect(store.getState().error).toBe(reason);
+    expect(bulkOutcomeText("공급처 변경", out)).toBe(`0건 공급처 변경 · 1건은 바꾸지 못했어요(예시상사: ${SHEET})`);
+    expect(store.getState().failed).toMatchObject([{ id: ID, message: SHEET }]);
   });
 
-  it.each([["연결 끊김", cut, CUT], ["502 HTML", html, DOWN]])("다시 누를 수 있는 저장(%s) — 그 자리에만 보이고 빨간 줄은 안 뜬다", async (_name, fail, message) => {
+  it.each([["연결 끊김", cut], ["502 HTML", html]])("누른 자리에서 바로 알리는 저장(%s) — 빨간 줄은 안 뜬다", async (_name, fail) => {
     const { store } = await open();
     net.mockImplementation(fail);
-    expect((await failed(store.stage(ID, "장기관리"))).message).toBe(message);
-    expect(store.getState().error).toBe("");
+    expect((await failed(store.stage(ID, "장기관리"))).message).toBe(SHEET);
+    expect(store.getState()).toMatchObject({ error: "", failed: [] });
   });
 
   it("서버가 보낸 이유와 코드는 그대로", async () => {
@@ -212,7 +209,7 @@ describe("대시보드 · 일정·계약 · 실무/수납", () => {
 
 it("오류 수집에는 바꾸기 전 원문이 남는다", async () => {
   net.mockImplementation(cut);
-  const e = await failed(sheetRequest());
+  const e = await failed(fetchMeetingLinkPreview(6, "m1"));
   trackApiError("mutation", e);
   expect(capture).toHaveBeenCalledWith("api_error", expect.objectContaining({ message: "Failed to fetch" }));
 

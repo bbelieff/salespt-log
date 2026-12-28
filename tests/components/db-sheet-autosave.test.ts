@@ -121,10 +121,17 @@ describe("DB sheet real hook persistence", () => {
     act(() => api.edit(id, "company", "실패해도 유지")); await debounce();
     await act(async () => { answer(1, [], false); });
     expect(api.leads[0]!.company).toBe("실패해도 유지");
-    expect(api.leads[0]!.revision).toBe(1); expect(api.error).toBe("합성 저장 실패");
+    expect(api.leads[0]!.revision).toBe(1); expect(api.failed).toEqual([{ id, message: "합성 저장 실패", retry: true, reload: false }]);
     expect(api.pending).toBe(0); expect(mocks.invalidateQueries).not.toHaveBeenCalled();
-    await act(async () => { await expect(api.flush(id)).rejects.toThrow("저장 오류"); });
     expect(mocks.dirty.mock.lastCall?.[1]).toBe(true);
+    // 「다시 저장」 — 답이 불분명했으니 서버를 먼저 읽고, 들어가 있지 않으면 같은 버전으로 다시 보낸다.
+    let again!: Promise<void>;
+    await act(async () => { again = api.flushAll(); });
+    expect(requests[2]!.body).toBeUndefined();
+    await act(async () => { answer(2, [lead()]); });
+    expect(requests[3]!.body).toMatchObject({ action: "save", revision: 1, lead: { company: "실패해도 유지" } });
+    await act(async () => { answer(3, [lead({ company: "실패해도 유지", revision: 2 })]); await again; });
+    expect(api.failed).toEqual([]); expect(mocks.dirty.mock.lastCall?.[1]).toBe(false);
   });
 });
 it("next date uses an explicit atomic schedule flag; duplicate DOM input events create only one save",async()=>{

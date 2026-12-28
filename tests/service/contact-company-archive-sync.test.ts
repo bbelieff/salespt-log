@@ -30,6 +30,7 @@ vi.mock("@/repo/db", () => ({ readBanners: vi.fn() }));
 vi.mock("@/repo/dashboard", () => ({ readChannelStacking: vi.fn() }));
 vi.mock("@/repo/db/read-daily", () => ({
   readBannerOrderQtyFromDb: vi.fn(),
+  readContractsFromDb: vi.fn(async () => []), // 06 을 저장할 이름·날짜는 장부의 지금 값(contract-key-move)
   readMeetingsFromDb: vi.fn(async () => []),
 }));
 vi.mock("@/repo/sales", () => ({

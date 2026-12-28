@@ -304,6 +304,7 @@ export function usePatchMeeting(opts?: SilentAutosaveOpt) {
       qc.invalidateQueries({ queryKey: ["meeting-follow-ups"] });
       // 계약 목록·발굴 피커는 그 칸이 바뀔 때만(계약 연결·수임비·메모·업체정보 / 업체명) — 메모·장소만 고치면 다시 읽지 않는다.
       if (touchesContracts(partial)) qc.invalidateQueries({ queryKey: cpKey() });
+      if ("업체명" in partial || "미팅날짜" in partial) qc.invalidateQueries({ queryKey: ["todos"] }); // 계약 할 일도 새 이름·날짜로 옮겨진다
       if ("업체명" in partial || "상태" in partial) qc.invalidateQueries({ queryKey: leadsPickerKey() });
     },
   });

@@ -130,7 +130,7 @@ export default function BasicEditDetails({
   );
 
   return (
-    <details className="border-t border-slate-200/60 pt-2">
+    <details className="wb-basic border-t border-slate-200/60 pt-2">
       <summary className="flex cursor-pointer select-none items-center gap-1 text-xs font-semibold text-slate-600">
         ✏️ 일정 수정 <span className="font-normal text-slate-400">· 날짜·시간·길이·업체·장소·비고</span>
         {saving && (
@@ -159,7 +159,7 @@ export default function BasicEditDetails({
             onUndo={undo}
           />
         )}
-        <div className="flex gap-2">
+        <div className="wb-basic-when flex gap-2">
           <div className="shrink-0" style={{ width: 130 }}>
             <label className="mb-1 block text-xs text-slate-500">미팅 날짜</label>
             <DateInputCustom

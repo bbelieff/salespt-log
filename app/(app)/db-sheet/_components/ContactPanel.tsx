@@ -38,24 +38,31 @@ export const contactDraft=(r:Row):ContactDraft=>({ci:CompanyInfo.parse({대표�
 /**
  * book = 이번에 「미팅예약」을 골랐다(2026-11-08 belie 「미팅예약을 잡았는데 STEP 3 누락 0건」). 미팅예약 칸을 열고,
  * 날짜·시간·소재지가 다 차면 1.2초 뒤 스스로 [예약 등록] — 결과(미팅예약)는 등록이 함께 저장한다(서버가 미팅 없는 미팅예약을 막음).
- * 이번에 날짜·시간·소재지를 직접 고쳐도 같다. 예전에 채워 두기만 한 칸은 자동 등록하지 않고 안내만 — 일별 기록에 따로 잡은 미팅과 겹칠 수 있다.
+ * 이번에 날짜·시간을 고치거나 빈 소재지를 채워도 같다. 예전에 채워 두기만 한 칸은 자동 등록하지 않고 안내만 — 일별 기록에 따로 잡은 미팅과 겹칠 수 있다.
+ * 다 채운 뒤 다른 것(단순거절·진행종료·삭제 등)을 고르면 저절로 예약하지 않는다 — 나중에 고른 것이 이긴다. 날짜·시간을 고치거나 미팅예약을 다시 고르면 예약한다.
+ * 예약되면 이 칸들은 미팅의 값으로 바뀐다. 그래서 예약비고·업체정보를 적는 동안은 기다리고, 보내는 동안(sending)은 잠근다 — 이어 적은 글이 말없이 사라지지 않게(2026-12-27).
+ * 기다리는 사이에 창을 닫거나 접으면 그때 바로 예약한다. 이 창에서 적거나 고른 것이 없으면 예약하지 않는다(잘못 연 것일 수 있다).
  */
-export function ContactPanel({row,draft,onChange,onResult,onRegister,onCompany,onRestored,onMeetingSaved,showContact=true,book=false}:{row:Row;draft:ContactDraft;onChange:(v:ContactDraft)=>void;onResult:(v:string,date:string)=>void;onRegister:()=>void;onCompany:(v:string)=>void;onRestored?:()=>void|Promise<void>;onMeetingSaved?:()=>void;showContact?:boolean;book?:boolean}){
+export function ContactPanel({row,draft,onChange,onResult,onRegister,onCompany,onRestored,onMeetingSaved,showContact=true,book=false,picks=0,sending=false}:{/** 예약을 보내는 중 */sending?:boolean;/** 이 창에서 무엇을 할지 고른 횟수 — 마지막 것이 미팅예약이면 book */picks?:number;row:Row;draft:ContactDraft;onChange:(v:ContactDraft)=>void;onResult:(v:string,date:string)=>void;onRegister:()=>void;onCompany:(v:string)=>void;onRestored?:()=>void|Promise<void>;onMeetingSaved?:()=>void;showContact?:boolean;book?:boolean}){
  const pending=!draft.registered&&!row.meetingId&&(book||meetingUnregistered(row));
  const [booking,setBooking]=useState(!!(draft.registered||draft.meetingDate||draft.reservationNote||pending));
  useEffect(()=>{if(pending)setBooking(true);},[pending]);
  // 이 화면에서 방금 등록됐는지 — 확인 카드를 강조한다(2026-11-08).
  const was=useRef(draft.registered),[just,setJust]=useState(false);
  useEffect(()=>{if(!was.current&&draft.registered)setJust(true);was.current=draft.registered;},[draft.registered]);
- const armed=useRef(false);
- const patch=(p:Partial<ContactDraft>)=>{if('meetingDate' in p||'time' in p||'ci' in p)armed.current=true;onChange({...draft,...p});};
+ // edits = 이 칸들을 고친 횟수(저장 답이 바꾼 값은 세지 않는다) · armed = 날짜·시간을 고치거나 빈 소재지를 채운 때의 picks — 그 뒤에 다른 것을 고르면 없던 일이 된다 · tried = 마지막으로 예약을 보낸 때
+ const [edits,setEdits]=useState(0),[armed,setArmed]=useState(-1),[tried,setTried]=useState(''),now=`${picks} ${edits}`;
+ const patch=(p:Partial<ContactDraft>)=>{setEdits(n=>n+1);if('meetingDate' in p||'time' in p||(p.ci&&!draft.ci.소재지?.trim()))setArmed(picks);onChange({...draft,...p});};
  const missing=[!draft.meetingDate&&'미팅 일정',!draft.time&&'시간',!draft.ci.소재지?.trim()&&'소재지'].filter(Boolean) as string[];
  const complete=!!draft.date&&missing.length===0;
- const auto=!draft.registered&&!row.meetingId&&complete&&(book||armed.current);
- // 다 채워지면 스스로 예약 등록. 실패하면 값이 바뀔 때까지 다시 시도하지 않는다(버튼으로 재시도).
- useEffect(()=>{if(!auto)return;const t=setTimeout(onRegister,1200);return()=>clearTimeout(t);// eslint-disable-next-line react-hooks/exhaustive-deps
- },[auto,draft.meetingDate,draft.time,draft.ci.소재지]);
- return <div className="db-contact-form">
+ const auto=!draft.registered&&!row.meetingId&&complete&&(book||armed===picks);
+ // 다 채워지고 1.2초 동안 더 적지 않으면 스스로 예약 등록(상담메모는 예약과 따로 저장되니 기다리지 않는다). 실패하면 값이 바뀔 때까지 다시 시도하지 않는다(버튼으로 재시도).
+ const due=auto&&tried!==now,onLeave=useRef<(()=>void)|null>(null);
+ const register=()=>{onLeave.current=null;setTried(now);onRegister();};
+ useEffect(()=>{onLeave.current=due&&(edits||(book&&picks))?onRegister:null;if(!due)return;const t=setTimeout(register,1200);return()=>clearTimeout(t);// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[due,now]);
+ useEffect(()=>()=>onLeave.current?.(),[]);
+ return <fieldset className="db-contact-form" disabled={sending}>
   <fieldset disabled={draft.registered}><label className="db-note-label">확인한 업체명<input className="sheet-input" aria-label="확인한 업체명" value={draft.companyName??row.company} onChange={e=>patch({companyName:e.target.value})}/></label></fieldset>
   {draft.registered&&row.meetingId?<MeetingCompanyInfo row={row} draft={draft} onSaved={onMeetingSaved}/>:<div className="db-company-form"><CompanyInfoEditor key={`${row.id}-${draft.editorRevision||0}`} identityKey={row.id} value={draft.ci} hideSave defaultLayout="basic" onChange={ci=>patch({ci,place:ci.소재지||''})} onSave={ci=>patch({ci,place:ci.소재지||''})}/></div>}
   <fieldset disabled={draft.registered}>
@@ -66,13 +73,13 @@ export function ContactPanel({row,draft,onChange,onResult,onRegister,onCompany,o
    <div className="db-meeting-inputs"><DateTimeRow 미팅날짜={draft.meetingDate} 미팅시간={draft.time} onDate={meetingDate=>patch({meetingDate})} onTime={time=>patch({time})}/>
    <FieldNote value={draft.reservationNote} onChange={reservationNote=>patch({reservationNote})}/></div>
    <p className="db-meeting-auto" title={draft.ci.소재지||""}>장소 자동 · {draft.ci.소재지||"업체정보의 소재지를 입력해 주세요"}</p>
-   {!draft.registered&&(pending||draft.meetingDate||draft.time)&&<p role="status" className="db-meeting-pending">{auto?'곧 예약돼요 · STEP 2 일정으로 넘어가요':missing.length?`아직 일정에 안 들어갔어요 · ${missing.join('·')} 칸을 채우면 바로 예약돼요`:'아직 일정에 안 들어갔어요 · [예약 등록]을 눌러 주세요'}</p>}
-   {!draft.registered?<button className="sheet-btn primary db-register" disabled={!complete} onClick={onRegister}>예약 등록</button>:null}
+   {!draft.registered&&(pending||draft.meetingDate||draft.time)&&<p role="status" className="db-meeting-pending">{sending?'예약하는 중…':due?'곧 예약돼요 · STEP 2 일정으로 넘어가요':missing.length?`아직 일정에 안 들어갔어요 · ${missing.join('·')} 칸을 채우면 바로 예약돼요`:'아직 일정에 안 들어갔어요 · [예약 등록]을 눌러 주세요'}</p>}
+   {!draft.registered?<button className="sheet-btn primary db-register" disabled={!complete} onClick={register}>예약 등록</button>:null}
 
    </div>}
   </section></fieldset>
   {row.meetingId&&draft.registered&&row.stage!=='미팅 삭제됨'&&<MeetingBookedCard row={row} draft={draft} just={just}/>}
   {row.meetingId&&row.stage==='미팅 삭제됨'&&<DeletedMeetings meetingId={row.meetingId} onRestored={onRestored}/>}
- </div>;
+ </fieldset>;
 }
 
