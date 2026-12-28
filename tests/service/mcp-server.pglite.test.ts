@@ -137,7 +137,7 @@ describe("프로토콜", () => {
   });
   it("tools/list 는 권한별 — 조회 도구(읽기 전용)는 records:read 없는 연결엔 없다(쓰기 도구는 2026-12-15 비서 1차 포함)", async () => {
     const READ = ["find_company", "today_brief", "company_detail", "my_stats", "list_contracts", "research_company", "grant_matches", "policy_news", "training_log", "work_tools"];
-    const WRITE = ["add_db", "log_contact", "book_meeting", "meeting_result", "reschedule_meeting", "add_contract", "add_payment", "add_todo", "update_company", "delete_company", "remove_todo"];
+    const WRITE = ["add_db", "log_contact", "book_meeting", "meeting_result", "reschedule_meeting", "add_contract", "add_payment", "save_progress", "add_todo", "update_company", "update_company_info", "delete_company", "remove_todo"];
     const r = await (await call(await tokenFor(me), rpc("tools/list"))).json();
     const tools = r.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
     expect(tools.map((x) => x.name)).toEqual([...READ.slice(0, 1), ...WRITE, ...READ.slice(1)]);

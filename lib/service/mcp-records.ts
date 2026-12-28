@@ -1,62 +1,45 @@
 /**
  * MCP 미팅·결과·계약·수납 4종 — 바로 저장(2026-12-15 belie 「확인 단계 줄이기」, 처음엔 미리보기 → 확정이었다, D4).
  * 저장은 화면과 같은 service 함수(executeDbSheet · patchMeeting · addFromContract · addStandaloneContract · patchContractPayment).
+ * 미팅 잡기·계약으로 바꾸기·DB 업체와 잇기는 mcp-contract-link.ts.
  * 돌려주는 summary 한 줄을 AI 가 사용자에게 그대로 보여 준다 — 잘못이면 고치기·일정 변경·지우기로 되돌린다.
  */
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { appBaseUrl } from "@/config";
-import { DbSheetLeadInput } from "@/types/db-sheet";
-import type { ContractPayment, Meeting, PaymentSlot } from "@/types";
+import type { ContractPayment, PaymentSlot } from "@/types";
 import { type AddContractInput, type AddPaymentInput, type BookMeetingInput, type MeetingResultInput } from "@/types/mcp";
 import { slotsOf, withSlot, isHaltedSlot, slotCount } from "@/lib/analytics/contract-slots";
-import { companyKey } from "@/util/db-sheet-identity";
-import { stripRescheduleMark } from "@/util/reschedule-mark";
 import { todayKST } from "@/util/week";
-import { executeDbSheet, loadDbSheet } from "./db-sheet";
+import { loadDbSheet } from "./db-sheet";
 import { patchMeeting, resolveCtx as meetingCtx } from "./contact";
 import { findMeetingsByDateRecord, getMeetingRecord } from "./meetings-write";
-import { addFromContract, addStandaloneContract, loadContractPayments, patchContractPayment } from "./contract-payment";
-import { isMcpFail, mcpDbContext, mcpFail, type McpToolResult } from "./mcp-tools";
+import { addStandaloneContract, loadContractPayments, patchContractPayment } from "./contract-payment";
+import { NOT_MINE, contractForLead, contractMeeting, linkCandidate, reserve, settledContracts } from "./mcp-contract-link";
+import { isMcpFail, mcpDbContext, mcpFail, sameName, won, type McpToolResult } from "./mcp-tools";
 import { dbSheetFail, leadView } from "./mcp-write";
 import type { McpCaller } from "./mcp-oauth";
-
-const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
-const sameName = (a: string, b: string) => companyKey(stripRescheduleMark(a)) === companyKey(stripRescheduleMark(b));
 
 /** 저장 결과에 사람에게 보여 줄 한 줄을 붙인다. */
 const done = (out: McpToolResult, summary: string): McpToolResult => (out.ok ? { ok: true, data: { summary, ...out.data } } : out);
 
 /* ── book_meeting ─────────────────────────────────────────── */
 
-/** 통화 정리 확정(confirmCall)과 같은 순서: save(미팅 초안) → meeting → contact(미팅예약). 상담메모는 그대로. */
 export async function bookMeeting(caller: McpCaller, input: z.output<typeof BookMeetingInput>): Promise<McpToolResult> {
   if (!input.leadId) return mcpFail("invalid_input", "미팅은 DB 목록의 업체에만 잡아요. find_company 로 leadId 를 찾고, 없으면 add_db 로 먼저 추가해 주세요.");
   const ctx = await mcpDbContext(caller.email);
   if (isMcpFail(ctx)) return ctx;
   const lead = (await loadDbSheet(ctx)).find((l) => l.id === input.leadId);
-  if (!lead) return mcpFail("not_found", "내 DB 목록에 없는 업체예요. find_company 로 leadId 를 다시 찾아 주세요.");
+  if (!lead) return mcpFail("not_found", NOT_MINE);
   if (lead.meetingId) return mcpFail("conflict", "이미 미팅이 잡힌 업체예요. 날짜·시각을 바꾸려면 reschedule_meeting 을 써 주세요.", { meetingId: lead.meetingId });
-  const reservedOn = todayKST();
-  const note = input.note.trim();
   try {
-    const draft = DbSheetLeadInput.parse({ ...lead, contact: { ...lead.contact, date: reservedOn, meetingDate: input.meetingDate, time: input.time, place: input.place, reservationNote: note } });
-    let out = await executeDbSheet(ctx, { action: "save", lead: draft, revision: lead.revision });
-    out = await executeDbSheet(ctx, { action: "meeting", id: lead.id, revision: out.leads[0]!.revision, place: input.place });
-    out = await executeDbSheet(ctx, { action: "contact", id: lead.id, revision: out.leads[0]!.revision, date: reservedOn, result: "컨택진행", note: lead.contact.note });
-    const saved = out.leads[0]!;
+    const { lead: saved } = await reserve(ctx, lead, { reservedOn: todayKST(), meetingDate: input.meetingDate, time: input.time, place: input.place, note: input.note.trim() });
     return done({ ok: true, data: { saved: { ...leadView(saved), meetingId: saved.meetingId, meetingDate: input.meetingDate, time: input.time, place: input.place }, openUrl: `${appBaseUrl()}/schedule` } },
       `${lead.company} · ${input.meetingDate} ${input.time} · ${input.place} 미팅을 잡고 컨택결과를 미팅예약으로 기록했어요.`);
   } catch (e) { return dbSheetFail(e); }
 }
 
 /* ── meeting_result ───────────────────────────────────────── */
-
-/** 계약 = 미팅 저장 후 실무/수납 장부 행 보장(useMeetingPatch · contract-fanout 과 같은 두 번 쓰기, 둘째는 멱등). */
-async function contractMeeting(email: string, m: Meeting, fee: number, terms: string): Promise<{ row: number }> {
-  await patchMeeting(email, m.id, { 상태: "계약", 계약여부: true, 수임비: fee, 계약조건: terms });
-  return addFromContract(email, { 계약일: m.미팅날짜.trim(), 업체명: stripRescheduleMark(m.업체명), 수임비: fee });
-}
 
 export async function meetingResult(caller: McpCaller, input: z.output<typeof MeetingResultInput>): Promise<McpToolResult> {
   if (input.status === "변경") return mcpFail("invalid_input", "날짜·시각을 옮기는 일정 변경은 reschedule_meeting 을 써 주세요.");
@@ -90,8 +73,11 @@ export async function addContract(caller: McpCaller, input: z.output<typeof AddC
   if (!input.fee) return mcpFail("invalid_input", "수임비(원, 부가세 제외)를 fee 에 넣어 주세요.");
   const ctx = await mcpDbContext(caller.email);
   if (isMcpFail(ctx)) return ctx;
+  if (input.leadId) return contractForLead(caller.email, ctx, input.leadId, input);
   const company = input.company.trim();
-  const dup = (await liveContracts(caller.email)).find((c) => c.계약일 === input.contractDate && sameName(c.업체명, company));
+  const contracts = await settledContracts(caller.email, ctx.spreadsheetId);
+  if (isMcpFail(contracts)) return contracts;
+  const dup = contracts.find((c) => !c.해지일 && c.계약일 === input.contractDate && sameName(c.업체명, company));
   if (dup) return mcpFail("duplicate", "같은 날·같은 업체 계약이 이미 실무/수납에 있어요.", { contractRow: dup.row ?? null });
   // 그날 그 업체 미팅이 있으면 그 미팅을 계약으로 — 미팅 없이 장부만 늘면 대시보드 계약 수와 어긋난다(contract-fanout).
   const meetings = (await findMeetingsByDateRecord(await meetingCtx(caller.email), input.contractDate, "meeting")).filter((m) => sameName(m.업체명, company));
@@ -102,7 +88,7 @@ export async function addContract(caller: McpCaller, input: z.output<typeof AddC
     // requestKey — 같은 요청이 두 번 와도 장부 행 하나(addStandaloneContract 멱등).
     : await addStandaloneContract(caller.email, { 계약일: input.contractDate, 업체명: company, 수임비: input.fee, requestKey: randomUUID() });
   const how = m ? `${m.미팅시간} 미팅을 계약으로 바꾸고 실무/수납에 넣었어요` : "미팅 기록 없이 실무/수납에 계약 업체로 넣었어요";
-  return done({ ok: true, data: { saved: { company, contractDate: input.contractDate, fee: input.fee, contractRow: row, fromMeeting: !!m }, openUrl: `${appBaseUrl()}/payment` } },
+  return done({ ok: true, data: { saved: { company, contractDate: input.contractDate, fee: input.fee, contractRow: row, fromMeeting: !!m }, ...await linkCandidate(ctx, company, m?.id), openUrl: `${appBaseUrl()}/payment` } },
     `${company} · 계약일 ${input.contractDate} · 수임비 ${won(input.fee)} — ${how}.`);
 }
 

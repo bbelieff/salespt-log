@@ -4,7 +4,10 @@
  * SSOT: data-model.md 「MCP 커넥터」 · plan docs/plans/active/mcp-connector.md.
  */
 import { z } from "zod";
+import { hasIdNumber } from "@/util/id-number";
+import { isValidISODate } from "@/util/week";
 import { Channel } from "./channel";
+import { Progress } from "./contract";
 import { DbSheetResult } from "./db-sheet";
 
 /** records:read = 내 DB 목록 찾기 · records:write = STEP 1~3 기록 · offline_access = 갱신 토큰. */
@@ -107,11 +110,12 @@ export const MeetingResultInput = z.object({
   fee: z.number().int().min(0).optional(),
 });
 
-/** STEP 2 계약 — addFromContract 와 같은 세 칸(부가세 제외 원 단위). */
+/** STEP 2 계약 — addFromContract 와 같은 세 칸(부가세 제외 원 단위). leadId 가 있으면 그 DB 업체와 잇는다. */
 export const AddContractInput = z.object({
   contractDate: day,
   company,
   fee: z.number().int().min(0).max(10_000_000_000),
+  leadId: z.preprocess(dropEmpty, z.string().uuid("find_company 의 leadId 를 넣어 주세요").optional()),
 });
 
 /** STEP 3 수납 — 계약 줄의 빈 수납 칸 하나에. 원 단위. */
@@ -196,6 +200,53 @@ export const TrainingLogInput = z.object({ logId: z.string().regex(/^[0-9a-f-]{3
 /** 업무도구 바로가기 목록(입력 없음). */
 export const WorkToolsInput = z.object({});
 
+/* ── 진행건·업체정보(2026-12-29 belie) — 보낸 칸만 바꾼다 ─────────────── */
+
+/** 빈 글자·null 은 「안 보냄」 — AI 가 모르는 칸을 비워 보내도 적힌 기록을 지우지 않는다(지우기는 화면에서만). */
+function dropEmpty(v: unknown): unknown {
+  if (Array.isArray(v)) {
+    const rows = v.map(dropEmpty).filter((x) => x !== undefined);
+    return rows.length ? rows : undefined;
+  }
+  if (v && typeof v === "object") {
+    const kept = Object.entries(v).map(([k, x]) => [k, dropEmpty(x)] as const).filter(([, x]) => x !== undefined);
+    return kept.length ? Object.fromEntries(kept) : undefined;
+  }
+  return v === null || (typeof v === "string" && !v.trim()) ? undefined : v;
+}
+
+function refuseIdNumbers(v: unknown, ctx: z.RefinementCtx, path: string[] = []): void {
+  if (typeof v === "string" && hasIdNumber(v)) {
+    ctx.addIssue({ code: "custom", path, message: "주민등록번호처럼 보이는 13자리 번호는 AI 로 받지 않아요. 경영일지 화면에서 적어 주세요" });
+  } else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) refuseIdNumbers(x, ctx, [...path, k]);
+}
+
+/** 모르는 칸은 버리지 않고 거절한다 — 버리면 저장된 줄 안다. 주민등록번호 칸을 만들어 보내도 여기서 걸린다. */
+const refuseUnknown: z.ZodErrorMap = (issue, ctx) => ({
+  message: issue.code === "unrecognized_keys" ? `받지 않는 칸이에요(${issue.keys.join(", ")}). 주민등록번호·생년월일은 경영일지 화면에서만 적어요` : ctx.defaultError,
+});
+
+/** 보낸 칸만 바꾸는 도구의 입력 — 빈 값 무시 · 모르는 칸 거절 · 주민등록번호 거절. */
+export const partialInput = <S extends z.ZodRawShape>(shape: S) =>
+  z.preprocess((v) => dropEmpty(v) ?? {}, z.object(shape, { errorMap: refuseUnknown }).strict().superRefine((v, ctx) => refuseIdNumbers(v, ctx)));
+
+export const realDay = z.string().refine(isValidISODate, "있는 날짜를 YYYY-MM-DD 로 적어 주세요");
+
+/** STEP 3 진행건 — slot 이 없으면 새 진행건(institution 필수). done = 이미 한 일 한 건. */
+export const SaveProgressInput = partialInput({
+  contractRow: z.number().int().min(3),
+  slot: z.number().int().min(1).optional(),
+  institution: z.string().trim().max(100).optional(),
+  product: z.string().trim().max(100).optional(),
+  status: z.string().trim().max(200).optional(),
+  progress: Progress.optional(),
+  reason: z.string().trim().max(500).optional(),
+  memo: z.string().trim().max(2000).optional(),
+  done: z.object({ title: z.string().trim().max(200), date: realDay.optional(), time: hhmm.optional() }).strict("title·date·time 만 받아요").optional(),
+  /** 「이미 있는 진행건」을 본 사람이 따로 하나 더 만들라고 했을 때만 true. */
+  allowDuplicate: z.boolean().default(false),
+});
+
 /**
  * 확인이 필요한 쓰기 = 지우기뿐(2026-12-15 belie 「확인 단계 줄이기」 — D4 를 바꿈). 미팅·계약·수납도 바로 저장하고,
  * 잘못 넣으면 고치기·지우기·일정 변경으로 되돌린다. 지우기는 두 번 부른다(내용 확인 → confirmRevision).
@@ -203,14 +254,14 @@ export const WorkToolsInput = z.object({});
 export const MCP_CONFIRM_TOOLS = ["delete_company"] as const;
 export const MCP_DIRECT_TOOLS = [
   "add_db", "log_contact", "add_todo", "book_meeting", "meeting_result", "add_contract", "add_payment",
-  "update_company", "reschedule_meeting", "remove_todo",
+  "update_company", "reschedule_meeting", "remove_todo", "save_progress", "update_company_info",
 ] as const;
 export const McpWriteTool = z.enum([...MCP_CONFIRM_TOOLS, ...MCP_DIRECT_TOOLS]);
 export type McpWriteTool = z.infer<typeof McpWriteTool>;
 
 /** 연결 관리 화면의 STEP 별 기록 수 — 도구 → 단계. */
 export const MCP_TOOL_STEP: Record<McpWriteTool, 1 | 2 | 3> = {
-  add_db: 1, log_contact: 1, update_company: 1, delete_company: 1,
+  add_db: 1, log_contact: 1, update_company: 1, delete_company: 1, update_company_info: 1,
   book_meeting: 2, meeting_result: 2, add_contract: 2, reschedule_meeting: 2,
-  add_payment: 3, add_todo: 3, remove_todo: 3,
+  add_payment: 3, add_todo: 3, remove_todo: 3, save_progress: 3,
 };
