@@ -48,7 +48,7 @@ export function MeetingRow({ meeting, focus, onOpen, late = false }: { meeting: 
           {late && <span className="shrink-0 rounded bg-red-100 px-1.5 text-px-11 font-bold leading-5 text-red-700">결과 대기</span>}
           {meeting.장소 && <span className={`ml-auto min-w-0 max-w-full truncate text-xs ${gone || "text-slate-500"}`}>{meeting.장소}</span>}
         </span>
-        {state === "contract" && meeting.수임비 > 0 && <span className="shrink-0 text-xs font-bold tabular-nums text-green-700">{formatWon(meeting.수임비)}</span>}
+        {state === "contract" && <span className="shrink-0 text-xs font-bold tabular-nums text-green-700">{formatWon(meeting.수임비)}</span>}
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
       </button>
     </div>

@@ -335,6 +335,7 @@ export function useRevertMeeting() {
       if (date) qc.invalidateQueries({ queryKey: dayKey(date) });
       if (weekStart) qc.invalidateQueries({ queryKey: weekKey(weekStart) });
       invalidateMeetingDerived(qc); // 상태별 cascade(계약 행 삭제 등) — 수납·캘린더·대시보드
+      qc.invalidateQueries({ queryKey: ["todos"] }); // 계약과 함께 만든 첫 할 일도 지워진다
       // 되돌리기=미팅 소비 취소 → 발굴 matched 재계산(재선택 가능하게, KPI-④ 대칭).
       qc.invalidateQueries({ queryKey: leadsPickerKey() });
     },

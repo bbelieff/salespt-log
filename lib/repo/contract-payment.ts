@@ -358,6 +358,11 @@ export async function clearRow(
   row: number,
   opts?: { syncDb?: boolean },
 ): Promise<void> {
+  // ADR-0038: 시트 없는 계정은 배치를 읽을 시트도, 지킬 머리줄도 없다 — 읽으려 들면 DB 행을 지우기 전에 멈춘다.
+  if (opts?.syncDb && (await isSheetDetached(spreadsheetId))) {
+    await clearContractRowInDbSync(spreadsheetId, row);
+    return;
+  }
   const { tab, firstDataRow } = await resolveLayout(spreadsheetId);
   if (row < firstDataRow) {
     throw new Error(`[contract-payment] 헤더 행 보호: row ${row} clear 거부`);

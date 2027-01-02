@@ -165,7 +165,8 @@ export function buildStalledWork(contracts: ContractPayment[], todos: Todo[], to
       const last = activity || (isValidISODate(cp.계약일) ? cp.계약일 : null);
       const reasons = [!institution ? "진행기관 없음" : "", !open.length ? "다음 할 일 없음" : ""].filter(Boolean);
       const stalled = last !== null && daysBetween(today, last) >= stallDays;
-      if (!reasons.length) continue;
+      // 남은 할 일이 있으면 그 할 일 줄이 챙긴다 — 진행기관이 비었다고 같은 업체를 한 줄 더 띄우지 않는다(2027-01-02, 이미 있는 계약에도 걸린다).
+      if (!reasons.length || open.length) continue;
       if (stalled) reasons.push(`${stallDays}일 이상 진행 정체`);
       const deferred = isShortWaitSlot(data);
       if (deferred) reasons.push(WAIT_REASON);

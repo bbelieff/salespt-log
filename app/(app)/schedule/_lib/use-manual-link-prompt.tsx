@@ -28,7 +28,7 @@ export function useManualLinkPrompt() {
   const [card, setCard] = useState<(Handoff & { key: number }) | null>(null);
 
   useEffect(() => {
-    if (!card) return;
+    if (!card || (card.first && card.first.state !== "saved")) return; // 첫 할 일을 아직 못 저장했으면 사람이 닫을 때까지 남긴다
     const t = setTimeout(() => setCard(null), HANDOFF_MS);
     return () => clearTimeout(t);
   }, [card]);
@@ -58,6 +58,14 @@ export function useManualLinkPrompt() {
 
   /** 계약 저장이 실무/수납까지 끝났을 때 — 그 행을 열 수 있는 알림 카드. */
   const handoff = (h: Handoff) => setCard({ ...h, key: Date.now() });
+  /** 알림의 「다시 저장」 — 첫 할 일만 다시. 같은 미팅이면 늘 같은 줄이라 둘이 되지 않는다. */
+  const retryFirst = async () => {
+    const first = card?.first;
+    if (!card || !first) return;
+    const mark = (state: "saving" | "saved" | "failed") => setCard((c) => (c?.key === card.key && c.first ? { ...c, first: { ...c.first, state } } : c));
+    mark("saving");
+    await first.save().then(() => mark("saved"), () => mark("failed"));
+  };
 
   const element = (
     <>
@@ -70,7 +78,7 @@ export function useManualLinkPrompt() {
           onLinked={() => open.done({ kind: "linked", row: open.row })}
         />
       )}
-      {card && <ContractHandoff key={card.key} handoff={card} onClose={() => setCard(null)} />}
+      {card && <ContractHandoff key={card.key} handoff={card} onRetryFirst={() => void retryFirst()} onClose={() => setCard(null)} />}
     </>
   );
 

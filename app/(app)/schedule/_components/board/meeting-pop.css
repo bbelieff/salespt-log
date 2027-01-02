@@ -1,0 +1,84 @@
+/* 미팅 창(BoardMeetingPop) 안쪽 — 2026-12-27 belie 승인 목업. week-board.css 뒤에 읽혀 그 높이를 32px 로 맞춘다.
+   값은 목업 그대로, 칸과 단추 높이는 대시보드처럼 32px 고정, 글자와 사이는 화면 배율(--app-px)과 글자 크기 설정(--font-scale)을 따른다. */
+.wb-body { --u: var(--app-px, 1px); --t: calc(var(--app-px, 1px) * var(--font-scale, 1)); --wb-ink: rgb(15 23 42); --wb-h: 32px; }
+.wb-body .wb-form { gap: calc(14 * var(--u)); margin-top: calc(14 * var(--u)); }
+/* 첫 화면 카드가 폰에서 모든 단추를 44px 로 키우는 옛 규칙(dashboard-follow-ups.css:27)을 이 창에서는 푼다. */
+.follow-ups-card .wb-body button { min-height: 0; }
+
+:is(.wb-save, .wb-act):focus-visible { outline: 2px solid rgb(124 58 237); outline-offset: 2px; }
+
+/* 계약 — 수임비·첫 할 일. 한 상자: 위 = 적는 줄, 아래 = 자주 쓰는 단추(옅은 띠) */
+.wb-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(6 * var(--u)); min-width: 0; }
+.wb-f-h { display: flex; align-items: baseline; gap: 6px; font-size: calc(12 * var(--t)); line-height: 1.35; color: rgb(100 116 139); }
+.wb-body .wb-f-h label { display: inline; font-size: calc(13 * var(--t)); font-weight: 700; color: var(--wb-ink); }
+.wb-f-h small { font-size: inherit; }
+.wb-f-h span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.wb-f-box { border: 1px solid rgb(15 23 42 / 0.16); border-radius: 12px; background: rgb(255 255 255); box-shadow: 0 1px 2px rgb(15 23 42 / 0.05); transition: border-color 0.15s, box-shadow 0.15s; }
+.wb-f-box:focus-within { border-color: rgb(124 58 237); box-shadow: 0 0 0 3px rgb(124 58 237 / 0.12); }
+.wb-f-box[data-bad] { border-color: rgb(185 28 28); }
+.wb-f-in { display: flex; align-items: center; gap: 8px; height: var(--wb-h); padding: 0 calc(12 * var(--u)); }
+.wb-f-in > input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: calc(16 * var(--t)); font-weight: 700; color: var(--wb-ink); caret-color: rgb(124 58 237); font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.wb-f-in > input::placeholder { font-size: calc(14 * var(--t)); font-weight: 400; color: rgb(100 116 139); }
+.wb-f-in[data-zero] > input::placeholder { font-size: calc(16 * var(--t)); font-weight: 700; color: var(--wb-ink); }
+.wb-f-in output { flex: none; font-size: calc(13 * var(--t)); font-weight: 600; color: rgb(109 40 217); font-variant-numeric: tabular-nums; }
+.wb-f-q, .wb-f-set { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)); padding: calc(6 * var(--u)) calc(6 * var(--u)); border-top: 1px solid rgb(15 23 42 / 0.08); border-radius: 0 0 11px 11px; background: rgb(124 58 237 / 0.04); }
+.wb-f-q { flex-wrap: nowrap; align-items: flex-start; }
+.wb-f-q > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: calc(12 * var(--u)) calc(6 * var(--u)); }
+.wb-f-set { flex-wrap: nowrap; }
+.wb-body .wb-q { position: relative; flex: none; height: var(--wb-h); min-height: 0; padding: 0 calc(8 * var(--u)); border: 0; border-radius: 8px; background: rgb(255 255 255); box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.12); color: rgb(51 65 85); font: inherit; font-size: calc(13 * var(--t)); font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.wb-q::after, .wb-pen::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+.wb-body .wb-q:hover { box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.5); }
+.wb-body .wb-q:active { background: rgb(124 58 237 / 0.12); }
+.wb-body .wb-q[aria-pressed="true"] { background: rgb(124 58 237); box-shadow: none; color: rgb(255 255 255); }
+.wb-body .wb-q[data-fix] { background: rgb(124 58 237 / 0.1); box-shadow: none; color: rgb(91 33 182); font-weight: 700; }
+.wb-body .wb-pen { position: relative; flex: none; display: grid; place-items: center; width: var(--wb-h); height: var(--wb-h); min-height: 0; margin-left: auto; border: 0; border-radius: 7px; background: transparent; color: rgb(100 116 139); cursor: pointer; }
+.wb-pen::after { left: -6px; right: -6px; }
+.wb-pen:hover { background: rgb(15 23 42 / 0.06); color: rgb(51 65 85); }
+.wb-pen svg { width: 14px; height: 14px; }
+.wb-q:focus-visible, .wb-pen:focus-visible { outline: 2px solid rgb(124 58 237); outline-offset: 2px; }
+.wb-body .wb-f-set label { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: var(--wb-h); padding: 0 calc(8 * var(--u)); border-radius: 8px; background: rgb(255 255 255); box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.35); }
+.wb-f-set label::before { content: ""; position: absolute; inset: -6px 0; }
+.wb-f-set input, .wb-f-set i { position: relative; }
+.wb-f-set[data-text] { flex-wrap: wrap; row-gap: calc(12 * var(--u)); }
+.wb-body .wb-f-set[data-text] label { flex: 1 1 calc(50% - 6 * var(--u)); }
+.wb-f-set input { text-overflow: ellipsis; flex: 1; width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; outline: none; font: inherit; font-size: calc(13 * var(--t)); font-weight: 600; color: var(--wb-ink); font-variant-numeric: tabular-nums; }
+.wb-f-set input::placeholder { font-weight: 400; color: rgb(100 116 139); }
+.wb-body .wb-f-set label:focus-within { box-shadow: inset 0 0 0 2px rgb(124 58 237); }
+.wb-f-set i { font-style: normal; font-size: calc(12 * var(--t)); font-weight: 500; color: rgb(100 116 139); }
+/* 첫 할 일의 날짜 — 상자 안 오른쪽 */
+.wb-body .custom-date-wrapper.wb-f-date { flex: none; width: auto; height: var(--wb-h); min-height: 0; padding: 0 0 0 calc(10 * var(--u)); gap: 4px; border: 0; border-left: 1px solid rgb(15 23 42 / 0.1); border-radius: 0; background: transparent; box-shadow: none; font-size: calc(12 * var(--t)); }
+.wb-body .wb-f-date .custom-date-icon { display: block; flex: none; width: 12px; height: 12px; font-size: 0; background: rgb(100 116 139); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.wb-body .custom-date-wrapper.wb-f-date:focus-within { outline: none; }
+.wb-body .custom-date-wrapper.wb-f-date:focus-visible { outline: 2px solid rgb(124 58 237); outline-offset: 2px; border-radius: 7px; }
+.wb-f-date::after { content: ""; position: absolute; inset: -6px -8px; }
+.wb-f-date { position: relative; }
+.wb-f-date .custom-date-display { font-size: calc(12 * var(--t)); font-weight: 600; color: rgb(51 65 85); white-space: nowrap; }
+.wb-body .wb-memo { width: 100%; height: var(--wb-h); padding: calc(6 * var(--u)) calc(12 * var(--u)); border: 1px solid rgb(15 23 42 / 0.12); border-radius: 12px; background: rgb(255 255 255); resize: none; outline: none; font: inherit; font-size: calc(14 * var(--t)); line-height: 1.35; color: var(--wb-ink); }
+.wb-memo::placeholder { color: rgb(100 116 139); }
+.wb-body .wb-memo:focus, .wb-body .wb-memo:not(:placeholder-shown) { height: 56px; }
+.wb-body .wb-memo:focus { border-color: rgb(124 58 237); box-shadow: 0 0 0 3px rgb(124 58 237 / 0.12); }
+
+/* 창 전체 — 한 줄짜리 칸과 단추는 모두 32px(tokens.md 「입력 줄 32px」). 폰은 보이는 크기 32, 누르는 자리 44. */
+.wb-body :is(.wb-act, .wb-qa button, .wb-date, .wb-presets button), .wb-body .wb-form :is(input, select).wb-in, .wb-body .wb-save { box-sizing: border-box; height: var(--wb-h); min-height: var(--wb-h); }
+.wb-body .wb-form textarea.wb-in { height: 56px; }
+.wb-body .wb-links button, .tz-inline .wb-body .wb-links button { min-height: var(--wb-h); }
+
+@media (max-width: 1023.98px) {
+  .wb-body :is(.wb-act, .wb-qa button) { font-size: calc(13 * var(--t)); }
+  .wb-body :is(.wb-act, .wb-qa button, .wb-save, .wb-links button) { position: relative; }
+  .wb-body :is(.wb-act, .wb-qa button, .wb-save, .wb-links button)::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  .wb-body :is(.wb-qa, .wb-acts) { padding: 4px; }
+  .wb-body .wb-form .wb-in, .wb-body .wb-date { border-radius: 8px; font-size: calc(14 * var(--t)); }
+  .wb-body .wb-save { font-size: calc(14 * var(--t)); }
+  .wb-body .wb-links button, .tz-inline .wb-body .wb-links button { padding: 0 calc(10 * var(--u)); font-size: calc(12 * var(--t)); }
+  .tz-inline .wb-body .wb-links { margin-top: 0; padding-top: 0; border-top: 0; }
+  .tz-inline .wb-body .wb-foot { margin-top: 12px; border-top: 1px solid var(--ui-border); padding-top: 4px; }
+  .wb-body .wb-dsum { margin-top: 12px; }
+  .wb-body .wb-date .custom-date-display { font-size: calc(14 * var(--t)); }
+}
+/* 더보기(•••)도 보이는 크기 32, 폰에서 누르는 자리 44. 적는 칸 안의 「300만 원으로」만 칸보다 작은 24. */
+.wb-body .wb-f-in > .wb-q { height: 24px; border-radius: 7px; }
+@media (max-width: 1023.98px) {
+  .wb-body .wb-more > button { position: relative; width: 32px; height: 32px; }
+  .wb-body .wb-more > button::after { content: ""; position: absolute; inset: -6px; }
+}
