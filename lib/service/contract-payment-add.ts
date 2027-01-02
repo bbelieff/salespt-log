@@ -9,9 +9,10 @@ import {
   readAll,
   updateUserFields,
 } from "@/repo/contract-payment";
+import { contractRowsInDb } from "@/repo/contract-rows-in-db";
 import type { ContractPayment } from "@/types";
 import { manualContractLink } from "@/util/contract-link";
-import { findMeetingsByDateRecord, patchMeetingRecord } from "./meetings-write";
+import { findMeetingsByDateRecord, getMeetingRecord, patchMeetingRecord } from "./meetings-write";
 import { stripRescheduleMark } from "@/util/reschedule-mark";
 import { upsertCompanyInfoArchive } from "@/repo/company-info-archive";
 import { resolveCtx, resolveSheetWithSyncDb } from "./contract-payment";
@@ -24,6 +25,11 @@ import { writeContractMemo } from "./contract-memo-sync";
 export async function addFromContract(
   email: string,
   data: { 계약일: string; 업체명: string; 수임비: number },
+  /**
+   * 출발 미팅을 이미 아는 호출(AI 연결) — 날짜·이름으로 찾지 않는다. 같은 날 같은 이름의 다른 미팅(옮기기 전·취소한 것)에
+   * 붙지 않고, 계약일이 미팅 날짜와 달라도 그 미팅에 이어진다.
+   */
+  meetingId?: string,
 ): Promise<{ row: number }> {
   const { spreadsheetId, syncDb, ctx } = await resolveSheetWithSyncDb(email);
   // 출발 미팅 lookup — 이월 깃발 상속(§3) + 06 스냅샷 양쪽에 사용.
@@ -34,10 +40,11 @@ export async function addFromContract(
   const 업체명 = stripRescheduleMark(data.업체명);
   let m;
   try {
-    const meetings = await findMeetingsByDateRecord(ctx, data.계약일, "meeting");
-    m =
-      meetings.find((x) => x.업체명.trim() === data.업체명.trim()) ??
-      meetings.find((x) => stripRescheduleMark(x.업체명) === 업체명);
+    const meetings = meetingId ? [] : await findMeetingsByDateRecord(ctx, data.계약일, "meeting");
+    m = meetingId
+      ? ((await getMeetingRecord(ctx, meetingId)) ?? undefined)
+      : (meetings.find((x) => x.업체명.trim() === data.업체명.trim()) ??
+        meetings.find((x) => stripRescheduleMark(x.업체명) === 업체명));
   } catch {
     m = undefined;
   }
@@ -58,7 +65,7 @@ export async function addFromContract(
   // 새 행을 또 append 하지 않도록 (계약일+업체명) 으로 기존 행을 먼저 찾는다.
   const result = await appendFromContract(
     spreadsheetId,
-    { ...data, 업체명, meetingId: m?.id },
+    { ...data, 업체명, meetingId: meetingId ?? m?.id },
     carryover,
     undefined,
     true,
@@ -140,10 +147,12 @@ async function findPriorContractRetry(
   spreadsheetId: string,
   cp: { 계약일: string; 업체명: string; 수임비: number },
 ): Promise<number | null> {
-  const rows = await readAll(spreadsheetId);
+  // 지웠지만 시트 비우기가 아직 안 끝난 줄은 재시도가 아니다 — 거기에 저장하면 새 계약이 지운 줄에 묻힌다.
+  const [rows, { cleared }] = await Promise.all([readAll(spreadsheetId), contractRowsInDb(spreadsheetId)]);
   const name = cp.업체명.trim();
   const found = rows.find(
     (r) =>
+      !(r.row && cleared.has(r.row)) &&
       r.구분 === "이월" &&
       (r.이월원본행id ?? "").startsWith("prior:") &&
       r.계약일 === cp.계약일 &&

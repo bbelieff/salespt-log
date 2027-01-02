@@ -24,7 +24,7 @@ const rows=names.map((n,i)=>{const done=i>=7;const s=done?slot({진행기관:'�
   수납1:s,수납2:!done&&i%2?slot({진행기관:'신용보증재단',진행상품:'특례자금',진행률:'20%'}):slot(),수납3:!done&&i%3===0?slot({진행기관:'중진공',진행상품:'혁신성장',진행률:'0%'}):slot(),로드맵메모:'',계약비고:'',해지일:'',해지사유:'',반환액:0,해지숨김:false,...(i===0?{추가진행:[slot({진행기관:'기술보증기금',진행상품:'보증',진행률:'60%'})]}:{})};});
 const ref=r=>`${r.계약일}|${r.업체명}`;
 const grants={unavailable:false,announcements:{g1:{id:'g1',title:'가상 소상공인 정책자금 공고',agency:'가상기관',regionText:'전국',maxAmount:'7천만원',deadlineText:'11/30',deadlineDate:'2026-11-30',link:'',lastSeen:'2026-10-30'}},companies:Object.fromEntries(rows.map(r=>[ref(r),{hasInfo:true,noRegion:false,matches:r.row%2?[{id:'g1',verdict:'match',reasons:['지역 전국'],urgent:false}]:[]}]))};
-const ci={소재지:'경북 청도군 가상로 1',업태:'제조업',업종:'제조업',대표자:'김가상',개업일:'2016.10.10'};
+const ci={소재지:'경북 청도군 가상로 1',업태:'제조업',업종:'제조업',대표자:'김가상',개업일:'2016.10.10',사업자구분:'법인',매출기준연도:'2026',금년도매출:'12,345.6',매출Y1상:'1,750',매출Y1하:'1,750.5',과년도매출:'3,500',과년도매출Y2:'12,900.5',영업이익:'1,234.5'};
 const day=n=>new Date(Date.now()+9*3600e3+n*864e5).toISOString().slice(0,10);
 const todo=(id,slot,inst,due,done=false)=>({id,contractRef:ref(rows[0]),institutionRef:inst,업체명:rows[0].업체명,type:'기타',제목:'가상 할 일 '+id,예정일자:due,예정시각:'',장소:'',상세:'',showOnCalendar:false,완료여부:done,생성시각:'',분류:'',기록종류:'todo',slot,result:'',prevId:''});
 // 업체 1곳(가나식당): 진행1 오늘 · 진행2 3일 지남 · 진행3 5일 뒤 · 진행4 완료만(배지 없음)

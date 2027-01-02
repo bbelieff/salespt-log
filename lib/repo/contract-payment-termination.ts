@@ -1,7 +1,7 @@
 /** Layer: repo — 02 계약해지 필드(AL~AO) 쓰기 (contract-termination).
  *  contract-payment.ts 500줄 캡으로 분리. 읽기(rowToCP)·clear 는 본체가 담당. */
 import { ensureGridColumns, sheetsClient } from "./sheets-client";
-import { resolveLayout, tabRef } from "./contract-payment";
+import { firstContractRow, resolveLayout, tabRef } from "./contract-payment";
 import { type ContractWriteOpts, persistContractRow } from "./db/contracts-clear";
 import { queueContractRowSync } from "./contract-sheet-sync";
 
@@ -23,8 +23,7 @@ export async function writeTermination(
   t: TerminationWrite,
   opts?: ContractWriteOpts,
 ): Promise<void> {
-  const { tab, firstDataRow } = await resolveLayout(spreadsheetId);
-  if (row < firstDataRow) {
+  if (row < (await firstContractRow(spreadsheetId))) {
     throw new Error(`[contract-termination] 헤더 행 보호: row ${row} 거부`);
   }
   const payload = { 해지일: t.해지일, 해지사유: t.해지사유, 반환액: t.반환액, 해지숨김: t.해지숨김 };
@@ -33,6 +32,7 @@ export async function writeTermination(
     queueContractRowSync(spreadsheetId, row);
     return;
   }
+  const { tab } = await resolveLayout(spreadsheetId);
   await ensureGridColumns(spreadsheetId, tab, 41); // AO = 41열
   await sheetsClient().spreadsheets.values.update({
     spreadsheetId,

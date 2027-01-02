@@ -28,3 +28,24 @@ export async function readRowsUpdatedAt(
   }
   return out;
 }
+
+/**
+ * DB 목록 줄의 업체정보가 지금 내용이 된 시각(ISO) — 컨택만 고친 저장은 세지 않는다(저장할 때마다 남는 db_sheet_history 에서 찾는다).
+ * 기록이 없으면 줄의 마지막 저장 시각, 줄이 없으면 null.
+ */
+export async function readDbSheetLeadInfoAt(spreadsheetId: string, leadId: string): Promise<string | null> {
+  if (!dbEnabled()) return null;
+  const res = await getDbPool().query(
+    `select coalesce((
+       select min(h.recorded_at) from db_sheet_history h
+       where h.spreadsheet_id = l.spreadsheet_id and h.lead_id = l.id and h.revision > coalesce((
+         select max(p.revision) from db_sheet_history p
+         where p.spreadsheet_id = l.spreadsheet_id and p.lead_id = l.id
+           and p.data->'contact'->'ci' is distinct from l.data->'contact'->'ci'), 0)
+     ), l.updated_at) as at
+     from db_sheet_leads l where l.spreadsheet_id = $1 and l.id = $2`,
+    [spreadsheetId, leadId],
+  );
+  const at = (res.rows[0] as { at?: Date | string } | undefined)?.at;
+  return at ? new Date(at).toISOString() : null;
+}

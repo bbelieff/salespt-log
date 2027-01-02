@@ -122,6 +122,8 @@ export interface LinkInput {
   업체명: string;
   수임비: number;
   업체정보: unknown;
+  /** 계약일을 그대로 둔다 — 계약일을 따로 받은 호출(AI 연결). 비우면 화면처럼 미팅 날짜가 계약일이 된다. */
+  keepDate?: boolean;
 }
 
 /** 연결 실행. 02 행 → 미팅 → 06 업체정보 → 할일 순. 02·미팅 실패는 throw, 06·할일 실패는 failures 로 알린다. */
@@ -137,7 +139,7 @@ export async function linkMeetingToContract(email: string, input: LinkInput): Pr
   if (!meeting.미팅날짜) throw new ContractLinkError("미팅 날짜가 없는 미팅은 연결할 수 없어요.");
   const 수임비 = Math.max(0, Math.round(input.수임비));
   const 업체정보 = CompanyInfoSchema.parse(input.업체정보 ?? {});
-  const 계약일 = meeting.미팅날짜;
+  const 계약일 = input.keepDate ? cp.계약일 : meeting.미팅날짜;
   const failures: string[] = [];
 
   await relinkContractRow(

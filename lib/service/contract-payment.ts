@@ -28,6 +28,7 @@ import {
 import type { CompanyInfo, ContractPayment } from "@/types";
 import {
   findMeetingsByDateRecord,
+  getMeetingRecord,
   patchMeetingRecord,
   type MeetingCtx,
 } from "./meetings-write";
@@ -204,7 +205,8 @@ export { addFromContract, addPriorContract, addStandaloneContract } from "./cont
  */
 export async function loadCompanyInfoByContract(
   email: string,
-  data: { 계약일: string; 업체명: string },
+  /** meetingId = 이어진 미팅을 아는 호출(AI 연결) — 04 fallback 을 날짜·이름 대신 그 미팅에서 읽는다. */
+  data: { 계약일: string; 업체명: string; meetingId?: string },
 ): Promise<CompanyInfo | null> {
   const user = await findUserByEmail(email);
   if (!user) throw new Error(`[contract-payment] 등록되지 않은 사용자: ${email}`);
@@ -222,12 +224,10 @@ export async function loadCompanyInfoByContract(
   const archived = await readCompanyInfoArchiveRow(spreadsheetId, data.계약일, data.업체명);
   if (hasCompanyInfo(archived)) return archived;
   try {
-    const meetings = await findMeetingsByDateRecord(
-      { spreadsheetId, cohort: sourceCohort(user), email },
-      data.계약일,
-      "meeting",
-    );
-    const m = meetings.find((x) => x.업체명.trim() === data.업체명.trim());
+    const ctx = { spreadsheetId, cohort: sourceCohort(user), email };
+    const m = data.meetingId
+      ? await getMeetingRecord(ctx, data.meetingId)
+      : (await findMeetingsByDateRecord(ctx, data.계약일, "meeting")).find((x) => x.업체명.trim() === data.업체명.trim());
     if (m?.업체정보 && hasCompanyInfo(m.업체정보)) return m.업체정보;
   } catch (e) {
     console.warn(

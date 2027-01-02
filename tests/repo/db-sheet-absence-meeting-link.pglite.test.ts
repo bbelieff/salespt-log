@@ -12,6 +12,7 @@ vi.mock("@/util/week", async (original) => ({ ...(await original<typeof import("
 async function query(sql: string, params: unknown[] = []) { const r = await fixture.db!.query(sql, params); return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length }; }
 import {
   listDbSheet, saveDbSheetLead, saveDbSheetContact, scheduleDbSheetContact, addDbSheetAbsence, removeDbSheetAbsence, setDbSheetManualStage,
+  setDbSheetFirstDate, changeDbSheetRecording, changeDbSheetInflow, deleteDbSheetLead, restoreDbSheetTrash,
   listDbSheetMeetingCandidates, linkDbSheetMeeting, unlinkDbSheetMeeting, DbSheetConflict, DbSheetOperationBlocked,
 } from "@/repo/db/db-sheet";
 import { dueReminders } from "@/service/push-reminders";
@@ -30,6 +31,7 @@ beforeAll(async () => {
   fixture.db = new PGlite();
   await fixture.db.exec(`create table sheet_rows(cohort text,email text,spreadsheet_id text,tab text,row_key text,payload jsonb,mirror_pending boolean default false,updated_at timestamptz default now(),unique(spreadsheet_id,tab,row_key));`);
   await fixture.db.exec(readFileSync("lib/repo/db/migrations/0008_db_sheet.sql", "utf8"));
+  await fixture.db.exec(readFileSync("lib/repo/db/migrations/0014_call_records.sql", "utf8")); // 되돌리기가 통화 정리도 함께 살린다(#1570)
 }, 60000);
 afterAll(async () => { await fixture.db?.close(); });
 
@@ -212,6 +214,53 @@ describe("따로 잡은 미팅 연결", () => {
     kept = (await saveDbSheetContact(ctx, kept.id, { date: "2027-05-03", result: "단순거절", note: "" }, kept.revision)).lead;
     kept = (await linkDbSheetMeeting(ctx, kept.id, await step2Meeting("합성거절연결"), kept.revision)).lead;
     expect((await get(kept.id)).result).toBe("단순거절");
+  });
+  // 저장 답이 저장값(미컨택)을 그대로 주면 화면이 새로고침 전까지 「미컨택」으로 되돌아간다(2026-12-27).
+  describe("연결된 업체를 고친 답 = 새로고침한 목록, 저장값은 그대로", () => {
+    type Lead = Awaited<ReturnType<typeof get>>;
+    const seen = ({ result, stage, contact, effectiveMeetingId, meetingLineageIds }: Lead) => ({ result, stage, contact, effectiveMeetingId, meetingLineageIds });
+    const stored = async (id: string) => ((await query("select data->>'result' as result from db_sheet_leads where spreadsheet_id=$1 and id=$2", [ctx.spreadsheetId, id])).rows[0] as { result: string }).result;
+    const day = "2027-05-02";
+    const edits: [string, (lead: Lead) => Promise<{ lead: Lead }>, boolean?][] = [
+      ["칸 고치기", lead => saveDbSheetLead(ctx, DbSheetLeadInput.parse({ ...lead, memo: "합성 메모" }), lead.revision)],
+      ["칸 고치기 + 다음 연락일", lead => saveDbSheetLead(ctx, DbSheetLeadInput.parse({ ...lead, next: "2027-05-20" }), lead.revision, true)],
+      ["다음 연락일", lead => scheduleDbSheetContact(ctx, lead.id, "2027-05-20", lead.revision)],
+      ["최초상담일", lead => setDbSheetFirstDate(ctx, lead.id, day, lead.revision)],
+      ["부재 더하기", lead => addDbSheetAbsence(ctx, lead.id, { date: day, hour: 11 }, lead.revision)],
+      ["부재 빼기", lead => removeDbSheetAbsence(ctx, lead.id, { date: day, hour: 10 }, lead.revision)],
+      ["결과를 미컨택으로", lead => saveDbSheetContact(ctx, lead.id, { date: day, result: "미컨택", note: "" }, lead.revision)],
+      ["기록 설정", lead => changeDbSheetRecording(ctx, lead.id, lead.revision, { inflow: true, activities: false })],
+      ["유입 반영", lead => changeDbSheetInflow(ctx, lead.id, lead.revision, false), true],
+    ];
+    it.each(edits)("%s", async (name, edit, movesInflow) => {
+      const company = "합성답 " + name;
+      let lead = await fresh(company);
+      lead = (await addDbSheetAbsence(ctx, lead.id, { date: day, hour: 10 }, lead.revision)).lead;
+      await linkDbSheetMeeting(ctx, lead.id, await step2Meeting(company, { 상태: "계약" }), lead.revision);
+      lead = await get(lead.id);
+      expect(lead).toMatchObject({ result: "컨택진행", stage: "계약" });
+      const before = await salesSnapshot();
+      const answer = (await edit(lead)).lead;
+      const reloaded = await get(lead.id);
+      expect(seen(answer)).toEqual(seen(reloaded));
+      expect(answer).toMatchObject({ result: "컨택진행", stage: "계약", revision: reloaded.revision });
+      expect(await stored(lead.id)).toBe("미컨택");
+      if (!movesInflow) expect(await salesSnapshot()).toBe(before);
+      // 화면은 받은 답을 그대로 다음 저장에 쓴다 — 일정이 빈 답이면 「일정·계약에서 수정해 주세요」로 막힌다.
+      const again = (await saveDbSheetLead(ctx, DbSheetLeadInput.parse(answer), answer.revision)).lead;
+      const back = (await unlinkDbSheetMeeting(ctx, lead.id, again.revision)).lead;
+      expect(back.result).toBe("미컨택");
+      expect((await get(lead.id)).result).toBe("미컨택");
+    });
+    it("미팅을 지운 업체를 휴지통에서 되돌리기", async () => {
+      let lead = await fresh("합성답 되돌리기");
+      const mid = await step2Meeting("합성답 되돌리기");
+      lead = (await linkDbSheetMeeting(ctx, lead.id, mid, lead.revision)).lead;
+      await query("update sheet_rows set payload=payload||'{\"_cleared\":true}'::jsonb where spreadsheet_id=$1 and tab='meetings' and row_key=$2", [ctx.spreadsheetId, mid]);
+      await deleteDbSheetLead(ctx, lead.id, lead.revision);
+      const [answer] = await restoreDbSheetTrash(ctx, [lead.id]);
+      expect(seen(answer!.lead)).toEqual(seen(await get(lead.id)));
+    });
   });
   it("refuses to link a meeting already linked elsewhere, or to unlink a meeting registered from the DB sheet", async () => {
     const mid = await step2Meeting("합성중복상사");
