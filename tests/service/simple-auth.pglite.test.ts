@@ -82,9 +82,10 @@ const other = { email: "b@example.test", spreadsheetId: "sheet-b" };
 const input = { mode: "simple", owner: "김가상", birth: "19780312", phone: "010-0000-1234", telecom: "", method: "카카오톡", docs: ["biz", "vat"] };
 const wait = async (until: () => Promise<boolean>) => { for (let i = 0; i < 100; i++) { if (await until()) return; await new Promise((r) => setTimeout(r, 30)); } throw new Error("timeout"); };
 
+const ASKED = new Date("2026-11-09T03:00:00Z"); // 가짜 서류의 발급일 — 해가 바뀌어도 「전년도」는 2025
 let db: PGlite;
 beforeAll(async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-09T03:00:00Z") }); // 가짜 서류의 발급일 — 해가 바뀌어도 「전년도」는 2025
+  vi.useFakeTimers({ toFake: ["Date"], now: ASKED });
   db = new PGlite();
   const sql = readFileSync("lib/repo/db/migrations/0018_simple_auth.sql", "utf8");
   await db.exec(sql); await db.exec(sql);
@@ -194,6 +195,10 @@ describe("간편인증 보내기 → 승인 확인 → 결과", () => {
     ]);
     const file = await originalOf(who, req.id, "214-88-77123", "taxinv");
     expect(file.fileName).toBe("가상정밀 전자세금계산서 2025년.xlsx");
+    // 90일 보관이라 해가 바뀐 뒤에도 받는다 — 이름은 받는 날이 아니라 조회한 해의 전년도.
+    vi.setSystemTime(new Date("2027-01-02T03:00:00Z"));
+    const later = await originalOf(who, req.id, "214-88-77123", "taxinv").finally(() => vi.setSystemTime(ASKED));
+    expect(later.fileName).toBe(file.fileName);
     expect(file.type).toContain("spreadsheetml");
     const wb = XLSX.read(file.pdf);
     expect(wb.SheetNames).toEqual(["거래처 합계(TOP3)", "매출", "매입"]);
@@ -234,16 +239,16 @@ describe("간편인증 보내기 → 승인 확인 → 결과", () => {
     expect(h.calls.find((c) => c.path.endsWith("tax-cert-all"))!.params).toMatchObject({ isAddrViewYn: "0" });
   });
 
-  it("업체정보 반영: 받은 서류에 있는 칸만 DB 업체정보에 합치고 반영 표시", async () => {
+  it("업체정보 반영: 받은 서류에 있는 칸(+연도별 매출)만 DB 업체정보에 합치고 반영 표시", async () => {
     const req = await startAndApprove();
     h.approved = true;
     await actSimpleAuth(who, req.id, { action: "confirm" });
     await wait(async () => (await listSimpleAuth(who))[0]!.status === "done");
     expect((await currentCompanyInfo(who, req.id, "214-88-77123")).readOnly).toBe(false);
-    const { request } = await actSimpleAuth(who, req.id, { action: "apply", bizNo: "214-88-77123", patch: { 업태: "제조업", 신용점수: "999" } });
+    const { request } = await actSimpleAuth(who, req.id, { action: "apply", bizNo: "214-88-77123", patch: { 업태: "제조업", 금년도매출: "500", 신용점수: "999" } });
     const saved = h.saved.at(-1)!;
     expect(saved).toMatchObject({ action: "save", revision: 3 });
-    expect(saved.lead.contact!.ci).toMatchObject({ 업태: "제조업" });
+    expect(saved.lead.contact!.ci).toMatchObject({ 업태: "제조업", 금년도매출: "500" }); // 업체 기준 연도에 맞춰 옮긴 칸
     expect(saved.lead.contact!.ci.신용점수).toBe("");
     expect(request!.businesses[0]!.applied).toBe(true);
   });

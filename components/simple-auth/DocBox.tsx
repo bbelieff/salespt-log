@@ -10,6 +10,7 @@ import { companyInfoFieldList } from "@/components/company-info-defs";
 import { buildDiffRows, selectedPatch, withBaseYear, type FileProposal } from "@/lib/document-ocr/diff";
 import type { CompanyInfoKey } from "@/lib/document-ocr/types";
 import type { CompanyInfo } from "@/types";
+import { parseBaseYear, SALES_YEAR_KEYS } from "@/util/company-sales";
 import { docLabel, type AuthRequest, type Biz } from "./view";
 
 const BTN2 = "inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:text-slate-400";
@@ -74,7 +75,8 @@ export default function DocBox({ req, biz, busy, onLink, onApply }: Props) {
   const [applying, setApplying] = useState(false);
   const [current, setCurrent] = useState<{ ci: CompanyInfo; readOnly: boolean } | null>(null);
   const [loadError, setLoadError] = useState("");
-  const baseYear = new Date(Date.now() + 9 * 3_600_000).getUTCFullYear();
+  // 매출 칸 이름의 해 — 업체에 저장된 기준 연도, 없으면 조회한 해(반영할 때 함께 저장).
+  const baseYear = parseBaseYear(current?.ci.매출기준연도) ?? req.baseYear;
   const { order, labelOf } = useMemo(() => {
     const fields = companyInfoFieldList(baseYear);
     const label = new Map<string, string>(fields.map(([k, l]) => [String(k), l]));
@@ -93,12 +95,20 @@ export default function DocBox({ req, biz, busy, onLink, onApply }: Props) {
 
   const rows = useMemo(() => {
     if (!current) return [];
+    // 매출 칸은 조회한 해를 기준으로 골라져 있다 — 업체의 기준 연도에서 같은 해인 칸으로 옮기고, 칸이 없는 해는 뺀다.
+    const keyOf = (key: string) => {
+      const i = SALES_YEAR_KEYS.findIndex((k) => k === key);
+      return (i < 0 ? key : SALES_YEAR_KEYS[i + baseYear - req.baseYear]) as CompanyInfoKey | undefined;
+    };
     const proposals: FileProposal[] = biz.results.filter((r) => r.ok && r.fields.length).map((r) => ({
       fileName: docLabel(r.key),
-      fields: r.fields.map((f) => ({ key: f.key as CompanyInfoKey, value: f.value, confidence: f.confidence, warnings: [], ...(f.sourceWon !== undefined ? { sourceWon: f.sourceWon } : {}) })),
+      fields: r.fields.flatMap((f) => {
+        const key = keyOf(f.key);
+        return key ? [{ key, value: f.value, confidence: f.confidence, warnings: [], ...(f.sourceWon !== undefined ? { sourceWon: f.sourceWon } : {}) }] : [];
+      }),
     }));
     return buildDiffRows(current.ci, proposals, order);
-  }, [current, biz.results, order]);
+  }, [current, biz.results, order, baseYear, req.baseYear]);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [choice, setChoice] = useState<Record<string, number>>({});
   useEffect(() => { setChecked(Object.fromEntries(rows.map((r) => [r.key, r.defaultChecked]))); setChoice({}); }, [rows]);

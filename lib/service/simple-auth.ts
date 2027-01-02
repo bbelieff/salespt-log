@@ -30,6 +30,7 @@ import { PARSERS, asList, originalPdf, type DocParts } from "./simple-auth-parse
 import { taxInvWorkbook, toInvoices, type TaxInvPage } from "./simple-auth-taxinv";
 import { baseYear, buildCalls, kstMidnight, kstToday, type Call, type Obj } from "./simple-auth-calls";
 import { digitsOnly, formatBizNo } from "@/lib/document-ocr/bizno";
+import { SALES_YEAR_KEYS } from "@/util/company-sales";
 
 export class SimpleAuthError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -462,7 +463,8 @@ async function applyBusiness(who: SimpleAuthWho, r: SimpleAuthRequest, bizNo: st
   const row = (await loadDbSheet(ctx)).find((x) => x.id === dbId);
   if (!row) throw new SimpleAuthError("연결한 DB를 찾지 못했어요.", 404);
   if (row.meetingId) throw new SimpleAuthError("미팅에 연결된 DB예요. 업체정보는 미팅 화면에서 고쳐 주세요.", 409);
-  const allowed = new Set([...b.results.flatMap((x) => x.fields.map((f) => f.key)), "매출기준연도"]);
+  // 매출은 업체의 기준 연도에 맞춰 다른 연도 칸으로 옮겨질 수 있다.
+  const allowed = new Set<string>([...b.results.flatMap((x) => x.fields.map((f) => f.key)), "매출기준연도", ...SALES_YEAR_KEYS]);
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.has(k)));
   const lead = DbSheetLeadInput.parse({ ...row, contact: { ...row.contact, ci: { ...row.contact.ci, ...clean } } });
   await executeDbSheet(ctx, { action: "save", lead, revision: row.revision });
@@ -476,7 +478,8 @@ export async function originalOf(who: SimpleAuthWho, id: string, bizNo: string, 
   const pdf = (await store.readSimpleAuthOriginal(who.spreadsheetId, id, bizNo, doc)) ?? (await store.readSimpleAuthOriginal(who.spreadsheetId, id, "", doc));
   if (!pdf) throw new SimpleAuthError("원문이 없어요.", 404);
   const label = doc.startsWith("fs-") ? `${simpleAuthDocLabel("fs")} ${doc.slice(3)}` : simpleAuthDocLabel(doc as SimpleAuthDocKey);
-  if (doc === "taxinv") return { pdf: Buffer.from(pdf, "base64"), fileName: `${b.name} 전자세금계산서 ${baseYear() - 1}년.xlsx`, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+  // 90일 보관이라 해가 바뀐 뒤에도 받는다 — 담긴 것은 조회한 해의 전년도다.
+  if (doc === "taxinv") return { pdf: Buffer.from(pdf, "base64"), fileName: `${b.name} 전자세금계산서 ${baseYear(Date.parse(r.sentAt)) - 1}년.xlsx`, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
   return { pdf: Buffer.from(pdf, "base64"), fileName: `${b.name} ${label}.pdf`, type: "application/pdf" };
 }
 
