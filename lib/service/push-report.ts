@@ -6,6 +6,7 @@
 import type { FollowUpItem, FollowUpSummary } from "@/lib/analytics/dashboard-follow-ups";
 import type { Meeting } from "@/types";
 import type { DailyReport, ReportItem, ReportSection, ReportSlot } from "@/types/push-report";
+import { pushAction } from "./push-messages";
 import { addDaysISO } from "./push-schedule";
 
 const fact = (it: FollowUpItem, label: string) => it.facts.find(f => f.label === label)?.value ?? "";
@@ -14,9 +15,9 @@ const isTodo = (it: FollowUpItem) => it.key.startsWith("todo:");
 
 function contactItem(it: FollowUpItem): ReportItem {
   const result = it.kind === "initial" ? "미컨택" : fact(it, "연락 결과") || "다시 연락";
-  return { key: it.key, label: it.company, detail: it.action, badge: it.badge, href: it.href, tag: result };
+  return { key: it.key, label: it.company, detail: pushAction(it), badge: it.badge, href: it.href, tag: result };
 }
-const plainItem = (it: FollowUpItem): ReportItem => ({ key: it.key, label: it.company, detail: it.action || it.detail, badge: it.badge, href: it.href,
+const plainItem = (it: FollowUpItem): ReportItem => ({ key: it.key, label: it.company, detail: pushAction(it) || it.detail, badge: it.badge, href: it.href,
   ...((it.overdueDays ?? 0) > 0 ? { overdueDays: it.overdueDays ?? 0 } : {}) });
 function meetingItem(m: Meeting): ReportItem {
   const company = m.업체명.replace(/^\(변경\)\s*/, "");

@@ -71,13 +71,14 @@ const store = ({ method, url, body }: Sent) => {
 };
 const read = (url: string): unknown => {
   const all = live();
+  const followedUpIds = all.flatMap((m) => m.previousMeetingId ?? []);
   if (url.startsWith("/api/meetings/month/")) {
     const dates = [...new Set(all.map((m) => m.미팅날짜))];
-    return { yyyyMM: "2026-12", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByTodoDate: [] };
+    return { yyyyMM: "2026-12", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByTodoDate: [], followedUpIds };
   }
   if (url.startsWith("/api/meetings/week/")) {
     const dates = Array.from({ length: 7 }, (_, i) => fmtISO(addDays(parseISO(url.slice(-10)), i)));
-    return { courseStart: "2026-10-02", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByReservationDate: [] };
+    return { courseStart: "2026-10-02", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByReservationDate: [], followedUpIds };
   }
   if (url.startsWith("/api/meetings/follow-ups")) return { meetings: all };
   if (url === "/api/contract-payment") return { rows: [] };

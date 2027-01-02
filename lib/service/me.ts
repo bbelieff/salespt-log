@@ -18,7 +18,7 @@ import {
   findArchivedRowByEmail,
   resolveOwnArenaSheetId,
 } from "@/repo/users-arena";
-import { isDbReadPilot, sourceCohort } from "@/service/daily-source";
+import { isDbReadPilot, sourceCohort, usesDbStorage } from "@/service/daily-source";
 import { dbEnabled } from "@/repo/db/client";
 import { profileStatsFromDb } from "./profile-stats-db";
 import { readBundle } from "./profile-bundle-cache";
@@ -61,6 +61,8 @@ export interface MeProfile {
   captainOf?: string;
   /** 상시형 조직 관리자가 영업 없이 관리만 하는가(users.org_manage_only, ADR-0046) — 사이드탭을 조직 관리만 남긴다. */
   orgManageOnly?: boolean;
+  /** 미팅 결과와 함께 다음 할 일을 저장할 수 있나 — DB 를 쓰는 기수만(시트에는 그 칸이 없다). */
+  nextStep?: boolean;
   /** 이전 기수(archived) 일지 — "이전 N기 일지 보기(읽기전용)" 링크 (carryover §1). */
   archivedCohort?: string;
   archivedSpreadsheetId?: string;
@@ -450,5 +452,6 @@ export async function loadMe(
     archivedCohort: archived?.cohort,
     archivedSpreadsheetId: archived?.spreadsheetId,
     ownArenaSheetId,
+    ...(usesDbStorage(user) ? { nextStep: true } : {}),
   };
 }

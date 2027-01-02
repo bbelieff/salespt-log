@@ -57,6 +57,9 @@ export function useGuardedNav() {
 export function useSaveAllDirty() {
   return useContext(Ctx).saveAll;
 }
+/** 아직 저장할 수 없는 글(고를 것이 남음) — save 가 던지면 확인 창이 「저장 실패」 대신 이 글을 보인다. */
+export class NotReadyError extends Error {}
+
 /**
  * dirty 일 때 {save,discard,label} 등록, 아니면 해제 — 화면별 등록 보일러플레이트(ref+effect) 제거.
  * save/discard 는 최신 클로저를 ref 로 잡아 stale 없이 호출(레지스트리에 박제돼도 안전).
@@ -199,9 +202,13 @@ export default function DirtyProvider({ children }: { children: React.ReactNode 
   // 병렬 저장(BBE-243) — 순차 for-await 는 항목 수만큼 대기시간이 누적되고, 항목마다
   // Sheets 429 재시도 백오프(sheets-client.ts, 최대 ~15s)가 쌓이면 "튕김"(긴 정지)으로
   // 느껴진다. 항목은 서로 다른 dirty 등록자라 독립적 — 병렬 실행이 안전하다.
-  const saveAll = useCallback((): Promise<number> => saveAllParallel(
-    [...ref.current.values()].map((e) => () => Promise.resolve(e.save())),
-  ), []);
+  const notReady = useRef("");
+  const saveAll = useCallback((): Promise<number> => {
+    notReady.current = "";
+    return saveAllParallel([...ref.current.values()].map((e) => async () => {
+      try { await e.save(); } catch (err) { if (err instanceof NotReadyError) notReady.current = err.message; throw err; }
+    }));
+  }, []);
 
   // 브라우저 닫기·새로고침 — dirty 일 때만. labels 길이로 의존(레지스트리 변경마다 갱신).
   useEffect(() => {
@@ -220,7 +227,7 @@ export default function DirtyProvider({ children }: { children: React.ReactNode 
     const fail = await saveAll();
     setSaving(false);
     if (fail > 0) {
-      setFailMsg(`${fail}건 저장 실패 — 다시 시도해주세요`);
+      setFailMsg(notReady.current || `${fail}건 저장 실패 — 다시 시도해주세요`);
       return; // 이동 취소(머무름)
     }
     const a = pending;

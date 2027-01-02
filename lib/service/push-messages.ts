@@ -2,7 +2,7 @@
  * Pure push copy (plan §3-1·§3-3). One notification names the single most pressing item
  * plus the total, in the order `followUpHeadline()` uses. Nothing here scolds or compares.
  */
-import { TODAY_MEETING_REASON, meetingResultDue, type FollowUpItem, type FollowUpSummary } from "@/lib/analytics/dashboard-follow-ups";
+import { isNextStepItem, TODAY_MEETING_REASON, meetingResultDue, type FollowUpItem, type FollowUpSummary } from "@/lib/analytics/dashboard-follow-ups";
 import type { Meeting } from "@/types";
 import type { PushContentKind, PushPreferences } from "@/types/push";
 import { addDaysISO, type DispatchSlot } from "./push-schedule";
@@ -17,6 +17,8 @@ export function contentKindOf(item: FollowUpItem): FollowUpContentKind {
   return item.kind === "upcoming" ? "today" : item.kind;
 }
 
+/** 미팅 뒤에 다시 뜬 줄은 알림에서 모두 「다시 연락하기」 — 「답 듣기 하기로 하셨어요」처럼 어긋나지 않게. */
+export const pushAction = (it: FollowUpItem) => (isNextStepItem(it) ? "다시 연락하기" : it.action);
 /** 당일·아직 끝나지 않은 미팅 — 결과를 묻지 않고 오늘 미팅이 있다고만 알린다. */
 const isTodayMeeting = (it: FollowUpItem) => it.reasons.includes(TODAY_MEETING_REASON);
 const clip = (s: string, n = 24) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -25,7 +27,7 @@ type Copy = (it: FollowUpItem, n: number) => string;
 /** [shown company, hidden company] per variant. */
 const MORNING: Record<FollowUpContentKind, Array<[Copy, Copy]>> = {
   overdue: [
-    [it => `${clip(it.title)} 「${clip(it.action, 16)}」 하기로 한 건 연락해 보셨어요?`, (_, n) => `밀린 약속 ${n}건이 있어요. 하나만 먼저 정리해 볼까요?`],
+    [it => `${clip(it.title)} 「${clip(pushAction(it), 16)}」 하기로 한 건 연락해 보셨어요?`, (_, n) => `밀린 약속 ${n}건이 있어요. 하나만 먼저 정리해 볼까요?`],
     [it => `${clip(it.title)} 약속이 기한을 지났어요. 오늘 하나만 챙겨 볼까요?`, (_, n) => `기한이 지난 약속이 ${n}건 있어요. 오늘 하나만 챙겨 볼까요?`],
   ],
   meeting: [
@@ -35,8 +37,8 @@ const MORNING: Record<FollowUpContentKind, Array<[Copy, Copy]>> = {
       (it, n) => isTodayMeeting(it) ? "오늘 미팅이 있어요. 잘 다녀오세요." : `결과를 기다리는 미팅이 ${n}건 있어요.`],
   ],
   today: [
-    [it => `오늘 ${clip(it.title)} 「${clip(it.action, 16)}」 하기로 하셨어요.`, (_, n) => `오늘 하기로 한 일이 ${n}건 있어요.`],
-    [it => `오늘 할 일: ${clip(it.title)} 「${clip(it.action, 16)}」`, (_, n) => `오늘 할 일 ${n}건, 하나씩 끝내 봐요.`],
+    [it => `오늘 ${clip(it.title)} 「${clip(pushAction(it), 16)}」 하기로 하셨어요.`, (_, n) => `오늘 하기로 한 일이 ${n}건 있어요.`],
+    [it => `오늘 할 일: ${clip(it.title)} 「${clip(pushAction(it), 16)}」`, (_, n) => `오늘 할 일 ${n}건, 하나씩 끝내 봐요.`],
   ],
   initial: [
     [it => `새 DB ${clip(it.title)}에 첫 연락 해 보셨어요?`, (_, n) => `아직 첫 연락 전인 DB가 ${n}곳 있어요.`],
@@ -79,7 +81,7 @@ export function buildPushMessage(slot: DispatchSlot, summary: Pick<FollowUpSumma
     if (pick) {
       const { item } = pick;
       const body = show
-        ? (contentKindOf(item) === "meeting" ? `내일 ${clip(item.title)} 미팅이 있어요. 준비됐나요?` : `내일 ${clip(item.title)} 「${clip(item.action, 16)}」 하기로 하셨어요. 준비됐나요?`)
+        ? (contentKindOf(item) === "meeting" ? `내일 ${clip(item.title)} 미팅이 있어요. 준비됐나요?` : `내일 ${clip(item.title)} 「${clip(pushAction(item), 16)}」 하기로 하셨어요. 준비됐나요?`)
         : `내일 하기로 한 일이 ${next.length}건 있어요.`;
       return { messageId: `evening.tomorrow.v1`, body: body + (show ? tail(next.length) : ""), url: show ? item.href : "/dashboard", itemCount: next.length };
     }
@@ -87,7 +89,7 @@ export function buildPushMessage(slot: DispatchSlot, summary: Pick<FollowUpSumma
     if (!left) return null;
     const body = !show ? `오늘 남은 일이 ${urgent.length}건 있어요. 하나만 정리하고 마무리해요.`
       : isTodayMeeting(left.item) ? `오늘 ${clip(left.item.title)} 미팅, 끝나면 결과를 적어 두세요.`
-      : `${clip(left.item.title)} 「${clip(left.item.action, 16)}」 오늘 마무리해 볼까요?`;
+      : `${clip(left.item.title)} 「${clip(pushAction(left.item), 16)}」 오늘 마무리해 볼까요?`;
     return { messageId: `evening.left.v1`, body: body + (show ? tail(urgent.length) : ""), url: show ? left.item.href : "/dashboard", itemCount: urgent.length };
   }
   const pick = choose(urgent);

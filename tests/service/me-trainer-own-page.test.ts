@@ -14,7 +14,7 @@ vi.mock("@/repo/users-arena", () => ({
   findArchivedRowByEmail: async () => null,
   resolveOwnArenaSheetId: async () => "arena-sheet",
 }));
-vi.mock("@/service/daily-source", () => ({ isDbReadPilot: () => false, sourceCohort: () => "0" }));
+vi.mock("@/service/daily-source", () => ({ isDbReadPilot: () => false, sourceCohort: () => "0", usesDbStorage: () => false }));
 vi.mock("@/repo/db/client", () => ({ dbEnabled: () => false }));
 vi.mock("./profile-stats-db", () => ({ profileStatsFromDb: async () => null }));
 vi.mock("@/service/profile-stats-db", () => ({ profileStatsFromDb: async () => null }));

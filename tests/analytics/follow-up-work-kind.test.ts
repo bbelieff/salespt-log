@@ -12,7 +12,7 @@ const source = readFileSync("lib/analytics/dashboard-follow-ups.ts", "utf8");
 
 describe("할 일 종류", () => {
   it("여섯 가지이고 이름이 있다", () => {
-    expect(FOLLOW_UP_WORK_KINDS.map(k => FOLLOW_UP_WORK_KIND_LABEL[k])).toEqual(["전화", "날짜", "미팅", "기록", "정하기", "할 일"]);
+    expect(FOLLOW_UP_WORK_KINDS.map(k => FOLLOW_UP_WORK_KIND_LABEL[k])).toEqual(["연락", "날짜", "미팅", "기록", "정하기", "할 일"]);
   });
 
   it("만들어진 곳(key 앞머리)과 문구로 정한다", () => {

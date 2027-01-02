@@ -151,6 +151,8 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
     base: Meeting,
     newDate: string,
     newTime: string,
+    /** 만들 새 미팅의 id 를 먼저 받는다(답을 못 받았어도 지울 수 있게). 주면 성공 알림은 부른 쪽이 띄운다. */
+    onId?: (id: string) => void,
   ): Promise<string | undefined> => {
     setPendingId(base.id);
     const key = `추가 ${base.id}`;
@@ -176,13 +178,14 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
       계약합성라인: undefined,
       주차: undefined,
     };
+    onId?.(newMeeting.id);
     try {
       await appendMeeting.mutateAsync({
         date: newMeeting.예약일,
         meeting: newMeeting,
       });
       unfinished.current.delete(key);
-      showToast(`✓ 추가 미팅을 잡았어요 · ${newDate.slice(5).replace("-", "/")} ${newTime}`);
+      if (!onId) showToast(`✓ 추가 미팅을 잡았어요 · ${newDate.slice(5).replace("-", "/")} ${newTime}`);
     } catch (e) {
       return failLine("추가 미팅을 잡지 못했어요.", e);
     } finally {
@@ -237,5 +240,5 @@ export function useMeetingActions({ weekStart, setPendingId, showToast, deleteCo
     }
   };
 
-  return { handleReschedule, handleRevert, handleAddMeeting, handleDelete, handleReviveCase };
+  return { forget, handleReschedule, handleRevert, handleAddMeeting, handleDelete, handleReviveCase };
 }

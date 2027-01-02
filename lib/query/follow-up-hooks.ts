@@ -7,7 +7,7 @@ export const followUpMeetingsKey = () => ["meeting-follow-ups"] as const;
 export function useFollowUpMeetings(today: string, opts: { enabled?: boolean; staleTime?: number } = {}) {
   return useQuery({
     queryKey: [...followUpMeetingsKey(), today],
-    queryFn: async (): Promise<{ meetings: Meeting[] }> => {
+    queryFn: async (): Promise<{ meetings: Meeting[]; partial?: boolean }> => {
       const response = await fetch(`/api/meetings/follow-ups?through=${encodeURIComponent(fmtISO(addDays(parseISO(today), UPCOMING_DAYS)))}`, { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "미팅 목록을 불러오지 못했습니다.");

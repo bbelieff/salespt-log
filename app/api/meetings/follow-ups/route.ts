@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireStudentViewContext, StudentViewContextError } from "@/auth/identity";
-import { loadFollowUpMeetings } from "@/service/meeting-follow-ups";
+import { loadFollowUpView } from "@/service/meeting-follow-ups";
 import { DbSheetDate } from "@/types/db-sheet";
 import { todayKST } from "@/util/week";
 import { withApiTiming } from "@/lib/analytics/api-timing";
@@ -11,7 +11,7 @@ async function get(req: NextRequest) {
     const view = await requireStudentViewContext();
     const date = DbSheetDate.safeParse(req.nextUrl.searchParams.get("through") ?? todayKST());
     if (!date.success) return NextResponse.json({ error: "날짜를 확인해 주세요." }, { status: 400 });
-    return NextResponse.json({ meetings: await loadFollowUpMeetings(view.email, date.data, view.sheetOverride) }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(await loadFollowUpView(view.email, date.data, view.sheetOverride), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof StudentViewContextError) return NextResponse.json({ error: error.code }, { status: error.status });
     if (error instanceof Error && error.message.startsWith("[no-sheet]")) return NextResponse.json({ error: "no_sheet" }, { status: 404 });

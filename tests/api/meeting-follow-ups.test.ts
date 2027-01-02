@@ -2,12 +2,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const mocks=vi.hoisted(()=>({view:vi.fn(),load:vi.fn()}));
 vi.mock("@/auth/identity",()=>({requireStudentViewContext:mocks.view,StudentViewContextError:class extends Error{constructor(public code:string,public status:number){super(code);}}}));
-vi.mock("@/service/meeting-follow-ups",()=>({loadFollowUpMeetings:mocks.load}));
+vi.mock("@/service/meeting-follow-ups",()=>({loadFollowUpView:mocks.load}));
 vi.mock("@/lib/analytics/api-timing",()=>({withApiTiming:(_key:string,fn:unknown)=>fn}));
 import {GET} from "../../app/api/meetings/follow-ups/route";
 import {StudentViewContextError} from "@/auth/identity";
 const request=(suffix="")=>new NextRequest("https://example.test/api/meetings/follow-ups?through=2026-10-12"+suffix);
-beforeEach(()=>{vi.resetAllMocks();mocks.view.mockResolvedValue({email:"synthetic@example.test",sheetOverride:"owned-sheet"});mocks.load.mockResolvedValue([]);});
+beforeEach(()=>{vi.resetAllMocks();mocks.view.mockResolvedValue({email:"synthetic@example.test",sheetOverride:"owned-sheet"});mocks.load.mockResolvedValue({meetings:[],partial:false});});
 it("uses resolved viewing student, ignores URL email/sheet and prevents caching",async()=>{
  const response=await GET(request("&email=other@example.test&sheet=other"));expect(response.status).toBe(200);expect(response.headers.get("cache-control")).toBe("no-store");expect(mocks.load).toHaveBeenCalledWith("synthetic@example.test","2026-10-12","owned-sheet");
 });

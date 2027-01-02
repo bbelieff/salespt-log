@@ -10,11 +10,12 @@ import { useMeetingDeleteConfirm } from "@/components/meeting-safety/use-meeting
 import { useMonthMeetings, useWeekMeetings } from "@/query/contact-hooks";
 import { useSaveScheduleNote, useScheduleNotes } from "@/query/schedule-notes-hooks";
 import { useStandingOrg } from "@/query/me-hook";
+import { followedUp } from "@/util/meeting-next";
 import type { DayOrder } from "../../../schedule/_lib/board";
 import { addDays, fmtISO, friOf, parseISO, weekIndexOf } from "../../../schedule/_lib/week";
 import { useManualLinkPrompt } from "../../../schedule/_lib/use-manual-link-prompt";
-import { useMeetingActions } from "../../../schedule/_lib/useMeetingActions";
-import { useMeetingPatch, type PatchOpts } from "../../../schedule/_lib/useMeetingPatch";
+import type { PatchOpts } from "../../../schedule/_lib/useMeetingPatch";
+import { useMeetingSaving, type NextSave } from "../../../schedule/_lib/useMeetingSaving";
 import type { LayerKey, Layers } from "../../../schedule/_components/board/board-style";
 import { shiftMonth } from "../../_lib/month";
 import type { GcalBridge } from "./DayPanel";
@@ -25,7 +26,6 @@ const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10
 export function useMonthData({ yyyyMM, selected, todayISO, order }: { yyyyMM: string; selected: string; todayISO: string; order: DayOrder }) {
   const qc = useQueryClient();
   const [layers, setLayers] = useState<Layers>({ meet: true, todo: true, event: true });
-  const [pendingId, setPendingId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 2200); };
 
@@ -90,23 +90,26 @@ export function useMonthData({ yyyyMM, selected, todayISO, order }: { yyyyMM: st
   const course = lastW < 1 ? "" : firstW === lastW ? `수강 ${firstW}주` : `수강 ${Math.max(firstW, 1)}~${lastW}주`;
   const monthMeetings = useMemo(() => (cur.data?.daysByMeetingDate ?? []).flatMap((d) => d.meetings), [cur.data]);
   const fee = monthMeetings.filter((m) => m.상태 === "계약").reduce((s, m) => s + (m.수임비 || 0), 0);
-  const followUps = useMemo(() => new Set(all.flatMap((m) => (m.previousMeetingId ? [m.previousMeetingId] : []))), [all]);
+  // 이어 잡은 미팅이 있는 미팅 — 석 달 밖은 서버가 미팅 전체로 판단한다. 시트를 읽은 달은 서버도 그 달만 알아서, 화면의 석 달을 함께 본다.
+  const followUps = useMemo(() => new Set([...followedUp(all), ...[prev.data, cur.data, next.data].flatMap((v) => v?.followedUpIds ?? [])]), [all, prev.data, cur.data, next.data]);
 
   // 저장 — 주간 보드와 같은 함수. 주간 목록은 어느 주가 바뀌었는지 몰라 통째로 다시 읽게 한다.
   const deleteConfirm = useMeetingDeleteConfirm();
   const manualLink = useManualLinkPrompt();
   const refreshWeeks = () => qc.invalidateQueries({ queryKey: ["week"] });
   const after = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A) => { try { return await fn(...a); } finally { void refreshWeeks(); } };
-  const patch = useMeetingPatch({ weekStart: "", setPendingId, showToast, manualLink, findMeeting: (id) => all.find((m) => m.id === id) });
-  const act = useMeetingActions({ weekStart: "", setPendingId, showToast, deleteConfirm });
+  const saving = useMeetingSaving({ weekStart: "", showToast, manualLink, deleteConfirm, findMeeting: (id) => all.find((m) => m.id === id) });
   /** BoardMeetingPop 에 그대로 펼쳐 넣는 값 — 주간 보드(schedule/page.tsx)와 같은 구성. */
-  const meetingProps = (m: Meeting) => ({
-    meeting: m, pending: pendingId === m.id,
-    onPatch: after((partial: Partial<Omit<Meeting, "id">>, opts?: PatchOpts) => patch(m.id, partial, opts)),
-    onReschedule: after((d: string, t: string, r: string) => act.handleReschedule(m, d, t, r)),
-    onRevert: after(() => act.handleRevert(m.id)), onAddMeeting: after((d: string, t: string) => act.handleAddMeeting(m, d, t)),
-    onDelete: after(() => act.handleDelete(m)), hasFollowUp: followUps.has(m.id), onReviveCase: after(() => act.handleReviveCase(m)),
-  });
+  const meetingProps = (m: Meeting) => {
+    const saveNext = saving.saveNextOf(m);
+    return {
+    meeting: m, pending: saving.pendingId === m.id, onSaveNext: saveNext && after((save: NextSave) => saveNext(save)),
+    onPatch: after((partial: Partial<Omit<Meeting, "id">>, opts?: PatchOpts) => saving.handlePatch(m.id, partial, opts)),
+    onReschedule: after((d: string, t: string, r: string) => saving.handleReschedule(m, d, t, r)),
+    onRevert: after(() => saving.handleRevert(m.id)), onAddMeeting: after((d: string, t: string) => saving.handleAddMeeting(m, d, t)),
+    onDelete: after(() => saving.handleDelete(m)), hasFollowUp: followUps.has(m.id), onReviveCase: after(() => saving.handleReviveCase(m)),
+    };
+  };
 
   const toggleLayer = (k: LayerKey) => setLayers((l) => {
     if (l[k] && Object.values(l).filter(Boolean).length === 1) { showToast("적어도 한 가지는 보여야 해요"); return l; }
@@ -143,6 +146,6 @@ export function useMonthData({ yyyyMM, selected, todayISO, order }: { yyyyMM: st
     y, mon, rows, course, layers, toggleLayer, dayItems, memos, saveMemo, notesReady: notes.isSuccess, isError: cur.isError,
     monthMeetings, fee, thisMonth: yyyyMM === todayISO.slice(0, 7),
     findMeeting: (id: string) => all.find((m) => m.id === id), findTodo: (id: string) => [...todosByDate.values()].flat().find((t) => t.id === id),
-    meetingProps, gcal, toast, showToast, refreshAfterCreate, elements: <>{deleteConfirm.element}{manualLink.element}</>,
+    meetingProps, gcal, toast, showToast, refreshAfterCreate, elements: <>{deleteConfirm.element}{manualLink.element}{saving.nextElement}</>,
   };
 }

@@ -37,8 +37,7 @@ import { mondayOf, shortMD, weekName } from "./_lib/phone-deck";
 import PhoneDayDeck from "./_components/PhoneDayDeck";
 import PhoneWeekTop, { PhonePendingRow } from "./_components/PhoneWeekTop";
 import { useWeekStartSync } from "./_lib/useWeekStartSync";
-import { useMeetingActions } from "./_lib/useMeetingActions";
-import { useMeetingPatch } from "./_lib/useMeetingPatch";
+import { useMeetingSaving } from "./_lib/useMeetingSaving";
 import { useBoardView } from "./_lib/useBoardView";
 import WeekBoard from "./_components/board/WeekBoard";
 import ViewSwitch from "./_components/board/ViewSwitch";
@@ -70,7 +69,6 @@ export default function SchedulePage() {
   const standing = useStandingOrg();
   const gcalBroken = useGcalImportOnMount(); // 구글에서 직접 넣은 일정 → 일반 일정(gcal-import) + 연결 풀림 여부
   const manualLink = useManualLinkPrompt(); // 같은 이름 「영업기록 없이 추가」 업체 → 연결 제안
-  const [pendingId, setPendingId] = useState<string | null>(null);
   const [staticNotice, setStaticNotice] = useState(false);
   const [toast, setToast] = useState("");
   const dayRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -101,15 +99,13 @@ export default function SchedulePage() {
     setTimeout(() => setToast(""), 2200);
   };
 
-  // 미팅 저장(계약 장부 연결 포함) — 캘린더 한 달 보드와 같은 함수(./_lib/useMeetingPatch.ts, decideContractFanout).
-  const handlePatch = useMeetingPatch({
-    weekStart: queryStart, setPendingId, showToast, manualLink,
+  // 미팅 저장 한 벌(계약 장부 연결, 다음 할 일 포함) — 캘린더·대시보드와 같은 것.
+  const saving = useMeetingSaving({
+    weekStart: queryStart, showToast, manualLink, deleteConfirm,
     findMeeting: (id) => weekQuery.data?.daysByMeetingDate.flatMap((d) => d.meetings).find((m) => m.id === id),
   });
 
   const mobile = useMobileExtras({ enabled: !isBoard, viewStart: queryStart, courseWeekFri, toast: showToast });
-  const { handleReschedule, handleRevert, handleAddMeeting, handleDelete, handleReviveCase } =
-    useMeetingActions({ weekStart: queryStart, setPendingId, showToast, deleteConfirm });
 
   /** 2026-05-18 [2]: 주차 슬라이드 방향 — 다음 주(right) / 이전 주(left). 220ms 후 reset. */
   const [slideDir, setSlideDir] = useState<"right" | "left" | null>(null);
@@ -153,15 +149,8 @@ export default function SchedulePage() {
     return weekQuery.data.daysByMeetingDate.flatMap((d) => d.meetings);
   }, [weekQuery.data]);
 
-  // 2026-05-19: 추가미팅 자식 추적 — previousMeetingId 매칭 set.
-  // 원본 카드가 "케이스 종료" 표시되어야 하는지 판단용.
-  const followUpParentIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const m of allMeetings) {
-      if (m.previousMeetingId) set.add(m.previousMeetingId);
-    }
-    return set;
-  }, [allMeetings]);
+  // 이어 잡은 미팅이 있는 미팅 — 이어 잡은 날이 다른 주여도 알도록 서버가 미팅 전체로 판단한다.
+  const followUpParentIds = useMemo(() => new Set(weekQuery.data?.followedUpIds), [weekQuery.data]);
 
   // 폰·태블릿: 미팅 줄을 누르면 아래에서 올라오는 창 — 주간 보드·캘린더와 같은 창.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -220,10 +209,10 @@ export default function SchedulePage() {
 
   // 미팅 창 본문 — PC 보드의 칸 옆 창과 폰·태블릿의 아래 시트가 같은 저장 함수를 쓴다.
   const meetingPop = (m: Meeting, initialAct?: "chg") => (
-    <BoardMeetingPop key={m.id} meeting={m} pending={pendingId === m.id} initialAct={initialAct}
-      onPatch={(partial, opts) => handlePatch(m.id, partial, opts)} onReschedule={(d, t, r) => handleReschedule(m, d, t, r)}
-      onRevert={() => handleRevert(m.id)} onAddMeeting={(d, t) => handleAddMeeting(m, d, t)} onDelete={(o) => handleDelete(m, o)}
-      hasFollowUp={followUpParentIds.has(m.id)} onReviveCase={() => handleReviveCase(m)} />
+    <BoardMeetingPop key={m.id} meeting={m} pending={saving.pendingId === m.id} initialAct={initialAct} onSaveNext={saving.saveNextOf(m)}
+      onPatch={(partial, opts) => saving.handlePatch(m.id, partial, opts)} onReschedule={(d, t, r) => saving.handleReschedule(m, d, t, r)}
+      onRevert={() => saving.handleRevert(m.id)} onAddMeeting={(d, t) => saving.handleAddMeeting(m, d, t)} onDelete={(o) => saving.handleDelete(m, o)}
+      hasFollowUp={followUpParentIds.has(m.id)} onReviveCase={() => saving.handleReviveCase(m)} />
   );
   const sheetMeeting = openId ? allMeetings.find((m) => m.id === openId) : undefined;
 
@@ -244,6 +233,7 @@ export default function SchedulePage() {
       )}
       {toast && <AppToast staticNotice={staticNotice}>{toast}</AppToast>}
       {manualLink.element}
+      {saving.nextElement}
     </>
   );
 
@@ -297,6 +287,7 @@ export default function SchedulePage() {
           renderMeeting={(m) => meetingPop(m)} />
         {toast && <AppToast staticNotice={staticNotice}>{toast}</AppToast>}
         {manualLink.element}
+        {saving.nextElement}
         <GcalBrokenNotice show={gcalBroken} />
       </>
     );

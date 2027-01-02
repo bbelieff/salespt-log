@@ -73,7 +73,8 @@ describe("saveLeadContact", () => {
     expect(b.sent).toEqual([{ action: "stage", id: ID, revision: 4, stage: "장기관리" }]);
   });
   it("첫 연락·다시 연락 줄만 입력칸 대상", () => {
-    const kinds = ["initial", "recontact", "meeting", "overdue", "stalled"] as const;
-    expect(kinds.filter(kind => isLeadContactItem({ kind } as FollowUpItem))).toEqual(["initial", "recontact"]);
+    // 미팅 뒤의 답을 묻는 줄(next:)도 kind 는 recontact 라 key 로 가른다.
+    const keys = ["lead:a", "next:a", "meeting:a", "todo:a", "stalled:1:1"];
+    expect(keys.filter(key => isLeadContactItem({ key } as FollowUpItem))).toEqual(["lead:a"]);
   });
 });

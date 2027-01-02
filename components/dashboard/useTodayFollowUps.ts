@@ -31,14 +31,16 @@ export function useTodayFollowUps(todayISO: string, opts: { enabled?: boolean; b
     leads: dbFailed || dbHidden ? undefined : leads.data?.leads,
   }, todayISO, clock), [workFailed, contracts.data, todos.data, meetings.isError, meetings.data, dbFailed, dbHidden, leads.data, todayISO, clock]);
   const loading = contracts.isPending || todos.isPending || meetings.isPending || leads.isPending;
-  const anyFailure = workFailed || meetings.isError || dbFailed;
+  // partial = 서버가 미팅을 다 못 읽었다(장부 대신 시트로 읽어 미팅 뒤의 할 일이 빠졌다).
+  const meetingsShort = meetings.isError || Boolean(meetings.data?.partial);
+  const anyFailure = workFailed || meetingsShort || dbFailed;
   const allFailed = workFailed && meetings.isError && (dbFailed || dbHidden);
   // 계약·할 일·미팅·DB 기록이 하나도 없는 계정(새 수강생) — 할 일 구역이 「모두 끝냄」 대신 DB 등록 안내를 보인다.
   const hasRecords = Boolean(contracts.data?.rows.length || todos.data?.todos.length || meetings.data?.meetings.length || leads.data?.leads.length);
   const retry = () => {
     if (contracts.isError) void contracts.refetch();
     if (todos.isError) void todos.refetch();
-    if (meetings.isError) void meetings.refetch();
+    if (meetingsShort) void meetings.refetch();
     if (dbFailed) void leads.refetch();
   };
   return { summary, loading, anyFailure, allFailed, hasRecords, retry };
