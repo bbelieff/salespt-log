@@ -350,11 +350,11 @@ export async function patchTodo(
     // 병합기반 = DB(정본). "삭제됨(_cleared)" 과 "DB 공백" 을 구분 — 삭제된 ToDo 는 self-heal 금지
     // (시트 fallback 으로 200 을 주면 삭제가 조용히 무효화된 척 되고 gcal 이벤트가 부활 — r2 #3·#5).
     const state = await readTodoRowStateFromDb(ctx.spreadsheetId, id);
-    if (state?.cleared) throw new Error(`[todos] 이미 삭제된 ToDo: ${id}`);
+    if (state?.cleared) throw new Error("이미 지운 할 일이에요."); // 화면에 그대로 나온다
     let cur = state?.todo ?? undefined;
     // 진짜 DB 공백(R2 미러 best-effort 실패분)만 시트에서 self-heal — 아래 DB 쓰기가 공백을 메꾼다.
     if (!cur) cur = (await findTodoInSheet(ctx.spreadsheetId, id)) ?? undefined;
-    if (!cur) throw new Error(`[todos] 존재하지 않는 ToDo: ${id}`);
+    if (!cur) throw new Error("할 일을 찾지 못했어요.");
     const merged = Todo.parse({ ...cur, ...partial });
     await writeRowToDb({ ...ctx, tab: "todos", rowKey: id, payload: merged });
     queueSheetSync(ctx, id); // 시트 반영 + gcal reconcile(잡 내부, 행 보장 후)

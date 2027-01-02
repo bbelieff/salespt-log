@@ -141,7 +141,8 @@ describe("contact numeric autosave batching (800ms kept)", () => {
       await sleep(1150);
     });
     expect(api.status).toBe("error");
-    expect(api.error).toMatch(/offline/);
+    // 브라우저 원문(offline)이 아니라 무엇을 하면 되는지 알려 주는 한 문장 — lib/util/api-fetch.ts.
+    expect(api.error).toBe("서버에 연결하지 못했으니 인터넷을 확인하고 다시 시도해 주세요.");
     expect(api.dirty).toBe(true);
     expect(api.draft.매입DB.inflow).toBe(5);
   });

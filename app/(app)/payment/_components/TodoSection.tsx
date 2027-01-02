@@ -6,11 +6,12 @@ import type { Todo, TodoRecordKind } from "@/types";
 import AppToast from "@/components/ui/AppToast";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 import TimeSelectPair from "@/components/ui/TimeSelectPair";
-import { newTodoOperationId, useCreateTodo, usePatchTodo, useRemoveTodo } from "@/query/todos-hooks";
+import { newTodoOperationId, useCreateTodo, usePatchTodo } from "@/query/todos-hooks";
 import { useFocusScroll } from "@/lib/hooks/useFocusScroll";
 import TodoFormModal, { seedFromTodo, type TodoDraftSeed } from "./TodoFormModal";
 import TodoRow from "./TodoRow";
 import { useUndoableTodoRemove } from "./useUndoableTodoRemove";
+import { useTodoRemoval } from "./useUnsavedTodo";
 
 const SLOT_ACCENT = {
   emerald: { shell: "border-emerald-300 bg-emerald-100", active: "bg-emerald-600" },
@@ -50,7 +51,6 @@ interface Props {
 export default function TodoSection({ contractRef, institutionRef, draftInstitution, companyName, todos, focusId, onEnsureSaved, accentFamily = "emerald", slot, ambiguousIds }: Props) {
   const create = useCreateTodo();
   const patch = usePatchTodo();
-  const remove = useRemoveTodo();
   const [kind, setKind] = useState<TodoRecordKind>("todo");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(() => defaultDate("todo"));
@@ -69,10 +69,7 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
   const accent = SLOT_ACCENT[accentFamily];
   const canAdd = !!effective && !!title.trim() && !create.isPending;
   // 지우기는 5초 되돌리기 — 그동안 줄만 숨기고, 시간이 지나면 서버에서 지운다.
-  const removal = useUndoableTodoRemove(
-    (t, { onError }) => remove.mutate({ contractRef, id: t.id }, { onError }),
-    () => setError("지우지 못했어요. 다시 눌러 주세요."),
-  );
+  const removal = useUndoableTodoRemove(useTodoRemoval(contractRef));
   const shown = todos.filter((t) => !removal.hidden(t.id)).sort(byWhen);
 
   useEffect(() => {
@@ -123,11 +120,11 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
           fresh={t.id === freshId}
           assignSlot={slot && ambiguousIds?.has(t.id) ? slot : undefined}
           assignTitle={`어느 진행건 기록인지 확실하지 않아요${t.institutionRef.trim() ? ` (기록의 기관: ${t.institutionRef.trim()})` : ""}. 이 진행건 기록이면 눌러 주세요.`}
-          onToggleDone={(done) => patch.mutate({ contractRef, id: t.id, partial: { 완료여부: done } })}
-          onSaveResult={(result) => patch.mutate({ contractRef, id: t.id, partial: { result } })}
+          onToggleDone={(done) => patch.mutateAsync({ contractRef, id: t.id, partial: { 완료여부: done } })}
+          onSaveResult={(result) => patch.mutateAsync({ contractRef, id: t.id, partial: { result } })}
           onCreateNext={effective ? (nextTitle, nextDate) => createNext(t, nextTitle, nextDate) : undefined}
           onEdit={() => setEditTodo(t)}
-          onAssignSlot={() => { if (slot) patch.mutate({ contractRef, id: t.id, partial: { slot } }); }}
+          onAssignSlot={() => patch.mutateAsync({ contractRef, id: t.id, partial: { slot } })}
           onRemove={() => removal.request(t)}
         />
       ))}</div>}
@@ -144,7 +141,7 @@ export default function TodoSection({ contractRef, institutionRef, draftInstitut
           <button type="button" onClick={openDetail} disabled={!effective} title="종류·장소·상세 내용까지 적기" className="h-8 shrink-0 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 pc:h-9 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">자세히</button>
         </div>
       </form>
-      {error && <p role="alert" className="mt-1 text-px-11 font-medium text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-1 break-keep break-words text-px-11 font-medium text-red-600">{error}</p>}
       {removal.pending && createPortal(
         <AppToast>
           <span className="flex max-w-full items-center gap-3">

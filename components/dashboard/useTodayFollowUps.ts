@@ -26,7 +26,8 @@ export function useTodayFollowUps(todayISO: string, opts: { enabled?: boolean; b
   const summary = useMemo(() => summarizeFollowUps({
     contracts: workFailed ? undefined : contracts.data?.rows ?? [],
     todos: workFailed ? undefined : todos.data?.todos ?? [],
-    meetings: meetings.isError ? undefined : meetings.data?.meetings ?? [],
+    // 다시 읽기만 실패했으면 앞서 읽은 미팅을 그대로 둔다 — 빼면 줄 안에 펼친 입력칸이 적던 글째 사라진다.
+    meetings: meetings.data?.meetings ?? (meetings.isError ? undefined : []),
     leads: dbFailed || dbHidden ? undefined : leads.data?.leads,
   }, todayISO, clock), [workFailed, contracts.data, todos.data, meetings.isError, meetings.data, dbFailed, dbHidden, leads.data, todayISO, clock]);
   const loading = contracts.isPending || todos.isPending || meetings.isPending || leads.isPending;

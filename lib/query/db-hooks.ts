@@ -19,27 +19,11 @@ import type {
 } from "@/types";
 import type { DBOverview, LeadCandidate } from "@/service";
 import { track, EVENTS } from "@/analytics";
+import { apiFetch, fetchJSON, refused } from "@/util/api-fetch";
 
 export const dbKey = () => ["db"] as const;
 /** 발굴 피커 후보 목록(matched 파생 포함) — DBOverview 와 별 쿼리(전환된 발굴 숨김용). */
 export const leadsPickerKey = () => ["leads-picker"] as const;
-
-async function fetchJSON<T>(input: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(input, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(
-      typeof data?.error === "string" ? data.error : `HTTP ${res.status}`,
-    );
-  }
-  return data as T;
-}
 
 /** background = 화면을 막지 않는 보조 조회(DB관리 탭의 「구매 기록 없는 공급처」 숫자 — 전역 로딩 팝업 제외). 미지정 = 기존 그대로. */
 export function useDBOverview(opts: { background?: boolean } = {}): UseQueryResult<DBOverview> {
@@ -128,7 +112,7 @@ export function useAppendDB() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ channel, data, idempotencyKey }: AppendArgs) => {
-      const res = await fetch(`/api/db/${enc(channel)}`, {
+      const res = await apiFetch(`/api/db/${enc(channel)}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -142,11 +126,7 @@ export function useAppendDB() {
           typeof body?.row === "number" ? body.row : null,
         );
       }
-      if (!res.ok) {
-        throw new Error(
-          typeof body?.error === "string" ? body.error : `HTTP ${res.status}`,
-        );
-      }
+      if (!res.ok) throw refused(res.status, body?.error);
       return body as { ok: true; row: number; idempotent: boolean; replayed: boolean };
     },
     onSuccess: (_res, { channel }) => {

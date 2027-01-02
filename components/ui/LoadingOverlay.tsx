@@ -34,6 +34,7 @@ export default function LoadingOverlay({
       role="status"
       aria-live="polite"
       aria-label={message}
+      data-board-keep // 답이 온 뒤에도 잠깐 남는다 — 그때 눌러도 뒤의 미팅 창이 닫히지 않게(BoardPopover 바깥 누르기 예외)
       className="fixed inset-0 z-[400] flex items-center justify-center"
     >
       <div className={`absolute inset-0 ${solid ? "bg-white" : "lo-dim"}`} data-testid="loading-overlay-backdrop" />

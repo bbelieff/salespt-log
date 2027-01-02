@@ -9,7 +9,8 @@ import { useState } from "react";
 
 export default function MeetingNameFix({ name, place, contract, pending, onSave, onCancel }: {
   name: string; place: string; contract: boolean; pending: boolean;
-  onSave: (partial: { 업체명?: string; 장소?: string }) => Promise<void> | void; onCancel: () => void;
+  /** 못 했으면 이유를 돌려준다 — 적은 이름을 그대로 두고 보여 준다. */
+  onSave: (partial: { 업체명?: string; 장소?: string }) => Promise<string | undefined>; onCancel: () => void;
 }) {
   const [n, setN] = useState(name);
   const [p, setP] = useState(place);
@@ -20,8 +21,8 @@ export default function MeetingNameFix({ name, place, contract, pending, onSave,
     const partial: { 업체명?: string; 장소?: string } = {};
     if (!contract && nn !== name) partial.업체명 = nn;
     if (pp !== place.trim()) partial.장소 = pp;
-    if (Object.keys(partial).length) await onSave(partial);
-    onCancel();
+    const why = Object.keys(partial).length ? await onSave(partial) : undefined;
+    if (why) setWarn(why); else onCancel();
   };
   return (
     <form className="wb-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -29,7 +30,7 @@ export default function MeetingNameFix({ name, place, contract, pending, onSave,
       <label>장소<input className="wb-in" value={p} maxLength={120} autoFocus={contract} onChange={(e) => setP(e.target.value)} /></label>
       {warn && <p role="alert" className="wb-warn">{warn}</p>}
       <button type="submit" className="wb-save" disabled={pending}>{pending ? "저장하는 중…" : contract ? "장소 저장" : "이름·장소 저장"}</button>
-      <div className="wb-links"><button type="button" onClick={onCancel}>그만두기</button></div>
+      <div className="wb-links"><button type="button" disabled={pending} onClick={onCancel}>그만두기</button></div>
     </form>
   );
 }

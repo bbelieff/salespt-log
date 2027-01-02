@@ -1,11 +1,12 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ContactScript, ContactScriptView } from "@/types";
+import { apiFetch } from "@/util/api-fetch";
 
 export const contactScriptKey = () => ["contact-script"] as const;
 
 async function call(method: "GET" | "PUT" | "DELETE", body?: ContactScript): Promise<ContactScriptView> {
-  const response = await fetch("/api/contact-script", {
+  const response = await apiFetch("/api/contact-script", {
     method,
     cache: "no-store",
     headers: body ? { "Content-Type": "application/json" } : undefined,

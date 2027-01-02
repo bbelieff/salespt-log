@@ -184,16 +184,15 @@ export default function SchedulePage() {
     return weekQuery.data.daysByMeetingDate.map((d) => d.meetings.length);
   }, [weekQuery.data]);
 
-  if (weekQuery.isLoading || weekQuery.isError) {
-    return (
-      <WeekFallback
-        state={weekQuery.isError ? "error" : "loading"}
-        onRetry={() => weekQuery.refetch()}
-        retrying={weekQuery.isFetching}
-      />
-    );
-  }
-  if (!weekQuery.data) return null;
+  const fallback = (weekQuery.isLoading || weekQuery.isError) && (
+    <WeekFallback
+      state={weekQuery.isError ? "error" : "loading"}
+      onRetry={() => weekQuery.refetch()}
+      retrying={weekQuery.isFetching}
+    />
+  );
+  // 앞서 읽은 주가 있으면 그대로 두고 안내만 위에 붙인다 — 통째로 바꾸면 열어 둔 미팅 창이 적던 글째 사라진다.
+  if (!weekQuery.data) return fallback || null;
 
   const { courseStart: courseStartISO, daysByMeetingDate } = weekQuery.data;
   // weekIndex는 UI 기준(Fri-Thu)으로 재계산 — 백엔드는 courseStart-DOW 기준이라
@@ -257,6 +256,7 @@ export default function SchedulePage() {
         {deleteConfirm.element}
         <GcalBrokenNotice show={gcalBroken} />
         <TopHeader pageEmoji="📋" pageTitle="일정·계약" pageNavigation={pageNav} />
+        {fallback}
         {/* 위 흰 판(주·7일 띠·요약)과 아래 날짜 카드 덱을 한 톤 어두운 바닥으로 가른다. */}
         <div className="bg-slate-200/60 pb-1">
           <PhoneWeekTop days={daysByMeetingDate} todayISO={TODAY_ISO} now={now} sel={sel} onSel={setSel}
@@ -288,6 +288,7 @@ export default function SchedulePage() {
       <>
         {deleteConfirm.element}
         <TopHeader pageEmoji="📋" pageTitle="일정·계약" />
+        {fallback}
         <WeekBoard courseWeekFri={fmtISO(friOf(parseISO(weekStart)))} viewStart={viewStart} courseStart={courseStartISO} order={order}
           meetings={allMeetings} todayISO={TODAY_ISO} focusId={focusId} toast={showToast} extra={<DeletedMeetings />}
           onPrev={() => moveWeek(-1)} onNext={() => moveWeek(1)} onOrder={setOrder}
@@ -307,6 +308,7 @@ export default function SchedulePage() {
       <GcalBrokenNotice show={gcalBroken} />
       {/* 폰·태블릿 페이지 띠 오른쪽 「주 | 월」 — 「월」은 캘린더(월 보기)로, 보이는 주의 날짜를 지닌 채. */}
       <TopHeader pageEmoji="📋" pageTitle="일정·계약" pageNavigation={pageNav} />
+      {fallback}
       {/* WeekHeader + SummaryBar 를 하나의 sticky 컨테이너로 묶어 drift 방지.
           (이전: 각자 sticky → top 값 추정에 의존하여 살짝 흔들림) */}
       <div data-phone-week className="sticky top-app-content z-30 bg-white shadow-sm" {...weekSwipe}>
