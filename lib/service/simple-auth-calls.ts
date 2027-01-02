@@ -16,7 +16,7 @@ const KST = 9 * 3_600_000;
 export const kstNow = (now = Date.now()) => new Date(now + KST);
 export const kstMidnight = (now = Date.now()) => { const k = kstNow(now); return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST); };
 export const kstToday = () => kstNow().toISOString().slice(0, 10);
-export const baseYear = () => kstNow().getUTCFullYear();
+export const baseYear = (now = Date.now()) => kstNow(now).getUTCFullYear();
 
 // ───────────────────────── CODEF 요청 만들기 ─────────────────────────
 
