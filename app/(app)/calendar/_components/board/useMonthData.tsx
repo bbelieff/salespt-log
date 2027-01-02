@@ -14,7 +14,7 @@ import type { DayOrder } from "../../../schedule/_lib/board";
 import { addDays, fmtISO, friOf, parseISO, weekIndexOf } from "../../../schedule/_lib/week";
 import { useManualLinkPrompt } from "../../../schedule/_lib/use-manual-link-prompt";
 import { useMeetingActions } from "../../../schedule/_lib/useMeetingActions";
-import { useMeetingPatch } from "../../../schedule/_lib/useMeetingPatch";
+import { useMeetingPatch, type PatchOpts } from "../../../schedule/_lib/useMeetingPatch";
 import type { LayerKey, Layers } from "../../../schedule/_components/board/board-style";
 import { shiftMonth } from "../../_lib/month";
 import type { GcalBridge } from "./DayPanel";
@@ -96,13 +96,13 @@ export function useMonthData({ yyyyMM, selected, todayISO, order }: { yyyyMM: st
   const deleteConfirm = useMeetingDeleteConfirm();
   const manualLink = useManualLinkPrompt();
   const refreshWeeks = () => qc.invalidateQueries({ queryKey: ["week"] });
-  const after = <A extends unknown[]>(fn: (...a: A) => unknown) => async (...a: A) => { try { await fn(...a); } finally { void refreshWeeks(); } };
+  const after = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A) => { try { return await fn(...a); } finally { void refreshWeeks(); } };
   const patch = useMeetingPatch({ weekStart: "", setPendingId, showToast, manualLink, findMeeting: (id) => all.find((m) => m.id === id) });
   const act = useMeetingActions({ weekStart: "", setPendingId, showToast, deleteConfirm });
   /** BoardMeetingPop 에 그대로 펼쳐 넣는 값 — 주간 보드(schedule/page.tsx)와 같은 구성. */
   const meetingProps = (m: Meeting) => ({
     meeting: m, pending: pendingId === m.id,
-    onPatch: after((partial: Partial<Omit<Meeting, "id">>, opts?: { quiet?: boolean }) => patch(m.id, partial, opts)),
+    onPatch: after((partial: Partial<Omit<Meeting, "id">>, opts?: PatchOpts) => patch(m.id, partial, opts)),
     onReschedule: after((d: string, t: string, r: string) => act.handleReschedule(m, d, t, r)),
     onRevert: after(() => act.handleRevert(m.id)), onAddMeeting: after((d: string, t: string) => act.handleAddMeeting(m, d, t)),
     onDelete: after(() => act.handleDelete(m)), hasFollowUp: followUps.has(m.id), onReviveCase: after(() => act.handleReviveCase(m)),

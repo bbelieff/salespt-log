@@ -115,8 +115,8 @@ describe("DB 목록", () => {
         return { text: "합성 통화", pages: [] };
       } };
     });
+    // 끼운 것을 빼지 않는다(이 파일의 마지막 시험). 빼기와 다음 끼우기는 한꺼번에 처리돼 순서가 뒤바뀌고, 그러면 진짜 파일이 불려 온다.
     const e = await failed(readCallTextFile(new File(["%PDF-1.4"], "통화.pdf")));
-    parts.forEach((part) => vi.doUnmock(part));
     expect(e.message).toBe("파일을 읽지 못했으니 인터넷을 확인하고 새로고침해 주세요.");
   });
 });

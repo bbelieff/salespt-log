@@ -84,12 +84,13 @@ const wait = async (until: () => Promise<boolean>) => { for (let i = 0; i < 100;
 
 let db: PGlite;
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-09T03:00:00Z") }); // 가짜 서류의 발급일 — 해가 바뀌어도 「전년도」는 2025
   db = new PGlite();
   const sql = readFileSync("lib/repo/db/migrations/0018_simple_auth.sql", "utf8");
   await db.exec(sql); await db.exec(sql);
   h.db = db;
 }, 60000);
-afterAll(async () => { await db?.close(); });
+afterAll(async () => { await db?.close(); vi.useRealTimers(); });
 beforeEach(async () => {
   await db.exec("delete from public.simple_auth_requests");
   resetSimpleAuthJobs();

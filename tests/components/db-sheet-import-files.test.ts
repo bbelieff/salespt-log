@@ -39,7 +39,7 @@ it.each([['xlsx','xlsx'],['biff8','xlsx'],['biff8','@/app/(app)/db-sheet/_compon
   const file = fixture(type);
   vi.doMock(missing, () => { throw new TypeError('Failed to fetch dynamically imported module'); });
   try { await expect(readImportFile(file)).rejects.toThrow(/^파일을 읽지 못했으니 인터넷을 확인하고 새로고침해 주세요\.$/); }
-  finally { vi.doUnmock(missing); }
+  finally { vi.doUnmock(missing); await import(missing); } // 바로 불러와 뺀 것을 적용한다 — 미루면 다음 끼우기와 순서가 뒤바뀐다
 });
 it('rejects oversized / unsupported / corrupt files without treating them as text', async()=>{
   const file=fixture('biff8'); const read=vi.fn(file.arrayBuffer);
