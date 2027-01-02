@@ -17,7 +17,7 @@ register("GET", "/api/me", () => ({
   impersonating: null,
 }));
 register("GET", "/api/whoami", () => ({ email: "mock@example.invalid", role: "trainee" }));
-register("GET", "/api/announcements", () => ({ latestPr: 0, announcements: [], activeAnchor: null }));
+register("GET", "/api/announcements", () => ({ latestPr: 0, announcements: [], notices: [], updates: [], activeAnchor: null }));
 register("GET", "/api/version", () => ({ version: "mock" }));
 register("GET", "/api/role-view", () => ({ canStudent: true, canTrainer: false }));
 register("GET", "/api/push", () => ({ available: true, viewingOther: false, subscribed: false, enabled: false }));
