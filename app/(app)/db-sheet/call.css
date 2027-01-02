@@ -37,6 +37,12 @@ body.db-sheet-route .sheet-mobile-row>.sheet-mobile-card{flex:1;min-width:0;bord
 .dbs-call-fixed{display:flex;align-items:center;gap:6px;font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text-subtle)}
 .dbs-call-change{margin-left:auto;min-height:32px;padding:4px 6px;color:var(--ui-accent);font-size:calc(12 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:700}
 .dbs-call-change:focus-visible{outline:2px solid var(--ui-accent-bright);outline-offset:2px;border-radius:6px}
+.dbs-call-del{min-height:32px;padding:4px 8px;border-radius:6px;color:var(--ui-red-700);font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));font-weight:600}
+.dbs-call-del:hover{background:var(--ui-red-50)}
+.dbs-call-del:disabled{opacity:.5}
+.dbs-call-del:focus-visible{outline:2px solid var(--ui-accent-bright);outline-offset:-2px}
+.dbs-cc-top .dbs-call-del{margin-left:auto;min-height:40px}
+@media(pointer:coarse){.dbs-call-bar .dbs-call-del{min-height:44px;margin-block:-6px}}
 .dbs-call-paste{width:100%;min-height:120px;padding:8px 10px;font-size:calc(13 * var(--app-px, 1px) * var(--font-scale, 1));line-height:1.6;resize:vertical}
 .dbs-call-file>span{min-width:0}
 .dbs-call-file strong{display:block;font-size:calc(14 * var(--app-px, 1px) * var(--font-scale, 1));color:var(--ui-text);overflow-wrap:anywhere}

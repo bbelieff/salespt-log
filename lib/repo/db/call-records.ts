@@ -147,10 +147,13 @@ export async function countCallUploadsSince(email: string, since: Date): Promise
   return r.rows[0]?.n ?? 0;
 }
 
-/** 저장하지 않고 닫기 → discarded. 처리 중·확정된 통화는 못 닫는다. 비운 녹음 경로(옛 값)를 돌려준다. */
+/**
+ * 통화 정리 삭제 → discarded. 받아쓴 글·AI 원답·정리 내용까지 비운다(잘못 올린 녹음, 2027-01-02 belie). 줄과 올린 시각은 하루 상한 계산에 남긴다.
+ * 처리 중·확정된 통화는 못 지운다. 비운 녹음 경로(옛 값)를 돌려준다.
+ */
 export async function discardCall(email: string, id: string): Promise<{ ok: boolean; audioPath: string | null }> {
   const r = await pool().query<{ old: string | null }>(
-    `update public.call_records c set status='discarded', audio_path=null, updated_at=now()
+    `update public.call_records c set status='discarded', audio_path=null, transcript='', raw=null, extraction=null, error=''
      from (select id, audio_path as old from public.call_records
            where id=$1 and email=$2 and status in ('dialed','queued','review','failed') for update) o
      where c.id=o.id returning o.old`,

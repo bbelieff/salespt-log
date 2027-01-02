@@ -235,7 +235,7 @@ it("통화 정리 확인: 결과를 골라야 확정, 체크한 칸만 보내고
   const call = { id: "call-9", leadId: row.id, status: "review", calledAt: "2026-11-03T05:00:00Z", transcript: "", extraction } as never;
   const saved = vi.fn(), close = vi.fn();
   fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "다른 화면에서 이 DB 가 바뀌었어요. 새로고침한 뒤 다시 확정해 주세요." }), { status: 409 }));
-  await act(async () => root.render(createElement(CallConfirmScreen, { lead, call, onSaved: saved, onClose: close })));
+  await act(async () => root.render(createElement(CallConfirmScreen, { lead, call, onSaved: saved, onDeleted: vi.fn(), onClose: close })));
   const save = button("저장하기");
   expect(save.disabled).toBe(true);
   expect(host.textContent).toContain("컨택결과를 골라 주세요");
@@ -253,4 +253,25 @@ it("통화 정리 확인: 결과를 골라야 확정, 체크한 칸만 보내고
   fetchMock.mockResolvedValueOnce(ok({ lead: {} }));
   await act(async () => button("저장하기").click());
   expect(saved).toHaveBeenCalledOnce();
+});
+
+it("통화 정리 확인의 삭제: 취소하면 그대로, 지우면 닫히고, 이미 저장한 통화면 이유를 보여 준다", async () => {
+  const { CallConfirmScreen } = await import("@/app/(app)/db-sheet/_components/CallConfirmScreen");
+  const { CallExtraction } = await import("@/types/call");
+  const { DbSheetContact } = await import("@/types/db-sheet");
+  const lead = { ...row, revision: 7, contact: DbSheetContact.parse({}) } as never;
+  const call = { id: "call-9", leadId: row.id, status: "review", calledAt: "2026-11-03T05:00:00Z", transcript: "", extraction: CallExtraction.parse({}) } as never;
+  const ask = vi.fn(() => false), deleted = vi.fn();
+  vi.stubGlobal("confirm", ask);
+  await act(async () => root.render(createElement(CallConfirmScreen, { lead, call, onSaved: vi.fn(), onDeleted: deleted, onClose: vi.fn() })));
+  await act(async () => button("삭제").click());
+  expect(ask).toHaveBeenCalledOnce(); expect(fetchMock).not.toHaveBeenCalled();
+  ask.mockReturnValue(true);
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "정리 중이거나 이미 저장한 통화는 지울 수 없어요" }), { status: 409 }));
+  await act(async () => button("삭제").click());
+  expect(host.textContent).toContain("이미 저장한 통화는 지울 수 없어요"); expect(deleted).not.toHaveBeenCalled();
+  fetchMock.mockResolvedValueOnce(ok({ ok: true }));
+  await act(async () => button("삭제").click());
+  expect(fetchMock).toHaveBeenLastCalledWith("/api/calls/call-9/discard", expect.objectContaining({ method: "POST" }));
+  expect(deleted).toHaveBeenCalledOnce();
 });
