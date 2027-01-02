@@ -31,6 +31,7 @@ beforeAll(async () => {
   fixture.db = new PGlite();
   await fixture.db.exec(`create table sheet_rows(cohort text,email text,spreadsheet_id text,tab text,row_key text,payload jsonb,mirror_pending boolean default false,updated_at timestamptz default now(),unique(spreadsheet_id,tab,row_key));`);
   await fixture.db.exec(readFileSync("lib/repo/db/migrations/0008_db_sheet.sql", "utf8"));
+  await fixture.db.exec(readFileSync("lib/repo/db/migrations/0014_call_records.sql", "utf8")); // 되돌리기가 통화 정리도 함께 살린다(#1570)
 }, 60000);
 afterAll(async () => { await fixture.db?.close(); });
 
