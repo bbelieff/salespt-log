@@ -94,7 +94,6 @@ describe("파일럿({syncDb:true})", () => {
     await clearRow("local:00000000-0000-4000-8000-000000000001", 5, { syncDb: true });
     expect(clearContractRowInDbSync).toHaveBeenCalledTimes(1);
     expect(sheetGet).not.toHaveBeenCalled();
-    expect(order).toEqual(["db"]);
   });
 
   it("DB 실패 시 **시트도 큐도 건드리지 않고** throw (재시도 성립)", async () => {

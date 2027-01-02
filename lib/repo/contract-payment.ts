@@ -23,6 +23,8 @@ import { clearContractRowInDbSync, type ContractWriteOpts, persistContractRow, u
 import { queueContractRowSync } from "./contract-sheet-sync";
 import { mirrorContractRowDurable } from "./contract-append-mirror";
 import { appendSheetlessContract } from "./contract-sheetless";
+import { contractRowsInDb } from "./contract-rows-in-db";
+import { readContractsFromDb } from "./db/read-daily";
 import { cpToRow, rowToCP, serialToISODate, toStr } from "./contract-payment-row";
 
 const CFG = SHEET_RANGES.contractPayment;
@@ -68,6 +70,12 @@ export async function resolveLayout(
   return fallback;
 }
 
+/** 헤더 행 보호 기준(첫 데이터 줄) — 시트 없는 수강생은 시트를 읽지 않는다(ADR-0038). */
+export async function firstContractRow(spreadsheetId: string): Promise<number> {
+  if (await isSheetDetached(spreadsheetId)) return Math.min(...TAB_ALIASES.map((a) => a.firstDataRow));
+  return (await resolveLayout(spreadsheetId)).firstDataRow;
+}
+
 export function tabRef(tab: string): string {
   return /[\s()]/.test(tab) ? `'${tab}'` : tab;
 }
@@ -106,18 +114,15 @@ async function readColumnC(
 }
 
 /**
- * 첫 빈 데이터 행 찾기 (A~AA 모두 빈 row).
- * append용 — 합계 행 없는 시트라 단순.
+ * append용 새 행 — 시트에서 비어 있고 **DB 에서도 쓴 적 없는** 첫 행.
+ * 지운 계약의 행을 다시 쓰면 jsonb 병합으로 그 계약의 진행건·수납액이 새 계약에 되살아나 매출이 부푼다(2027-01-02).
  */
-async function findFirstEmptyRow(spreadsheetId: string): Promise<number> {
+async function findFirstEmptyRow(spreadsheetId: string, usedInDb: ReadonlySet<number>): Promise<number> {
   const { firstDataRow, values } = await readColumnC(spreadsheetId);
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i]?.[0];
-    if (v === undefined || v === null || String(v).trim() === "") {
-      return firstDataRow + i;
-    }
-  }
-  return firstDataRow + values.length;
+  const filled = (row: number) => String(values[row - firstDataRow]?.[0] ?? "").trim() !== "";
+  let row = firstDataRow;
+  while (filled(row) || usedInDb.has(row)) row++;
+  return row;
 }
 
 /**
@@ -150,6 +155,10 @@ export async function readContractCascadeKey(
   spreadsheetId: string,
   row: number,
 ): Promise<{ 계약일: string; 업체명: string; linkId: string }> {
+  if (await isSheetDetached(spreadsheetId)) {
+    const cp = (await readContractsFromDb(spreadsheetId)).find((c) => c.row === row);
+    return { 계약일: cp?.계약일 ?? "", 업체명: cp?.업체명.trim() ?? "", linkId: cp?.linkedMeetingId?.trim() ?? "" };
+  }
   const { tab } = await resolveLayout(spreadsheetId);
   // AK(연결 미팅 id) — 「영업기록 없이 추가」 행(manual:…) 판별용. 옛 02(A:AJ 그리드)는 AK 가
   // 없어 range 오류가 날 수 있으므로 별도 호출 + 실패 시 빈 값(= 기존 cascade 동작 그대로).
@@ -184,6 +193,7 @@ const LINK_ID_OFFSET = 34;
 export async function findRowByLink(
   spreadsheetId: string,
   key: { meetingId?: string; 계약일?: string; 업체명?: string },
+  skip: ReadonlySet<number> = new Set(), // 지웠지만 시트 비우기가 아직 안 끝난 행
 ): Promise<number | null> {
   const { tab, firstDataRow } = await resolveLayout(spreadsheetId);
   const range = `${tabRef(tab)}!C${firstDataRow}:AK`; // C..AK (AK = 연결 미팅 id)
@@ -197,6 +207,7 @@ export async function findRowByLink(
   // 1) id 우선
   if (key.meetingId) {
     for (let i = 0; i < values.length; i++) {
+      if (skip.has(firstDataRow + i)) continue;
       if (toStr((values[i] ?? [])[LINK_ID_OFFSET]).trim() === key.meetingId) {
         return firstDataRow + i;
       }
@@ -208,6 +219,7 @@ export async function findRowByLink(
   if (key.계약일 && key.업체명) {
     for (let i = 0; i < values.length; i++) {
       const r = values[i] ?? [];
+      if (skip.has(firstDataRow + i)) continue;
       if (isManualContractLink(toStr(r[LINK_ID_OFFSET]))) continue;
       if (serialToISODate(r[0]) === key.계약일 && toStr(r[1]).trim() === key.업체명.trim()) {
         return firstDataRow + i;
@@ -240,17 +252,18 @@ export async function appendFromContract(
   dateCompanyFallback = false,
 ): Promise<{ row: number }> {
   if (await isSheetDetached(spreadsheetId)) return appendSheetlessContract(spreadsheetId, data, carryover, dateCompanyFallback);
+  const inDb = await contractRowsInDb(spreadsheetId);
   if (data.meetingId || dateCompanyFallback) {
     const existing = await findRowByLink(spreadsheetId, {
       meetingId: data.meetingId,
       ...(dateCompanyFallback ? { 계약일: data.계약일, 업체명: data.업체명 } : {}),
-    });
+    }, inDb.cleared);
     if (existing !== null) {
       await writeContractRow(spreadsheetId, existing, data, carryover, opts);
       return { row: existing };
     }
   }
-  const row = await findFirstEmptyRow(spreadsheetId);
+  const row = await findFirstEmptyRow(spreadsheetId, inDb.used);
   await writeContractRow(spreadsheetId, row, data, carryover, opts);
   return { row };
 }
@@ -358,13 +371,7 @@ export async function clearRow(
   row: number,
   opts?: { syncDb?: boolean },
 ): Promise<void> {
-  // ADR-0038: 시트 없는 계정은 배치를 읽을 시트도, 지킬 머리줄도 없다 — 읽으려 들면 DB 행을 지우기 전에 멈춘다.
-  if (opts?.syncDb && (await isSheetDetached(spreadsheetId))) {
-    await clearContractRowInDbSync(spreadsheetId, row);
-    return;
-  }
-  const { tab, firstDataRow } = await resolveLayout(spreadsheetId);
-  if (row < firstDataRow) {
+  if (row < (await firstContractRow(spreadsheetId))) {
     throw new Error(`[contract-payment] 헤더 행 보호: row ${row} clear 거부`);
   }
   if (opts?.syncDb) {
@@ -372,6 +379,7 @@ export async function clearRow(
     queueContractRowSync(spreadsheetId, row);
     return;
   }
+  const { tab } = await resolveLayout(spreadsheetId);
   const range = `${tabRef(tab)}!C${row}:AO${row}`; // 이월(AI~AJ)·연결 id(AK)·해지(AL~AO)도 함께 clear
   await sheetsClient().spreadsheets.values.clear({
     spreadsheetId,

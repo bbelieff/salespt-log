@@ -9,6 +9,7 @@ import {
   readAll,
   updateUserFields,
 } from "@/repo/contract-payment";
+import { contractRowsInDb } from "@/repo/contract-rows-in-db";
 import type { ContractPayment } from "@/types";
 import { manualContractLink } from "@/util/contract-link";
 import { findMeetingsByDateRecord, getMeetingRecord, patchMeetingRecord } from "./meetings-write";
@@ -146,10 +147,12 @@ async function findPriorContractRetry(
   spreadsheetId: string,
   cp: { 계약일: string; 업체명: string; 수임비: number },
 ): Promise<number | null> {
-  const rows = await readAll(spreadsheetId);
+  // 지웠지만 시트 비우기가 아직 안 끝난 줄은 재시도가 아니다 — 거기에 저장하면 새 계약이 지운 줄에 묻힌다.
+  const [rows, { cleared }] = await Promise.all([readAll(spreadsheetId), contractRowsInDb(spreadsheetId)]);
   const name = cp.업체명.trim();
   const found = rows.find(
     (r) =>
+      !(r.row && cleared.has(r.row)) &&
       r.구분 === "이월" &&
       (r.이월원본행id ?? "").startsWith("prior:") &&
       r.계약일 === cp.계약일 &&
