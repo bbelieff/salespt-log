@@ -11,6 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider, notifyManager } from "@tanstack/react-query";
 
 await vi.hoisted(async () => { Object.assign(globalThis, { React: await import("react"), IS_REACT_ACT_ENVIRONMENT: true }); });
+/** 시험 속 오늘. 일정·계약 화면은 파일을 처음 읽을 때 오늘을 정하므로(page.tsx TODAY_ISO), 화면을 불러오기 전에 시계부터 맞춘다. */
+const DAY = vi.hoisted(() => {
+  const day = "2026-12-29";
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T06:00:00Z`) });
+  return day;
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/schedule" }));
 // 일정·계약 화면에서 이 시험과 상관없는 칸은 비운다.
 vi.mock("@/components/TopHeader", () => ({ default: () => null }));
@@ -31,7 +37,6 @@ import { pickDate } from "../components/pick-date";
 
 notifyManager.setScheduler(queueMicrotask); // 조회 알림을 타이머로 미루지 않는다 — 시험이 빨라진다
 
-const DAY = "2026-12-29";
 type Sent = { method: string; url: string; body: Record<string, unknown> };
 type Answer = () => Promise<Response>;
 const json = (body: unknown, status = 200): Answer => async () => new Response(JSON.stringify(body), { status });
