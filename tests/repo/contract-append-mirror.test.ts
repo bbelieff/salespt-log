@@ -25,7 +25,7 @@ vi.mock("@/lib/analytics/api-timing", () => ({
   captureServerEvent: (...a: unknown[]) => captureServerEvent(...(a as [])),
 }));
 
-import { mirrorContractRowDurable } from "@/repo/contract-append-mirror";
+import { contractRowsOnTheWay, mirrorContractRowDurable } from "@/repo/contract-append-mirror";
 
 const SHEET = "sheet-1";
 const ROW = 12;
@@ -106,5 +106,23 @@ describe("mirrorContractRowDurable — fire-and-forget, 절대 throw 안 함", (
     expect(upsertSheetRow).toHaveBeenCalledWith(
       expect.objectContaining({ cohort: "?", email: "" }),
     );
+  });
+});
+
+describe("contractRowsOnTheWay — 시트에는 적혔지만 아직 DB 에 못 들어간 줄", () => {
+  it("⑦ 들어가면 바로 빠지고, 끝내 못 들어간 줄은 시트 대조가 보충할 때까지(15분) 기억한다 · 다른 시트와 섞이지 않는다", async () => {
+    mirrorContractRowDurable(SHEET, ROW, PAYLOAD);
+    expect(contractRowsOnTheWay(SHEET)).toEqual([ROW]);
+    expect(contractRowsOnTheWay("sheet-2")).toEqual([]);
+    await settle();
+    expect(contractRowsOnTheWay(SHEET)).toEqual([]);
+
+    upsertSheetRow.mockRejectedValue(new Error("down"));
+    mirrorContractRowDurable(SHEET, ROW, PAYLOAD);
+    await settle(); // 8번 모두 실패
+    await vi.advanceTimersByTimeAsync(14 * 60_000);
+    expect(contractRowsOnTheWay(SHEET)).toEqual([ROW]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(contractRowsOnTheWay(SHEET)).toEqual([]);
   });
 });

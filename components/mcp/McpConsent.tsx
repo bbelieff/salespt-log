@@ -23,9 +23,9 @@ export interface McpConsentProps {
 }
 
 const SCOPES: { step: 1 | 2 | 3; title: string; detail: string }[] = [
-  { step: 1, title: "DB관리", detail: "DB 추가·고치기·지우기 · 컨택 결과와 메모" },
+  { step: 1, title: "DB관리", detail: "DB 추가·고치기·지우기 · 컨택 결과와 메모 · 업체정보" },
   { step: 2, title: "일정·계약", detail: "미팅 예약·변경·결과 · 계약 등록" },
-  { step: 3, title: "실무/수납", detail: "수납 · 할 일 추가·지우기" },
+  { step: 3, title: "실무/수납", detail: "실무진행 · 수납 · 할 일 추가·지우기" },
 ];
 
 export default function McpConsent({ clientName, clientHost, email, busy = null, error = null, onAllow, onDeny, switchAccountHref }: McpConsentProps) {
@@ -65,7 +65,7 @@ export default function McpConsent({ clientName, clientHost, email, busy = null,
             ))}
             <li className="flex items-center gap-3 px-3.5 py-3">
               <span className="inline-flex h-6 w-16 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600"><Search aria-hidden className="h-3.5 w-3.5" /></span>
-              <p className="text-sm text-slate-700">업체 기록 · 할 일 · 실적 · 트레이닝일지 보기</p>
+              <p className="text-sm text-slate-700">업체 기록 · 업체정보(신용점수·매출 등) · 할 일 · 실적 · 트레이닝일지 보기</p>
             </li>
           </ul>
 
