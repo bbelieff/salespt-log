@@ -1,10 +1,10 @@
 import {context} from 'esbuild';
-import {readFileSync,readdirSync,mkdtempSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
+import {makeTempDir} from '../_temp-dir.mjs';
 import {join,resolve} from 'node:path';
-import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {spawnSync} from 'node:child_process';
-const dir=mkdtempSync(join(tmpdir(),'db-sheet-mockup-'));
+const dir=makeTempDir('db-sheet-mockup');
 const nav=`import React,{useSyncExternalStore} from 'react';const subscribe=f=>{window.addEventListener('popstate',f);return()=>window.removeEventListener('popstate',f)};export const usePathname=()=>useSyncExternalStore(subscribe,()=>location.pathname);export const go=p=>{if(!p.startsWith('/')||p.startsWith('//'))return;history.pushState({},'',p);window.dispatchEvent(new PopStateEvent('popstate'))};export const useRouter=()=>({push:go,replace:go,refresh:()=>{}});export const useSearchParams=()=>new URLSearchParams(location.search);export default function Link({href,children,onClick,...p}){return <a {...p} href={href} onClick={e=>{e.preventDefault();if(onClick)onClick(e);else go(String(href))}}>{children}</a>}`;
 const mocks={
  './company-doc/CompanyDocAutofillButton':`export default function MockDoc(){return null;}`,

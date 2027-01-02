@@ -1,12 +1,12 @@
 // 간편인증 서류 조회 목업 — 실제 앱 CSS·컴포넌트 + 합성 상태. 제공사·API·자격증명 없음.
 // 실행: node tests/browser/simple-auth-server.mjs  (PORT 환경변수로 포트 고정 가능)
 import { context } from "esbuild";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
-const dir = mkdtempSync(join(tmpdir(), "salespt-simple-auth-"));
+const dir = makeTempDir("salespt-simple-auth");
 const bundle = await context({ entryPoints: ["tests/browser/simple-auth/fixture.tsx"], bundle: true, outfile: join(dir, "app.js"), platform: "browser", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' } });
 await bundle.rebuild();
 await bundle.watch();

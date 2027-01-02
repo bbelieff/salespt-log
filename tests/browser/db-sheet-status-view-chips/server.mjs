@@ -1,10 +1,10 @@
 import { build } from "esbuild";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
+import { makeTempDir } from "../_temp-dir.mjs";
 import { join } from "node:path";
 
-const output = mkdtempSync(join(tmpdir(), "db-sheet-status-chips-"));
+const output = makeTempDir("db-sheet-status-chips");
 await build({
   entryPoints: ["tests/browser/db-sheet-status-view-chips/App.tsx"],
   bundle: true,

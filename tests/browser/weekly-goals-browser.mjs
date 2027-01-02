@@ -1,8 +1,8 @@
 // Real React components + local in-memory API; not production auth/DB/live Notion verification.
 // QA_TOOLS_DIR points to an external tooling install containing playwright. No production credentials.
 import { createRequire } from "node:module";
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { resolve, join } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
@@ -11,7 +11,7 @@ import { privateRegressions } from "./weekly-goals-private-browser.mjs";
 import { build } from "esbuild";
 const requireTools = createRequire(resolve(process.env.QA_TOOLS_DIR, "package.json"));
 const { chromium } = requireTools("playwright");
-const dir = mkdtempSync(join(tmpdir(), "weekly-goals-browser-"));
+const dir = makeTempDir("weekly-goals-browser");
 const output = process.env.WEEKLY_GOALS_EVIDENCE_DIR
   ? resolve(process.env.WEEKLY_GOALS_EVIDENCE_DIR)
   : resolve("docs/qa/weekly-goals-evidence");

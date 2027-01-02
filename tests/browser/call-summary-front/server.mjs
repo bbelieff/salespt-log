@@ -1,11 +1,11 @@
 // 통화 정리 앞단 화면 확인 서버 — 가상 데이터만, 바깥 요청 없음. 실행: node tests/browser/call-summary-front/server.mjs
 import { build } from "esbuild";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, existsSync } from "node:fs";
+import { makeTempDir } from "../_temp-dir.mjs";
 import { join } from "node:path";
 
-const output = mkdtempSync(join(tmpdir(), "call-summary-front-"));
+const output = makeTempDir("call-summary-front");
 await build({
   entryPoints: ["tests/browser/call-summary-front/App.tsx"], bundle: true, outfile: join(output, "app.js"),
   platform: "browser", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' },

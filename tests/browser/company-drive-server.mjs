@@ -1,12 +1,12 @@
 /** Synthetic, localhost-only check of the 업체 드라이브 폴더 button and checkbox (ADR-0047); no account or Drive. */
 import {context} from 'esbuild';
-import {mkdtempSync,readFileSync,readdirSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {readFileSync,readdirSync} from 'node:fs';
+import {makeTempDir} from './_temp-dir.mjs';
 import {join} from 'node:path';
 import {createServer} from 'node:http';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-const dir=mkdtempSync(join(tmpdir(),'company-drive-'));
+const dir=makeTempDir('company-drive');
 const css=spawnSync(process.execPath,['node_modules/tailwindcss/lib/cli.js','-i','app/globals.css','-o',join(dir,'style.css'),'--content','./app/**/*.tsx,./components/**/*.tsx,./tests/browser/company-drive-fixture.tsx'],{encoding:'utf8'});
 assert.equal(css.status,0,css.stderr);
 const bundle=await context({entryPoints:['tests/browser/company-drive-fixture.tsx'],bundle:true,outfile:join(dir,'app.js'),platform:'browser',jsx:'automatic',logLevel:'warning',external:['tesseract.js','pdfjs-dist/*'],define:{'process.env':'{}','process.env.NODE_ENV':'"development"'},plugins:[{name:'fixture-navigation-only',setup(build){build.onResolve({filter:/^next\/navigation$/},args=>({path:args.path,namespace:'navigation'}));build.onLoad({filter:/.*/,namespace:'navigation'},()=>({loader:'js',contents:'export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});export const usePathname=()=>"/header-release";export const useSearchParams=()=>new URLSearchParams();'}));}}]});

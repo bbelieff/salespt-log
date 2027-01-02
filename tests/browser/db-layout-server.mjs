@@ -1,11 +1,11 @@
 // Actual RowForm + production CSS; synthetic local state, no API or credentials.
 import { context } from "esbuild";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
-const dir = mkdtempSync(join(tmpdir(), "salespt-db-layout-"));
+const dir = makeTempDir("salespt-db-layout");
 const bundle = await context({ entryPoints: ["tests/browser/db-layout-fixture.tsx"], bundle: true, outfile: join(dir, "app.js"), platform: "browser", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' } });
 await bundle.rebuild();
 await bundle.watch();

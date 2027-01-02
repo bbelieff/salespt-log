@@ -1,13 +1,13 @@
 // 트레이닝일지 화면 확인 서버 — node tests/browser/training-log-server.mjs [포트]. 합성 응답만(training-log-fixture.tsx).
 import { build } from "esbuild";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const dir = mkdtempSync(join(tmpdir(), "training-log-"));
+const dir = makeTempDir("training-log");
 const css = spawnSync(process.execPath, ["node_modules/tailwindcss/lib/cli.js", "-i", "app/globals.css", "-o", join(dir, "style.css")], { encoding: "utf8" });
 assert.equal(css.status, 0, css.stderr);
 await build({

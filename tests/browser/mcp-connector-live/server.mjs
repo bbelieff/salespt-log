@@ -4,13 +4,13 @@
  * 장면: ?s=consent|consent-busy|consent-error|list|empty|off|chat
  */
 import { context } from "esbuild";
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { makeTempDir } from "../_temp-dir.mjs";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 
-const dir = mkdtempSync(join(tmpdir(), "mcp-connector-live-"));
+const dir = makeTempDir("mcp-connector-live");
 const nav = `import React,{useSyncExternalStore} from 'react';const subscribe=f=>{window.addEventListener('popstate',f);return()=>window.removeEventListener('popstate',f)};export const usePathname=()=>useSyncExternalStore(subscribe,()=>location.pathname);export const go=p=>{history.pushState({},'',p);window.dispatchEvent(new PopStateEvent('popstate'))};export const useRouter=()=>({push:go,replace:go,refresh:()=>{},prefetch:()=>{}});export const useSearchParams=()=>new URLSearchParams(location.search);export default function Link({href,children,...p}){return <a {...p} href={href}>{children}</a>}`;
 const mocks = { "next-auth/react": `export const signOut=()=>{};export const useSession=()=>({data:null});` };
 const ctx = await context({

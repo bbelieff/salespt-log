@@ -1,13 +1,13 @@
 // Local synthetic API + actual components/CSS/fonts. Browser interaction is performed separately.
 // Run: node tests/browser/weekly-pt-results-server.mjs
 import { build } from "esbuild";
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { makeTempDir } from "./_temp-dir.mjs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-const dir = mkdtempSync(join(tmpdir(), "student-dashboard-"));
+const dir = makeTempDir("student-dashboard");
 await build({ entryPoints: ["tests/browser/weekly-pt-results-fixture.tsx"], bundle: true,
   outfile: join(dir, "app.js"), platform: "browser", jsx: "automatic",
   define: { "process.env": "{}", "process.env.NODE_ENV": '"development"' },
