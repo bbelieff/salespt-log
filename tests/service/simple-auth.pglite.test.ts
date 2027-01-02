@@ -27,6 +27,8 @@ const BIZ = [
 ];
 const VAT = [{ resCompanyIdentityNo: "2148877123", commStartDate: "20250101", resIncomeTotalAmt: "500000000", resIssueDate: "20261109" }];
 
+// 운영 스위치(SIMPLE_AUTH_PAUSED)와 상관없이 흐름 자체를 본다 — 멈춤은 simple-auth-paused.test.ts.
+vi.mock("@/config/simple-auth", async (orig) => ({ ...(await orig<typeof import("@/config/simple-auth")>()), SIMPLE_AUTH_PAUSED: false }));
 vi.mock("@/repo/db/client", () => ({ dbEnabled: () => true, getDbPool: () => h.db }));
 vi.mock("@/repo/deploy-drain", () => ({ simpleAuthDraining: () => h.draining, reportSimpleAuthActive: (n: number) => { h.active.push(n); } }));
 vi.mock("@/repo/users", () => ({ findUserByEmail: async () => ({ spreadsheetId: "sheet-a" }) }));
