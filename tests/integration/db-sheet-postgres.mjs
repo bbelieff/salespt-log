@@ -171,7 +171,7 @@ async function buildBundle() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   const outfile = resolve(process.argv[3] || "artifacts/db-sheet-postgres-probe.cjs");
   await mkdir(dirname(outfile), { recursive: true });
-  const migration = await readFile(resolve(root, "lib/repo/db/migrations/0008_db_sheet.sql"), "utf8");
+  const migration = (await Promise.all(["0008_db_sheet", "0014_call_records"].map((f) => readFile(resolve(root, `lib/repo/db/migrations/${f}.sql`), "utf8")))).join("\n");
   const mock = {
     identity: `export class StudentViewContextError extends Error {} export const requireStudentViewContext=async()=>({email:globalThis.__dbSheetProbeUser.email}); export const getWritableUserEmail=async()=>globalThis.__dbSheetProbeWritable;`,
     users: `export const findUserByEmail=async(email)=>email===globalThis.__dbSheetProbeUser.email?globalThis.__dbSheetProbeUser:null;`,

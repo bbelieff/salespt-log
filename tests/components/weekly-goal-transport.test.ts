@@ -21,6 +21,12 @@ describe("goal transport status without trusted response body", () => {
     if (!(error instanceof GoalRequestError)) throw new Error("Expected typed transport error");
     expect(error.status).toBe(status); expect(goalAccessDenied(error)).toBe(false);
   });
+  it("보기 전용에서 저장하면 쉬운 말로 알리고, 볼 권한이 사라진 것으로 보지 않는다(쓰던 글이 지워지지 않게)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "view_only", message: "보기 전용이에요." }, { status: 403 })));
+    const error = await goalJSON("/fixture", {}).catch(e => e);
+    expect(error).toMatchObject({ status: 403, message: "보기 전용이에요." });
+    expect(goalAccessDenied(error)).toBe(false);
+  });
   it("does not turn invalid successful JSON into a saved success", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>not JSON</html>")));
     await expect(goalJSON("/fixture", {})).rejects.toMatchObject({ status: 200 });

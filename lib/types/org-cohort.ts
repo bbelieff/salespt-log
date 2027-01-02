@@ -42,6 +42,14 @@ export function isOrgCohortLabel(label: string | null | undefined): boolean {
   return t.endsWith(ORG_LABEL_SUFFIX) && t.length > ORG_LABEL_SUFFIX.length;
 }
 
+/**
+ * 보관(퇴사)한 조직원인가(ADR-0046 결정 9) — 기록은 남고 접속·AI 연결·알림·자동 가져오기가 쉰다.
+ * 숫자 기수의 보관은 수료라 계속 쓴다(ADR-0031) — status 만 보고 막지 말고 이 함수를 쓴다.
+ */
+export function isPausedOrgMember(u: { cohort: string; status: string } | null | undefined): boolean {
+  return u?.status === "archived" && isOrgCohortLabel(u.cohort);
+}
+
 /** 라벨 → 조직 이름. 조직 라벨이 아니면 "". */
 export function orgNameFromLabel(label: string | null | undefined): string {
   if (!isOrgCohortLabel(label)) return "";

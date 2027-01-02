@@ -1,15 +1,17 @@
 /**
  * MCP 비서 조회 4종(2026-12-15 belie 「A~Z 비서」 1차) — today_brief · company_detail · my_stats · list_contracts.
- * 본인 기록만(토큰의 이메일 하나). 신용점수·매출·연체·자금·사업자번호·DB 메모 칸은 AI 에게 돌려주지 않는다
- * (상담 메모는 돌려준다 — 「전화 전 정리」에 필요, 본인이 쓴 통화 기록).
+ * 본인 기록만(토큰의 이메일 하나). 받은 DB 의 신용점수·매출·연체·자금·사업자번호·메모 칸은 AI 에게 돌려주지 않는다
+ * (상담 메모는 돌려준다 — 「전화 전 정리」에 필요, 본인이 쓴 통화 기록). 본인이 채운 업체정보는 company_detail 이 돌려준다
+ * (2026-12-29 belie — 저장 전후 값을 확인하려고). 주민등록번호·생년월일 칸은 싣지 않고, 메모·현황 같은 글에 섞인 주민등록번호는 가린다.
  * 실적 숫자는 화면과 같은 정의: 컨택·유입·미팅예약 = 일별 기록(sales), 매출 = 수임비 + 수납액 − 반환액(ADR-0034).
  */
 import type { z } from "zod";
 import { appBaseUrl } from "@/config";
 import type { ContractPayment, Meeting } from "@/types";
 import type { CompanyDetailInput, ListContractsInput, MyStatsInput, TodayBriefInput } from "@/types/mcp";
-import { isHaltedSlot, slotsOf } from "@/lib/analytics/contract-slots";
+import { isHaltedSlot, slotHasData, slotsOf } from "@/lib/analytics/contract-slots";
 import { periodBounds, periodRevenue } from "@/util/finance-period";
+import { maskIdNumbers } from "@/util/id-number";
 import { todayKST } from "@/util/week";
 import { readSalesRowsFromDb } from "@/repo/db/client";
 import { loadDbSheet } from "./db-sheet";
@@ -17,17 +19,18 @@ import { resolveCtx as meetingCtx } from "./contact";
 import { getMeetingRecord, listAllMeetingsRecord } from "./meetings-write";
 import { loadContractPayments } from "./contract-payment";
 import { listAllTodos } from "./todos";
+import { companyInfoView, contractInfo } from "./mcp-company-info";
 import { isMcpFail, mcpDbContext, mcpFail, type McpToolResult } from "./mcp-tools";
 
 export const BRIEF_LIMIT = 20;
 
 const meetingView = (m: Meeting) => ({
-  meetingId: m.id, company: m.업체명, date: m.미팅날짜, time: m.미팅시간, place: m.장소, status: m.상태, reason: m.미팅사유,
+  meetingId: m.id, company: m.업체명, date: m.미팅날짜, time: m.미팅시간, place: m.장소, status: m.상태, reason: maskIdNumbers(m.미팅사유),
 });
 
 const slotView = (cp: ContractPayment) => slotsOf(cp)
-  .filter(([, s]) => s.진행기관.trim() || s.승인금액 || s.수납액 || s.수납일)
-  .map(([slot, s]) => ({ slot, institution: s.진행기관, product: s.진행상품, status: s.현황, approved: s.승인금액, paid: s.수납액, paidAt: s.수납일, halted: isHaltedSlot(s) }));
+  .filter(([, s]) => slotHasData(s))
+  .map(([slot, s]) => ({ slot, institution: maskIdNumbers(s.진행기관), product: maskIdNumbers(s.진행상품), status: maskIdNumbers(s.현황), progress: s.진행률, approved: s.승인금액, paid: s.수납액, paidAt: s.수납일, halted: isHaltedSlot(s) }));
 
 /** 수납이 덜 된 계약 — 받은 돈이 하나도 없거나, 기관·승인금액이 있는데 아직 수납 안 된(멈춤 아닌) 진행건이 있다. */
 export function isUnpaid(cp: ContractPayment): boolean {
@@ -59,14 +62,14 @@ export async function todayBrief(email: string, input: z.output<typeof TodayBrie
       meetings: meetings.filter((m) => m.미팅날짜 === date).sort((a, b) => a.미팅시간.localeCompare(b.미팅시간)).map(meetingView),
       callBack: callBack.slice(0, BRIEF_LIMIT).map((l) => ({ leadId: l.id, company: l.company, owner: l.owner, phone: l.phone, nextContact: l.next, overdue: l.next < date, lastResult: l.result, stage: l.stage })),
       callBackTotal: callBack.length,
-      todos: open.slice(0, BRIEF_LIMIT).map((t) => ({ todoId: t.id, title: t.제목, dueDate: t.예정일자, time: t.예정시각, company: t.업체명, overdue: t.예정일자 < date })),
+      todos: open.slice(0, BRIEF_LIMIT).map((t) => ({ todoId: t.id, title: maskIdNumbers(t.제목), dueDate: t.예정일자, time: t.예정시각, company: t.업체명, overdue: t.예정일자 < date })),
       todosTotal: open.length,
       openUrl: `${appBaseUrl()}/schedule`,
     },
   };
 }
 
-/** company_detail — 업체 한 곳의 통화·미팅·계약 기록. */
+/** company_detail — 업체 한 곳의 통화·미팅·계약 기록과 업체정보(계약이 있으면 실무/수납에 보이는 것). */
 export async function companyDetail(email: string, input: z.output<typeof CompanyDetailInput>): Promise<McpToolResult> {
   const ctx = await mcpDbContext(email);
   if (isMcpFail(ctx)) return ctx;
@@ -79,10 +82,11 @@ export async function companyDetail(email: string, input: z.output<typeof Compan
     data: {
       leadId: lead.id, company: lead.company, owner: lead.owner, phone: lead.phone, channel: lead.channel, supplier: lead.supplier,
       dbDate: lead.date, stage: lead.stage, lastResult: lead.result, lastContact: lead.contact.date, nextContact: lead.next,
-      consultNote: lead.contact.note,
+      consultNote: maskIdNumbers(lead.contact.note),
       absences: (lead.absences ?? []).slice(-10),
       meeting: meeting ? meetingView(meeting) : null,
       contract: contract ? contractView(contract) : null,
+      companyInfo: companyInfoView((contract && (await contractInfo(ctx, contract))) ?? lead.contact.ci),
       openUrl: `${appBaseUrl()}/db-sheet`,
     },
   };

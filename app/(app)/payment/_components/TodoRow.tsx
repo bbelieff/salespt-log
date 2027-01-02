@@ -1,8 +1,9 @@
 "use client";
 
-import { forwardRef, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import type { Todo, TodoType } from "@/types";
 import DateInputCustom from "@/components/ui/DateInputCustom";
+import { useUnsavedTodo } from "./useUnsavedTodo";
 
 const TYPE_BADGE: Record<TodoType, string> = { 미팅: "bg-blue-100 text-blue-700", 전화: "bg-green-100 text-green-700", 메시지: "bg-violet-100 text-violet-700", 기타: "bg-slate-100 text-slate-600", 일반: "bg-teal-100 text-teal-700" };
 /** 「+ 결과」·「+ 다음」 점선 태그 — 부모(group) hover 때 실선·옅은 파랑. */
@@ -20,13 +21,14 @@ interface Props {
   /** 「진행 N 기록으로」 지정 버튼(번호 없는 옛 기록 중 진행건이 애매한 것). */
   assignSlot?: number;
   assignTitle?: string;
-  onToggleDone: (done: boolean) => void;
-  onSaveResult: (result: string) => void;
+  /** 완료·결과·진행건 지정은 저장하지 못했으면 reject — 이유를 이 줄 바로 아래에 보여 준다(결과는 적은 글도 남긴다). */
+  onToggleDone: (done: boolean) => Promise<unknown>;
+  onSaveResult: (result: string) => Promise<unknown>;
   /** 「+ 다음」 — 이 기록에 이어지는 새 할 일을 같은 진행건에 만든다. 실패하면 throw(입력 유지). */
   onCreateNext?: (title: string, date: string) => Promise<void>;
   /** 제목을 누르면 내용·일정 고치기(「자세히」 창 수정 모드). */
   onEdit?: () => void;
-  onAssignSlot?: () => void;
+  onAssignSlot?: () => Promise<unknown>;
   onRemove: () => void;
 }
 
@@ -44,27 +46,34 @@ const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ri
   // 방금 완료로 바꾼 체크만 톡 튄다(효과 ③ — 처음 그릴 때 이미 완료인 줄은 가만히).
   const [pop, setPop] = useState(false);
   const result = (t.result ?? "").trim(); // 옛 캐시·합성 데이터 방어
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const { unsaved, saveResult, save, drop } = useUnsavedTodo(t, onSaveResult);
+  const [draft, setDraft] = useState<string | null>(null); // null = 적는 중이 아님
+  const editing = draft !== null || unsaved?.text !== undefined;
   const [nextOpen, setNextOpen] = useState(false);
   const settled = useRef(false); // Enter/Esc 로 닫은 뒤 뒤따르는 blur 가 한 번 더 저장하지 않게
-  const open = () => { settled.current = false; setDraft(result); setEditing(true); };
-  const close = () => { settled.current = true; setEditing(false); setDraft(""); };
-  const commit = (value: string, fromBlur: boolean) => {
+  const open = () => { settled.current = false; setDraft(result); };
+  const close = () => { settled.current = true; setDraft(null); drop(); };
+  const commit = async (value: string, fromBlur: boolean) => {
     if (settled.current) return;
     const next = value.trim();
-    // 빈 값: 새로 쓰는 중이면 그냥 닫고, 고치는 중 Enter 면 결과를 지운다(blur 는 원래대로).
-    if (!next && (fromBlur || !result)) return close();
-    if (next !== result) onSaveResult(next);
     close();
+    // 빈 값: 새로 쓰는 중이면 그냥 닫고, 고치는 중 Enter 면 결과를 지운다(blur 는 원래대로).
+    if (next === result || (!next && fromBlur)) return;
+    if (await saveResult(next)) settled.current = false; // 저장하지 못해 다시 열린 칸
   };
+  const why = useRef<HTMLParagraphElement>(null);
+  // 화면 맨 아래 줄을 눌렀으면 이유가 화면 밑으로 떨어진다 — 보일 만큼만 올린다. 줄이 화면 밖이면 그대로 둔다(다른 칸을 적는 중일 수 있다).
+  useEffect(() => {
+    const line = why.current;
+    if (line && line.getBoundingClientRect().bottom > window.innerHeight && line.parentElement!.getBoundingClientRect().top < window.innerHeight) line.scrollIntoView({ block: "nearest" });
+  }, [unsaved]);
   const canNext = !!onCreateNext && done;
   const tint = ring ? "ring-2 ring-inset ring-blue-400" : fresh ? "bg-blue-50" : "";
   const when = !t.예정일자 ? "일정 미정" : `${t.예정일자.slice(5).replace("-", "/")}${t.예정시각 ? ` ${t.예정시각}` : ""}`;
   return (
     <div ref={ref} data-todo-id={t.id} className={`px-2 py-1.5 transition-colors duration-700 ${tint}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-        {!history && <input type="checkbox" aria-label="완료 토글" checked={t.완료여부} onChange={(e) => { setPop(e.target.checked); onToggleDone(e.target.checked); }} onAnimationEnd={() => setPop(false)} className={`h-4 w-4 shrink-0 accent-blue-600 ${pop ? "fx-check-pop" : ""}`}/>}
+        {!history && <input type="checkbox" aria-label="완료 토글" checked={t.완료여부} onChange={(e) => { setPop(e.target.checked); void save(onToggleDone(e.target.checked)); }} onAnimationEnd={() => setPop(false)} className={`h-4 w-4 shrink-0 accent-blue-600 ${pop ? "fx-check-pop" : ""}`}/>}
         {history && <span role="img" aria-label="한 일" title="한 일" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-blue-700 text-white"><svg viewBox="0 0 16 16" aria-hidden="true" className="h-3 w-3"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>}
         {t.type !== "기타" && <span className={`shrink-0 rounded px-1.5 py-0.5 text-px-11 ${TYPE_BADGE[t.type]}`}>{t.type}</span>}
         {onEdit ? (
@@ -93,26 +102,27 @@ const TodoRow = forwardRef<HTMLDivElement, Props>(function TodoRow({ todo: t, ri
               <span className="text-slate-400">결과 · </span>{result}
             </button>
           )}
-          {assignSlot && <button type="button" onClick={onAssignSlot} title={assignTitle} className="shrink-0 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-px-11 font-semibold text-amber-800 hover:bg-amber-100">진행 {assignSlot} 기록으로</button>}
+          {assignSlot && <button type="button" onClick={() => void save(onAssignSlot?.())} title={assignTitle} className="shrink-0 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-px-11 font-semibold text-amber-800 hover:bg-amber-100">진행 {assignSlot} 기록으로</button>}
         </div>
       )}
       {editing && (
         <input
-          autoFocus
+          autoFocus={draft !== null} // 저장하지 못해 다시 열린 칸은 지금 쓰는 칸의 초점을 빼앗지 않는다
           aria-label="결과 메모"
-          value={draft}
+          value={draft ?? unsaved?.text ?? ""}
           maxLength={300}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (e.key === "Enter") { e.preventDefault(); commit(draft, false); }
+            if (e.key === "Enter") { e.preventDefault(); void commit(e.currentTarget.value, false); }
             if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
           }}
-          onBlur={(e) => commit(e.currentTarget.value, true)}
+          onBlur={(e) => void commit(e.currentTarget.value, true)}
           placeholder="결과"
           className={`mt-1 w-full ${INPUT}`}
         />
       )}
+      {unsaved && <p ref={why} role="alert" className="mt-1 scroll-mb-10 break-keep break-words text-px-11 font-medium text-red-600">{unsaved.why}</p>}
       {nextOpen && onCreateNext && <NextTodoInput onCreate={onCreateNext} onClose={() => setNextOpen(false)}/>}
     </div>
   );
@@ -150,7 +160,7 @@ function NextTodoInput({ onCreate, onClose }: { onCreate: (title: string, date: 
           <button type="button" onClick={onClose} disabled={busy} aria-label="다음 할 일 적기 취소" className="h-8 shrink-0 rounded-md px-2 text-xs font-semibold text-slate-500 pc:h-9 hover:bg-slate-100">취소</button>
         </div>
       </div>
-      {error && <p role="alert" className="mt-1 text-px-11 font-medium text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-1 break-keep break-words text-px-11 font-medium text-red-600">{error}</p>}
     </div>
   );
 }

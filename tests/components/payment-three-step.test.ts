@@ -31,7 +31,7 @@ vi.mock("@/query/todos-hooks", () => ({
   newTodoOperationId: () => "11111111-1111-4111-8111-111111111111",
   useCreateTodo: () => ({ mutateAsync: mocks.create, isPending: false }),
   usePatchTodo: () => ({ mutate: vi.fn() }),
-  useRemoveTodo: () => ({ mutate: mocks.remove }),
+  useRemoveTodo: () => ({ mutateAsync: mocks.remove }),
 }));
 vi.mock("@/app/(app)/payment/_components/MeetingLinkPicker", () => ({ default: () => null }));
 
@@ -211,7 +211,7 @@ describe("⑥ 할 일 지우기 — 44px 칸 + 5초 되돌리기", () => {
     act(() => { vi.advanceTimersByTime(TODO_UNDO_MS - 1); });
     expect(mocks.remove).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(1); });
-    expect(mocks.remove).toHaveBeenCalledWith({ contractRef: "2026-09-04|합성상사", id: "t1" }, expect.objectContaining({ onError: expect.any(Function) }));
+    expect(mocks.remove).toHaveBeenCalledWith({ contractRef: "2026-09-04|합성상사", id: "t1" });
     expect(el!.textContent).not.toContain("서류 받기"); // 목록이 새로 오기 전 깜빡이지 않게 숨긴 채
     expect(toast()).toBeNull();
     act(() => del()!.click()); // 남은 「두 번째」
@@ -220,12 +220,12 @@ describe("⑥ 할 일 지우기 — 44px 칸 + 5초 되돌리기", () => {
     expect(mocks.remove.mock.calls[1]![0]).toEqual({ contractRef: "2026-09-04|합성상사", id: "t2" });
   });
 
-  it("서버가 못 지우면 줄을 다시 보이고 알린다", () => {
+  it("서버가 못 지우면 줄을 다시 보이고 알린다", async () => {
     vi.useFakeTimers();
-    mocks.remove.mockImplementation((_args: unknown, { onError }: { onError: () => void }) => onError());
+    mocks.remove.mockRejectedValue(new Error("지우지 못함"));
     mount(section([todo()]));
     act(() => del()!.click());
-    act(() => { vi.advanceTimersByTime(TODO_UNDO_MS); });
+    await act(async () => { vi.advanceTimersByTime(TODO_UNDO_MS); });
     expect(el!.textContent).toContain("서류 받기");
     expect(el!.querySelector('[role="alert"]')?.textContent).toContain("지우지 못했어요");
   });

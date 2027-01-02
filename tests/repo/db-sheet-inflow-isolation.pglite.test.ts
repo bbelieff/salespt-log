@@ -14,7 +14,7 @@ let n=0;
 const input=(date:string)=>DbSheetLeadInput.parse({id:randomUUID(),date,channel:'직접생산',company:'합성 격리 '+(++n)});
 const writes=()=>fixture.statements.filter(s=>/^\s*(insert|update|delete|alter|create|drop)\b/i.test(s));
 const snapshot=async()=>JSON.stringify(await Promise.all(['db_sheet_leads','db_sheet_history','db_sheet_contacts','db_sheet_imports','sheet_rows'].map(t=>fixture.db!.query(`select to_jsonb(t) as row from ${t} t order by to_jsonb(t)::text`))));
-beforeAll(async()=>{fixture.db=new PGlite();await fixture.db.exec('create table sheet_rows(cohort text,email text,spreadsheet_id text,tab text,row_key text,payload jsonb,mirror_pending boolean default false,updated_at timestamptz default now(),unique(spreadsheet_id,tab,row_key));');await fixture.db.exec(readFileSync('lib/repo/db/migrations/0008_db_sheet.sql','utf8'));},60000);
+beforeAll(async()=>{fixture.db=new PGlite();await fixture.db.exec('create table sheet_rows(cohort text,email text,spreadsheet_id text,tab text,row_key text,payload jsonb,mirror_pending boolean default false,updated_at timestamptz default now(),unique(spreadsheet_id,tab,row_key));');await fixture.db.exec(readFileSync('lib/repo/db/migrations/0008_db_sheet.sql','utf8'));await fixture.db.exec(readFileSync('lib/repo/db/migrations/0014_call_records.sql','utf8'));},60000);
 afterAll(async()=>{await fixture.db?.close();});
 it('isolates one corrupt row, removes stale raw status and keeps another row usable without read writes',async()=>{
  const bad=(await saveDbSheetLead(ctx,input('2030-01-01'),null)).lead;

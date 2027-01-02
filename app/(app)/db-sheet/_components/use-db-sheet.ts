@@ -25,8 +25,8 @@ export function useDbSheet() {
     contactDraft,
   }));
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
-  // DB 목록이 없는 기수(unsupported)는 지킬 변경이 없다 — 일별 기록으로 보낼 때 미저장 확인을 띄우지 않는다.
-  const blocking = !!state.error && state.errorCode !== "unsupported";
+  // 목록을 못 불러온 것(error)은 지킬 변경이 없다 — DB 목록이 없는 기수를 일별 기록으로 보낼 때 미저장 확인을 띄우지 않는다.
+  const blocking = state.failed.length > 0;
   useEffect(() => store.load(), [store]);
   useEffect(() => {
     const prevent = (event: BeforeUnloadEvent) => { if (state.pending || blocking) event.preventDefault(); };
@@ -41,7 +41,7 @@ export function useDbSheet() {
     stage: store.stage, absence: store.absence, linkMeeting: store.linkMeeting, changeChannel: store.changeChannel, bulkInflow: store.bulkInflow, scheduleDelete: store.scheduleDelete, undoDelete: store.undoDelete, commitDelete: store.commitDelete,
     bulkSupplier: store.bulkSupplier, listTrash: store.listTrash, restoreTrash: store.restoreTrash, emptyTrash: store.emptyTrash,
     edit: store.edit, asInfo: store.asInfo, contact: store.contact, record: store.record, register: store.register,
-    add: store.add, flush: store.flush, recordingPreview: store.recordingPreview, configure: store.configure,
+    add: store.add, flush: store.flush, flushAll: store.flushAll, recordingPreview: store.recordingPreview, configure: store.configure,
     inflowPreview: store.inflowPreview, configureInflow: store.configureInflow, reload: store.reload,
   };
 }

@@ -1,6 +1,7 @@
 import { decodeImport } from './model';
 import { xlsxToText } from './xlsx';
 import { XlsxImportLimitError } from './xlsx-zip';
+import { NoAnswerError, notLoaded } from '@/util/api-fetch';
 
 export const IMPORT_FILE_ACCEPT = '.xlsx,.xls,.csv,.tsv,.txt';
 export const IMPORT_FILE_HINT = '엑셀 XLSX · XLS · CSV · TSV · TXT / 최대 5MB';
@@ -15,12 +16,12 @@ export async function readImportFile(file: Pick<File, 'name' | 'size' | 'arrayBu
   const buffer = await file.arrayBuffer();
   let raw: string;
   if (extension === 'xls') {
-    const { xlsToText } = await import('./xls');
+    const { xlsToText } = await import('./xls').catch((e: unknown) => { throw notLoaded(e); });
     raw = await xlsToText(buffer);
   } else if (extension === 'xlsx') {
     try { raw = await xlsxToText(buffer); }
     catch (error) {
-      if (error instanceof XlsxImportLimitError) throw error;
+      if (error instanceof XlsxImportLimitError || error instanceof NoAnswerError) throw error;
       throw new Error('엑셀 파일을 읽지 못했습니다. 암호를 해제하고 .xlsx로 다시 저장해 주세요.');
     }
   } else raw = decodeImport(buffer);

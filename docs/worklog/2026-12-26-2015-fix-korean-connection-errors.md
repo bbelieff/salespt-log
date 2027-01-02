@@ -1,0 +1,13 @@
+## 2026-12-26 · fix/korean-connection-errors — 연결이 끊기거나 서버가 응답하지 않을 때 영어 원문 대신 우리말 한 문장
+
+- 요청: DB 목록에서 연결을 끊고 저장하면 「Failed to fetch 새로고침」이 보인다. 읽고 바로 움직일 수 있는 짧은 우리말로. 병합·배포는 belie 확인 뒤, PR 1566 배포가 먼저.
+- 원인: 요청 함수가 브라우저 원문(`fetch` 실패 · HTML 을 `json()` 으로 읽은 실패)·`HTTP 502`·5xx 에 실린 서버의 영어 이유를 그대로 던지고, 화면은 `e.message` 를 그대로 낸다.
+- 변경: `lib/util/api-fetch.ts` 하나에서 막는다. 훅 다섯 곳에 똑같이 있던 `fetchJSON` 을 여기로 합쳤고, 직접 `fetch` 하던 저장(DB 목록·통화·자동 확인·가져오기·대본·TXT 생성·삭제한 미팅 복원·DB생산 추가)은 `apiFetch` 로 바꿨다.
+- 독립 검증(읽기 전용)이 찾아 함께 고친 것: ① 여러 줄 공급처 바꾸기가 막힌 저장인데 「다시 시도」라고 하던 것 ② 5xx 에 영어 이유만 실려 온 실무/수납·대시보드·일정·DB생산 저장 ③ 파일을 고를 때 내려받는 읽기 코드(`.xls`·`.xlsx`·통화 PDF)를 못 받았을 때 ④ 삭제한 미팅 복원이 실패했는데 옆 「다시 시도」는 목록만 다시 읽던 것(목록 실패에만 붙임) ⑤ TXT 를 내려받는 도중 끊김.
+- 최신 master 와 맞춤(2026-12-29): PR 1571 이 DB 목록의 불러오기·저장 실패를 목록 안에서 이미 우리말로 고쳐서(한 업체가 실패해도 다른 업체는 계속 저장) `recording-client.ts` 와 `db-sheet-store.ts` 는 그쪽 코드를 그대로 받았다. 이 PR 이 두 파일에 남긴 것은 휴지통 목록의 `apiFetch` 한 줄. 위 ①은 그래서 1571 의 말을 따른다.
+- 그대로 둔 것: 서버가 보낸 우리말 이유와 코드, 저장 실패 뒤 앞 값·입력, 오류 수집에 남는 원문(`originalMessage`).
+- 담당 파일: lib/util/api-fetch.ts · lib/query/{contact,todos,contract-payment,contract-link,contact-script,db}-hooks.ts · app/(app)/db-sheet/_components/{recording-client,db-sheet-store,call-client,feed-client,ImportDialog,import-file,xls,xlsx} · components/{CompanyInfoEditor,meeting-safety/DeletedMeetings,bug-report/error-log} · lib/analytics/index.ts · contact/_lib/use-record-move.ts(마침표 두 번 방지) · components.md. PR 1566 과 같은 파일은 `db-sheet-store.ts` · `components.md` 둘이고 다른 줄이다.
+- 검증(합성 데이터, 실제 화면 부품): 고치기 전 코드에서 먼저 재현했다 — DB 목록 저장·불러오기, 대시보드 할 일·연락, 일정 복원·TXT, 수납 할 일·해지·삭제·옮기기·공고 담기·TXT 에서 원문이 보였다. 고친 뒤 같은 동작을 연결 끊김·502 HTML 로 다시 해서 원문이 0건(PC 1440 전부, 휴대폰 390 은 DB 목록·대시보드·실무/수납·삭제한 미팅 복원·DB생산·파일 가져오기·통화 PDF). 서버가 실제로 영어 이유를 보내는 저장(실무/수납·대시보드·일정·DB생산)은 500 과 영어 이유로도 0건. 새 시험 43건 — 고친 곳을 35가지로 되돌려 보면 모두 실패한다. 기록 옮기기는 화면 없이 시험으로만 확인했다. PR 1566 이 들어간 master(`3daa6fc0`) 위로 옮긴 뒤 표의 건 시각 알림과 대시보드 부재 저장을 다시 보았다 — 실패 문장은 한 자리에 하나만 나온다. 기존 시험 `contact-numeric-batch` 의 「저장 실패를 알린다」는 원문(`offline`)이 화면에 나오기를 기대하고 있어, 새 문장 전체와 같은지로 바꿨다. `check.sh`·production build 결과는 PR 본문.
+- 범위 밖: 비용 기록·주간 목표·이의제기·관리자 화면의 요청 함수. 같은 `apiFetch` 로 바꾸면 된다.
+- 따로 볼 것(이 PR 과 무관, 고치기 전부터): ① 일정·계약 미팅 창에서 계약·완료·취소 저장이 실패하면 적던 글이 닫히며 사라진다(`BoardMeetingPop.tsx` 의 `submit` 이 저장을 기다리지 않고 비움). ② DB 목록을 못 불러왔을 때 빨간 줄 아래에 「아직 DB가 없어요」가 같이 뜬다. ③ 실무/수납에서 할 일 완료 체크·결과 적기의 저장만 실패하면 아무 말이 없다. ④ 저장이 실패한 뒤 다시 읽기까지 실패하면 대시보드의 열린 입력 줄이 사라지고, 실무/수납 PC 화면은 오류 한 줄로 바뀐다. ⑤ 로그인이 풀린 채 DB 목록에서 저장하면 빨간 줄에 `unauthenticated` 가 그대로 보인다(4xx 코드라 이번 범위 밖). ⑥ 다른 창에서 지운 할 일을 대시보드에서 완료하면 「[todos] 이미 삭제된 ToDo: …」가 보인다(서버 문구).
+- 복구: revert(요청 주소·보내는 값·저장 순서가 그대로라 데이터 영향 없음). [plan](../plans/completed/korean-connection-errors.md)

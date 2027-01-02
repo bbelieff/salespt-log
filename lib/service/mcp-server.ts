@@ -6,20 +6,25 @@
 import { appBaseUrl } from "@/config";
 import type { z } from "zod";
 import { Channel } from "@/types/channel";
+import { Progress } from "@/types/contract";
 import { DbSheetResult } from "@/types/db-sheet";
+import { COMPANY_INFO_PROPS, UpdateCompanyInfoInput } from "@/types/mcp-company-info";
 import {
   AddContractInput, AddDbInput, AddPaymentInput, AddTodoInput, BookMeetingInput, CompanyDetailInput, DeleteCompanyInput, FindCompanyInput,
   ListContractsInput, LogContactInput, MCP_TOOL_STEP, MeetingResultInput, MyStatsInput, RemoveTodoInput, RescheduleMeetingInput,
-  TodayBriefInput, UpdateCompanyInput, type McpScope, type McpWriteTool,
+  SaveProgressInput, TodayBriefInput, UpdateCompanyInput, type McpScope, type McpWriteTool,
   GrantMatchesInput, MCP_RESEARCH_PARTS, PolicyNewsInput, ResearchCompanyInput, TrainingLogInput, WorkToolsInput,
 } from "@/types/mcp";
 import { recordMcpWrite } from "@/repo/db/mcp-oauth";
+import { maskIdNumbers } from "@/util/id-number";
 import type { McpCaller } from "./mcp-oauth";
-import { findCompany, mcpFail, type McpToolResult } from "./mcp-tools";
+import { findCompany, inTurn, mcpFail, type McpToolResult } from "./mcp-tools";
 import { addDb, addTodo, logContact } from "./mcp-write";
 import { addContract, addPayment, bookMeeting, meetingResult } from "./mcp-records";
 import { companyDetail, listContracts, myStats, todayBrief } from "./mcp-assist";
 import { deleteCompany, removeTodo, rescheduleMeeting, updateCompany } from "./mcp-edit";
+import { saveProgress } from "./mcp-progress";
+import { updateCompanyInfo } from "./mcp-company-info";
 import { grantMatches, policyNews, researchCompany, trainingLog, workTools } from "./mcp-worktools";
 import { getMcpPrompt, MCP_PROMPTS } from "./mcp-prompts";
 
@@ -49,13 +54,14 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: fal
 const LOOKUP = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const EDIT = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 const leadIdProp = { type: "string", format: "uuid", description: "find_company 의 leadId" };
+const contractRowProp = { type: "integer", minimum: 3, description: "find_company·list_contracts 의 contractRow" };
 
-/** 입력 검사 → 실행. 쓰기 도구는 저장에 성공하면(지우기 확인 단계는 빼고) 연결 카드의 기록 수를 하나 올린다. */
+/** 입력 검사 → 실행. 쓰기 도구는 한 사람당 하나씩 차례로 돌고, 저장에 성공하면(지우기 확인 단계는 빼고) 연결 카드의 기록 수를 하나 올린다. */
 function tool<S extends z.ZodTypeAny>(schema: S, bad: string, fn: (caller: McpCaller, input: z.output<S>) => Promise<McpToolResult>, direct?: McpWriteTool) {
   return async (caller: McpCaller, args: unknown): Promise<McpToolResult> => {
     const p = schema.safeParse(args ?? {});
-    if (!p.success) return mcpFail("invalid_input", `${bad} (${p.error.issues.map((i) => `${i.path.join(".") || "입력"}: ${i.message}`).join("; ")})`);
-    const out = await fn(caller, p.data);
+    if (!p.success) return mcpFail("invalid_input", maskIdNumbers(`${bad} (${p.error.issues.map((i) => `${i.path.join(".") || "입력"}: ${i.message}`).join("; ")})`));
+    const out = direct ? await inTurn(caller.email, () => fn(caller, p.data)) : await fn(caller, p.data);
     if (out.ok && direct && out.data.deleted !== false) await recordMcpWrite(caller.grantId, direct, MCP_TOOL_STEP[direct]);
     return out;
   };
@@ -151,11 +157,12 @@ const TOOLS: ToolDef[] = [
   {
     name: "add_contract",
     title: "STEP 2 계약 추가",
-    description: "계약을 실무/수납에 바로 넣는다. 그날 그 업체 예약 미팅이 있으면 그 미팅을 계약으로 바꾼다. 미팅 결과로 계약했으면 meeting_result 를 쓴다.",
+    description: "계약을 실무/수납에 바로 넣는다. DB 목록에 있는 업체면 find_company 의 leadId 를 함께 넣어 그 업체와 잇는다(안 이으면 DB 목록에는 첫 연락 전으로 남는다). 잡힌 미팅이 있으면 그 미팅을 계약으로 바꾼다. 이미 넣은 계약은 같은 contractDate·company 에 leadId 를 더해 부르면 새로 만들지 않고 잇기만 한다. linkCandidate 나 duplicate 가 오면 같은 업체·같은 계약인지 사용자에게 묻고 안내대로 다시 부른다. replaced 가 오면 남은 값(kept)과 빠진 값(dropped)을 사용자에게 보여 준다. 미팅 결과로 계약했으면 meeting_result 를 쓴다.",
     scope: "records:write",
     inputSchema: obj({
       contractDate: { ...day, description: "계약일" }, company: str(100, "업체명"),
       fee: { type: "integer", minimum: 1, description: "수임비(원, 부가세 제외)" },
+      leadId: { ...leadIdProp, description: "find_company 의 leadId — DB 목록의 업체와 이을 때" },
     }, ["contractDate", "company", "fee"]),
     annotations: WRITE,
     run: tool(AddContractInput, "contractDate·company·fee 를 확인해 주세요.", addContract, "add_contract"),
@@ -166,13 +173,34 @@ const TOOLS: ToolDef[] = [
     description: "계약 업체의 수납(입금)을 바로 기록한다. contractRow 는 find_company·list_contracts 에서. 진행기관이 여럿이면 institution 으로 어느 진행건인지 적는다.",
     scope: "records:write",
     inputSchema: obj({
-      contractRow: { type: "integer", minimum: 3, description: "find_company·list_contracts 의 contractRow" },
+      contractRow: contractRowProp,
       amount: { type: "integer", minimum: 1, description: "수납액(원)" },
       paidAt: { ...day, description: "수납일" },
       institution: str(100, "진행기관(예: 신용보증기금)"), note: str(500, "메모"),
     }, ["contractRow", "amount", "paidAt"]),
     annotations: WRITE,
     run: tool(AddPaymentInput, "contractRow·amount·paidAt 를 확인해 주세요.", addPayment, "add_payment"),
+  },
+  {
+    name: "save_progress",
+    title: "STEP 3 진행건 기록",
+    description: "계약 업체의 실무진행(진행 1·2·3…)에 진행건을 만들거나 고치고, 이미 한 일 한 건을 함께 남긴다. 먼저 list_contracts 로 contractRow 와 지금 진행건(slots)을 본다. 있는 진행건을 고치면 slot 에 그 번호를, 새 진행건이면 slot 을 빼고 institution 을 넣는다. 보낸 칸만 바꾸고 빈 값은 무시한다. duplicate 가 오면 사용자에게 물어 slot 을 넣거나(그 진행건 고치기) allowDuplicate:true 로(따로 하나 더) 다시 부른다. 수납은 add_payment, 앞으로 할 일은 add_todo.",
+    scope: "records:write",
+    inputSchema: obj({
+      contractRow: contractRowProp,
+      slot: { type: "integer", minimum: 1, description: "고칠 진행 번호(list_contracts 의 slot). 새 진행건이면 생략" },
+      institution: str(100, "진행기관. 새 진행건이면 꼭 넣는다"), product: str(100, "진행상품"),
+      status: str(200, "현황(예: 접수완료)"),
+      progress: { type: "string", enum: Progress.options.filter(Boolean), description: "진행률" },
+      reason: str(500, "조건 대기·중도중지의 사유(그때만)"), memo: str(2000, "이 기관 진행 메모(이어 적음)"),
+      done: {
+        ...obj({ title: str(200, "한 일"), date: { ...day, description: "한 날. 지난 날짜도 된다(비우면 오늘)" }, time: { ...hhmm, description: "한 시각(비우면 09:00)" } }, ["title"]),
+        description: "이미 한 일 한 건",
+      },
+      allowDuplicate: { type: "boolean", description: "duplicate 를 본 사용자가 따로 하나 더 만들라고 했을 때만 true" },
+    }, ["contractRow"]),
+    annotations: EDIT,
+    run: tool(SaveProgressInput, "저장하지 않았어요. 넣은 칸을 확인해 주세요.", (c, i) => saveProgress(c.email, i), "save_progress"),
   },
   {
     name: "add_todo",
@@ -190,7 +218,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "update_company",
     title: "STEP 1 업체 정보 고치기",
-    description: "DB 목록 업체의 업체명·대표자·전화·공급처·메모·DB 받은 날·유형 중 준 칸만 고친다. 잘못 넣은 것을 바로잡을 때.",
+    description: "DB 목록 업체의 업체명·대표자·전화·공급처·메모·DB 받은 날·유형 중 준 칸만 고친다. 잘못 넣은 것을 바로잡을 때. 신용점수·사업자등록번호·매출 같은 업체정보는 update_company_info.",
     scope: "records:write",
     inputSchema: obj({
       leadId: leadIdProp, company: str(100, "업체명"), owner: str(50, "대표자명"), phone: str(30, "전화번호"),
@@ -199,6 +227,15 @@ const TOOLS: ToolDef[] = [
     }, ["leadId"]),
     annotations: EDIT,
     run: tool(UpdateCompanyInput, "leadId 와 바꿀 칸을 확인해 주세요.", (c, i) => updateCompany(c.email, i), "update_company"),
+  },
+  {
+    name: "update_company_info",
+    title: "STEP 1 업체정보 채우기",
+    description: "업체정보(대표자·기업정보·재무)에서 보낸 칸만 바꾼다. 업체는 leadId 나 contractRow 중 하나로 찾는다. 지금 적힌 값은 company_detail 의 companyInfo 에 있다. 빈 값은 무시한다(지우기는 화면에서). 형식이 틀린 칸이 있으면 아무것도 저장하지 않는다. 저장 뒤 changes 의 이전 값과 새 값을(replaced 가 오면 DB 목록에 다르게 적혀 있던 그 값도) 사용자에게 보여 준다. 매출증가율·재무 비율은 자동 계산이다. 주민등록번호·생년월일은 받지 않으니 화면에서 적도록 안내한다.",
+    scope: "records:write",
+    inputSchema: obj({ leadId: leadIdProp, contractRow: contractRowProp, ...COMPANY_INFO_PROPS }, []),
+    annotations: EDIT,
+    run: tool(UpdateCompanyInfoInput, "아무것도 저장하지 않았어요.", (c, i) => updateCompanyInfo(c.email, i), "update_company_info"),
   },
   {
     name: "delete_company",
@@ -233,7 +270,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "company_detail",
     title: "업체 기록 요약",
-    description: "업체 한 곳의 상담 메모·부재 기록·다음 연락일·미팅·계약·수납을 돌려준다. 전화·미팅 전에 정리할 때.",
+    description: "업체 한 곳의 상담 메모·부재 기록·다음 연락일·미팅·계약·수납과 업체정보(companyInfo — update_company_info 와 같은 칸 이름, 적힌 칸만. 매출·재무는 백만원, 보증금·월세는 원, 면적은 ㎡)를 돌려준다. 전화·미팅 전에 정리할 때.",
     scope: "records:read",
     inputSchema: obj({ leadId: leadIdProp }, ["leadId"]),
     annotations: READ,
@@ -316,6 +353,7 @@ const INSTRUCTIONS = [
   "경영일지 — 영업 기록 앱. 이 사용자(수강생)의 영업 비서로서 말한 활동을 본인 경영일지에 기록하고, 물으면 본인 기록에서 답한다.",
   "업체를 언급하면 find_company 로 먼저 찾아 leadId·meetingId·contractRow 를 확인한다. 없으면 add_db 로 추가한다. 여러 업체를 한 번에 말하면 업체마다 도구를 부른다.",
   "기록 도구는 바로 저장된다. 저장 뒤 돌려준 summary 를 사용자에게 보여 주고, 잘못이면 update_company·reschedule_meeting·remove_todo 로 바로잡는다. 지우기(delete_company)만 내용을 보여 주고 「지워」라는 답을 받은 뒤 확정한다.",
+  "계약은 add_contract 에 leadId 를 함께 넣는다. 대표자·기업·재무 정보는 update_company_info, 기관 접수·심사 같은 진행과 이미 한 일은 save_progress 로 남긴다. 주민등록번호는 받지 않으니 화면에서 적도록 안내한다.",
   "「오늘 뭐 해?」는 today_brief, 실적은 my_stats, 아직 돈 안 들어온 곳은 list_contracts(unpaidOnly), 전화·미팅 준비는 company_detail.",
   "업무도구: 업체 조사(사업자 상태·뉴스·공고)는 research_company, 내 계약 업체에 맞는 공고는 grant_matches, 새 정책자금 공고는 policy_news, 트레이너 피드백은 training_log, 그 밖의 도구(간편·공동인증 서류, 사업계획서, 드라이브, 매뉴얼, 카페)는 work_tools 로 주소를 안내한다.",
   "날짜는 한국 날짜, 금액은 원 단위(부가세 제외). 모르는 값은 지어내지 말고 묻는다.",

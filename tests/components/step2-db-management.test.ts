@@ -61,7 +61,8 @@ describe("STEP 2 DB관리 탭", () => {
     expect(readFileSync("app/api/db-sheet/route.ts", "utf8")).toContain("code: error.code");
     const page = readFileSync("app/(app)/db-sheet/page.tsx", "utf8");
     expect(page).toMatch(/errorCode==='unsupported'\)router\.replace\('\/contact'\)/);
-    expect(readFileSync("app/(app)/db-sheet/_components/use-db-sheet.ts", "utf8")).toContain('state.errorCode !== "unsupported"');
+    // 옮겨 갈 때 「저장하지 않은 변경」을 묻지 않는다 — 묻는 것은 저장하지 못한 업체(failed)뿐이고, 불러오기 실패는 거기 들지 않는다(db-sheet-store 시험).
+    expect(readFileSync("app/(app)/db-sheet/_components/use-db-sheet.ts", "utf8")).toContain("const blocking = state.failed.length > 0;");
   });
 
   it("일별 기록 주소: 혼용 기간엔 그대로 보이고 탭도 붙는다. 빼는 날(false)부터 DB 목록이 있으면 DB 목록으로(?date= → ?day=)", () => {

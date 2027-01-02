@@ -7,6 +7,7 @@ import { Meeting } from "@/types";
 import { patchMeeting, removeMeetingWithCascade } from "@/service";
 import { getWritableUserEmail } from "@/auth/identity";
 import { withApiTiming } from "@/lib/analytics/api-timing";
+import { CONTRACT_KEY_TAKEN } from "@/util/contract-ref";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -30,7 +31,7 @@ async function PATCH_handler(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "unknown";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: msg }, { status: msg === CONTRACT_KEY_TAKEN ? 409 : 500 });
   }
 }
 

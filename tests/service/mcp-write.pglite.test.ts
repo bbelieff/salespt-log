@@ -161,9 +161,9 @@ async function writes(): Promise<{ tool: string; step: number }[]> {
 
 describe("도구 목록", () => {
   const READ_TOOLS = ["find_company", "today_brief", "company_detail", "my_stats", "list_contracts", "research_company", "grant_matches", "policy_news", "training_log", "work_tools"];
-  it("쓰기 권한이 있으면 21개(confirm 없음), 읽기만 있으면 조회·업무도구 10개", async () => {
+  it("쓰기 권한이 있으면 23개(confirm 없음), 읽기만 있으면 조회·업무도구 10개", async () => {
     const names = (await rpc(myToken, "tools/list")).result.tools!.map((t) => t.name);
-    expect(names.sort()).toEqual([...READ_TOOLS, "add_db", "log_contact", "book_meeting", "meeting_result", "reschedule_meeting", "add_contract", "add_payment", "add_todo", "update_company", "delete_company", "remove_todo"].sort());
+    expect(names.sort()).toEqual([...READ_TOOLS, "add_db", "log_contact", "book_meeting", "meeting_result", "reschedule_meeting", "add_contract", "add_payment", "save_progress", "add_todo", "update_company", "update_company_info", "delete_company", "remove_todo"].sort());
     const readOnly = await tokenFor(me, "records:read");
     expect((await rpc(readOnly, "tools/list")).result.tools!.map((t) => t.name).sort()).toEqual([...READ_TOOLS].sort());
     expect((await callTool("add_db", { date: "2026-12-14", channel: "매입DB", company: "x" }, readOnly)).isError).toBe(true);
@@ -274,7 +274,7 @@ describe("바로 저장 — 미팅·결과·계약·수납(2026-12-15)", () => {
     expect(svc.patchMeeting).toHaveBeenCalledWith(me, MEET, { 상태: "계약", 계약여부: true, 수임비: 2_200_000, 계약조건: "착수금 50%" });
     const ui = decideContractFanout({ 상태: "계약", 수임비: 2_200_000 }, h.meetings[0]);
     expect(ui.kind).toBe("run");
-    expect(svc.addFromContract).toHaveBeenCalledWith(me, (ui as { payload: unknown }).payload);
+    expect(svc.addFromContract).toHaveBeenCalledWith(me, (ui as { payload: unknown }).payload, MEET);
     expect(await writes()).toEqual([{ tool: "meeting_result", step: 2 }]);
   });
 
@@ -293,7 +293,7 @@ describe("바로 저장 — 미팅·결과·계약·수납(2026-12-15)", () => {
   it("add_contract: 그날 그 업체 예약 미팅이 있으면 그 미팅을 계약으로, 없으면 미팅 없는 장부 행(requestKey 있음)", async () => {
     await callTool("add_contract", { contractDate: "2026-12-20", company: "합성 한빛식당", fee: 1_000_000 });
     expect(svc.patchMeeting).toHaveBeenCalledWith(me, MEET, expect.objectContaining({ 상태: "계약", 수임비: 1_000_000 }));
-    expect(svc.addFromContract).toHaveBeenCalledWith(me, { 계약일: "2026-12-20", 업체명: "합성 한빛식당", 수임비: 1_000_000 });
+    expect(svc.addFromContract).toHaveBeenCalledWith(me, { 계약일: "2026-12-20", 업체명: "합성 한빛식당", 수임비: 1_000_000 }, MEET);
 
     const r = await callTool("add_contract", { contractDate: "2026-12-21", company: "합성 소개업체", fee: 500_000 });
     expect(r.structuredContent!.summary).toContain("미팅 기록 없이");

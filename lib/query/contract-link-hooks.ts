@@ -6,6 +6,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CompanyInfo, Meeting } from "@/types";
+import { fetchJSON as requestJSON, originalMessage } from "@/util/api-fetch";
 import { cpKey } from "./contract-payment-hooks";
 
 export type LinkableMeeting = Pick<Meeting, "id" | "미팅날짜" | "업체명" | "상태" | "수임비" | "channel">;
@@ -17,14 +18,13 @@ export interface MeetingLinkPreview {
 }
 
 async function fetchJSON<T>(input: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(input, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const raw = typeof data?.error === "string" ? data.error : `HTTP ${res.status}`;
+  try {
+    return await requestJSON<T>(input, init);
+  } catch (e) {
     // Google Sheets 공용 한도 — 기술 문구 대신 다시 해 볼 수 있다는 안내(2026-09-29 운영 확인).
-    throw new Error(/quota|rate limit|429/i.test(raw) ? "지금 사용량이 많아요. 1분쯤 뒤 다시 해 주세요." : raw);
+    if (e instanceof Error && /quota|rate limit|429/i.test(originalMessage(e))) throw new Error("지금 사용량이 많아요. 1분쯤 뒤 다시 해 주세요.");
+    throw e;
   }
-  return data as T;
 }
 
 export function useLinkableMeetings(enabled: boolean) {

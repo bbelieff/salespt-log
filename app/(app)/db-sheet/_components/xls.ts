@@ -1,10 +1,12 @@
+import { notLoaded } from '@/util/api-fetch';
+
 /** 옛 엑셀 BIFF(.xls)의 첫 시트를 기존 가져오기용 TSV로 변환한다. */
 export async function xlsToText(buffer: ArrayBuffer): Promise<string> {
   const bytes = new Uint8Array(buffer);
   const compound = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((b, i) => bytes[i] === b);
   const biff = [0x09, 0x02, 0x04].includes(bytes[0] ?? -1) && bytes[1] === 0x08;
   if (!compound && !biff) throw new Error('엑셀(.xls) 파일이 아닙니다. 엑셀에서 .xlsx로 다시 저장해 주세요.');
-  const XLSX = await import('xlsx');
+  const XLSX = await import('xlsx').catch((e: unknown) => { throw notLoaded(e); });
   let workbook: ReturnType<typeof XLSX.read>;
   try {
     workbook = XLSX.read(buffer, { type: 'array', cellFormula: false, cellHTML: false, cellNF: true, sheetRows: 10002 });

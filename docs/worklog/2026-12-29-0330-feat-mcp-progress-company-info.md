@@ -1,0 +1,11 @@
+## 2026-12-29 · AI 연결로 진행건·업체정보까지 적고, 계약을 DB 업체와 잇기
+
+- 브랜치 `feat/mcp-progress-company-info`(기준 `0d87e5ed`). 요청: belie 「경영일지 MCP에 「진행건 기록하기」와 「업체정보 채우기」를 추가하고, 계약과 DB 업체가 이어지지 않는 문제를 고쳐 주세요」.
+- 변경: 새 도구 `save_progress`(진행 1·2·3… 만들기·고치기 + 한 일 1건) · `update_company_info`(대표자·기업정보·재무, 보낸 칸만) · `add_contract` 에 `leadId`(이미 넣은 계약도 새 줄 없이 잇기, 없으면 연결 후보 안내) · `company_detail` 에 업체정보 · `find_company` 가 채운 사업자등록번호로도 찾기 · 동의 화면과 예문.
+- 결정: 저장은 화면이 쓰는 함수만 부른다. 빈 값은 안 보낸 것, 형식이 틀리면 저장 0, 바뀐 칸은 이전 값과 새 값. 이을 때 업체정보가 다르면 나중에 적은 값을 남기고 빠진 값은 `replaced` 로 알린다. 같은 계약일 수 있는 것이 이미 있으면 새로 넣지 않고 묻고, 거절할 때는 다음에 할 일을 함께 알려 준다. 한 사람의 쓰기 도구는 하나씩 차례로 돈다. 주민등록번호는 받지도 돌려주지도 않는다. 새 표·migration 없음.
+- 담당 파일: `lib/service/mcp-contract-link.ts` · `company-info-merge.ts` · `mcp-progress.ts` · `mcp-company-info.ts` · `mcp-records.ts` · `mcp-server.ts` · `mcp-tools.ts` · `mcp-assist.ts` · `contract-payment-add.ts` · `contract-payment.ts` · `contract-meeting-link.ts` · `lib/repo/contract-append-mirror.ts` · `lib/repo/db/row-updated-at.ts` · `lib/types/mcp.ts` · `mcp-company-info.ts` · `lib/util/id-number.ts` · `components/mcp/*` · 시험 · 문서. 열린 #1569·#1572·#1574 와는 문서 두 개(`components.md`·`data-model.md`)만 겹치고 미리 합쳐 보니 충돌 없음.
+- 독립 검증(작성자 아님, 재현 시험): 1차 불합격 12건 — 이을 때 업체정보가 사라짐, 매출 두 번, 겹쳐 부르면 하나가 사라짐, 엉뚱한 미팅이 계약으로, 도중에 끊기면 반쯤 이어진 채 굳음, 등록번호가 응답으로 나감 등. 2차 불합격 — 9건은 고쳐졌고 3건은 모자랐으며 새로 9건(시트가 붙은 계정에서 두 줄, 안내대로 해도 다시 거절, 오래된 미팅이 계약으로, 계좌·법인번호까지 가림 등). 모두 고치고 상황마다 시험을 넣음. 3차·4차 **통과**. 3차가 「낮음」 5건을 더 찾아(DB 저장이 끝내 실패한 계약이 두 건 되기 · 지운 계약을 곧바로 다시 넣으면 1분 막힘 · 새 업종에 옛 대분류 · 메모 줄 두 번 · 대표자 이름 오타) 앞의 4건을 고치고 4차에서 확인받음. 남은 1건과 4차의 「낮음」 1건은 한계에 적음. 저장을 하나씩 끊고 다시 부르기는 흐름 5가지 120번 모두 끊기지 않은 결과와 같음.
+- 검증: `mcp-register-flow`(23) · `mcp-register-safety`(24) · `mcp-register-link`(21) · `company-info-merge`(8) · `id-number`(74) — 실제 라우트·service·SQL, 구글 호출 0. 코드를 104곳 일부러 망가뜨려 모두 시험이 잡는 것을 봄. `bash scripts/check.sh`(커밋 훅)와 production build 통과. 도구로 등록한 합성 업체를 실제 실무/수납·DB 목록 화면에 띄워 확인. 운영 화면은 NOT_RUN.
+- 찾았지만 고치지 않은 것(전부터 있던 문제): 시트가 붙은 계정에서 계약을 지우고 다른 계약을 넣으면 지운 계약의 진행건·수납액이 새 계약에 붙는다(같은 줄을 다시 쓰며 합쳐짐, 합성 자료로 재현). 시트 없는 계정은 계약해지가 구글 시트를 부르다 멈춘다.
+- 미완료: 병합·배포(belie 확인 뒤), 연습 계정에서 해 보기(배포 뒤에만 가능 — NOT_RUN).
+- [plan](../plans/active/mcp-progress-company-info.md)

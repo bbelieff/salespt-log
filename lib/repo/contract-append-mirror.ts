@@ -20,6 +20,16 @@ import { findOwnerBySpreadsheetId } from "./users";
 const MAX_ATTEMPTS = 8;
 const BACKOFF_MS = 700; // 700+1400+...+5600 ≈ 25초 총 재시도창 (mirror.ts 표준 1.8초의 ~14배)
 
+/** 시트에는 적혔지만 아직 DB 에 못 들어간 새 계약 줄(시트 id → 줄 번호 → 잊을 시각). 운영은 프로세스 하나라 메모리로 충분하다. */
+const onTheWay = new Map<string, Map<number, number>>();
+/** 끝내 못 들어간 줄은 계약 목록의 시트 대조(10분마다 — presence-throttle)가 보충할 때까지 기억한다. */
+const FORGET_MS = 15 * 60_000;
+
+/** 아직 DB 에 못 들어간 새 계약 줄 번호. 이 줄이 안 보이는 목록만 보고 「그런 계약이 없다」고 여기면 같은 계약을 하나 더 만든다. */
+export function contractRowsOnTheWay(spreadsheetId: string): number[] {
+  return [...(onTheWay.get(spreadsheetId) ?? [])].filter(([, until]) => until > Date.now()).map(([row]) => row);
+}
+
 async function attemptDurableAppendUpsert(
   spreadsheetId: string,
   row: number,
@@ -55,5 +65,7 @@ export function mirrorContractRowDurable(
   payload: Record<string, unknown>,
 ): void {
   if (!dbEnabled()) return;
-  void attemptDurableAppendUpsert(spreadsheetId, row, payload);
+  const rows = onTheWay.get(spreadsheetId) ?? new Map<number, number>();
+  onTheWay.set(spreadsheetId, rows.set(row, Date.now() + FORGET_MS));
+  void attemptDurableAppendUpsert(spreadsheetId, row, payload).then((stored) => { if (stored) rows.delete(row); });
 }

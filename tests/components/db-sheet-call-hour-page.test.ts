@@ -94,14 +94,15 @@ it("표에서 부재를 고르면 한국의 지금 시각을 남기고, 알림�
   expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
 }, 30_000);
 
-it("저장하는 사이 DB정보를 열면 알림은 나중에 다시 뜨지 않고, 저장하지 못한 시각은 목록 위에 알린다", async () => {
+it("저장하는 사이 DB정보를 열면 알림은 나중에 다시 뜨지 않고, 저장하지 못한 시각은 창 안에 — 창을 닫으면 목록 위에 — 알린다", async () => {
   await pickResult("가나 업체", "부재"); await toastSays("가나 업체 · 부재");
   let release = hold(); refuse = true;
   await set(hour()!, "10"); await openInfo("가나 업체");
   expect(toast()).toBeNull();
   await release();
-  await until(() => find("p.sheet-error[role=alert]")?.textContent?.includes("가나 업체 건 시각을 바꾸지 못했어요."));
+  await until(() => find('dialog[aria-label="DB정보"] p.sheet-error[role=alert]')?.textContent?.includes("가나 업체 건 시각을 바꾸지 못했어요."));
   await closeInfo();
+  expect(find("p.sheet-error[role=alert]")?.textContent).toContain("가나 업체 건 시각을 바꾸지 못했어요.");
   expect(toast()).toBeNull();
   release = hold(); await choose("다라 업체", "부재"); await openInfo("가나 업체");
   await release(); await saved("다라 업체", "부재"); await closeInfo();

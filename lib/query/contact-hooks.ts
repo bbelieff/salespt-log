@@ -31,6 +31,7 @@ import type {
   ScheduleWeekView,
 } from "@/service";
 import { track, EVENTS } from "@/analytics";
+import { fetchJSON } from "@/util/api-fetch";
 import { leadsPickerKey } from "./db-hooks";
 import { cpKey } from "./contract-payment-hooks";
 
@@ -38,27 +39,6 @@ import { cpKey } from "./contract-payment-hooks";
 export const dayKey = (date: string) => ["day", date] as const;
 export const weekKey = (weekStart: string) => ["week", weekStart] as const;
 export const monthKey = (yyyyMM: string) => ["month", yyyyMM] as const;
-
-// ── 페치 헬퍼 ─────────────────────────────────────────────────
-async function fetchJSON<T>(
-  input: string,
-  init?: RequestInit,
-): Promise<T> {
-  const res = await fetch(input, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(
-      typeof data?.error === "string" ? data.error : `HTTP ${res.status}`,
-    );
-  }
-  return data as T;
-}
 
 // ── 쿼리 ──────────────────────────────────────────────────────
 export function useDay(date: string): UseQueryResult<ContactDayView> {
@@ -324,6 +304,7 @@ export function usePatchMeeting(opts?: SilentAutosaveOpt) {
       qc.invalidateQueries({ queryKey: ["meeting-follow-ups"] });
       // 계약 목록·발굴 피커는 그 칸이 바뀔 때만(계약 연결·수임비·메모·업체정보 / 업체명) — 메모·장소만 고치면 다시 읽지 않는다.
       if (touchesContracts(partial)) qc.invalidateQueries({ queryKey: cpKey() });
+      if ("업체명" in partial || "미팅날짜" in partial) qc.invalidateQueries({ queryKey: ["todos"] }); // 계약 할 일도 새 이름·날짜로 옮겨진다
       if ("업체명" in partial || "상태" in partial) qc.invalidateQueries({ queryKey: leadsPickerKey() });
     },
   });

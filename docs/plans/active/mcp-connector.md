@@ -52,9 +52,11 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 | `log_contact` | STEP 1 | 바로 | `executeDbSheet` `contact`(결과·메모)·`absence`(부재)·`schedule`(다음 연락일). 매번 최신 `revision` 을 읽고 쓴다 |
 | `book_meeting` | STEP 2 | 미리보기→확정 | `confirmCall`(`lib/service/call-confirm.ts:36`)과 같은 순서: `save`(contact 초안) → `meeting` → `contact`(컨택진행). DB 목록에 없는 업체면 `appendNewMeeting`(`lib/service/contact.ts:309`) |
 | `meeting_result` | STEP 2 | 미리보기→확정 | `patchMeeting`(`contact.ts:318`) 상태·미팅사유·수임비 |
-| `add_contract` | STEP 2 | 미리보기→확정 | `addFromContract`(`lib/service/contract-payment-add.ts:23`) `{계약일, 업체명, 수임비}` — 같은 날·같은 업체 미팅에 자동 연결 |
+| `add_contract` | STEP 2 | 미리보기→확정 | `addFromContract`(`lib/service/contract-payment-add.ts:23`) `{계약일, 업체명, 수임비}` — 같은 날·같은 업체 미팅에 자동 연결. 2026-12-29 부터 `leadId` 를 받으면 그 DB 업체와 잇는다([진행건·업체정보](mcp-progress-company-info.md)) |
 | `add_payment` | STEP 3 | 미리보기→확정 | `loadContractPayments` → 빈 수납 칸 하나만 채워 `patchContractPayment`(`contract-payment.ts:274`). 줄 전체 덮어쓰기라 읽은 줄과 다르면 거절(동시 수정 보호) |
 | `add_todo` | STEP 3 | 바로 | `createTodo`(`lib/service/todos.ts:256`), `operationId` 로 중복 방지 |
+| `save_progress` | STEP 3 | 바로 | 2026-12-29. `patchContractPayment` + 한 일은 `createTodo` — [진행건·업체정보](mcp-progress-company-info.md) |
+| `update_company_info` | STEP 1 | 바로 | 2026-12-29. `saveCompanyInfoByContract`·`patchMeeting`·`executeDbSheet` 중 화면이 저장하는 곳 — 같은 문서 |
 | `confirm` | 공통 | 확정 | 미리보기 토큰(10분, 1회용)으로 저장 |
 
 - 화면 경로가 하던 검사 중 MCP가 따로 해야 하는 것: 토큰의 이메일 = 쓰기 대상(대리 보기·아레나 `sheetOverride` 없음), 스위치, DB 전환 기수(`usesDbStorage`).
@@ -62,7 +64,7 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 - 모든 쓰기는 **기존 service 함수**를 부른다(레이어 규칙: app → service). 저장 출처 선택(`chooseWriteSource`)·시트 미러·검증 규칙이 화면과 똑같이 적용된다.
 - 신원은 토큰 → 이메일 → 기존 학생 맥락. 관리자 「다른 수강생 보기」 같은 대리 쓰기는 MCP에서 막는다.
 - DB 전환 기수만 대상(시트 정본 기수는 `not_supported` 응답).
-- 도구 응답에는 저장한 칸·경영일지 바로가기 주소를 돌려준다. 다른 수강생 정보·민감 칸(신용점수 등)은 돌려주지 않는다.
+- 도구 응답에는 저장한 칸·경영일지 바로가기 주소를 돌려준다. 다른 수강생 정보·받은 DB 의 민감 칸(신용점수 등)은 돌려주지 않는다. 본인이 채운 업체정보는 `company_detail` 이 돌려준다(2026-12-29 belie, 주민등록번호·생년월일은 제외).
 - 저장 이벤트 `source: "mcp"` 로 남겨 사용량을 본다.
 
 ## Acceptance Criteria
@@ -116,6 +118,8 @@ worktree: .claude/worktrees/sweet-chatelet-ec0a47
 - 사고 시 스위치 끄기(Variables `MCP_CONNECTOR_EMAILS` = `off` + 재배포) = 모든 MCP 호출 403, 연결 표 비우기 = 모든 토큰 폐기.
 
 ## Log
+- 2026-12-29 진행건·업체정보 도구 2종과 계약–DB 업체 연결은 [따로 적은 계획](mcp-progress-company-info.md)에서 한다. 12-15 결정 ③(「재무 칸은 여전히 안 준다」)은 업체정보에 한해 belie 요청으로 바뀐다.
+- 2026-12-26 동의 화면 글이 실제와 달랐다(「저장 전 확인」·「지울 수 없어요」 — 12-15 바로 저장, 12-16 지우기 도구가 들어온 뒤 안 고침). 실제 동작대로: 바로 저장, 업체 지우기만 한 번 더 확인, 휴지통, 고치기·지우기·내 기록 보기를 목록에 넣음. 보관(퇴사)한 조직원의 연결은 쉬게 한다([paused-org-member-access](../completed/paused-org-member-access.md)).
 - 2026-12-16 업무도구 연결(belie). 결정: ① 9개 중 AI 가 말로 다룰 수 있는 맞춤검색엔진·맞춤공고·정책자금뉴스·트레이닝일지만 도구로, 간편·공동인증(대표 휴대폰 승인·인증서)·사업계획서(파일 업로드)는 화면 주소 안내 — 승인·개인정보 단계를 AI 대화로 옮기지 않는다. ② 모두 records:read 로(새 권한 없음, 다시 연결 불필요). ③ 맞춤검색엔진은 바깥 조회라 openWorldHint. ④ 웹 안 자연어 입력창은 구독으로 못 돌린다(약관) — API 비용이 생겨 belie 결정 대기.
 - 2026-12-16 안내가 안 보인다(belie). 원인: 연결 화면 입구가 로고를 눌러야 나오는 계정 메뉴 안 한 줄뿐, 쓰는 법 안내는 없었다. 고침: 사이드탭(폰 ☰ 서랍 포함) 주간목표 아래 「AI 비서」(스위치 켜진 사람만), 화면 이름 「AI 비서」, 「이렇게 말해 보세요」 예시 문장·Claude 바로가기 메뉴 안내 추가.
 - 2026-12-15 비서 1차. 결정: ① 미팅·계약·수납도 바로 저장(belie) — 확인 대신 저장 뒤 summary 와 되돌리기 도구. ② 지우기는 새 표 없이 두 번 부르기(revision 이 같을 때만 지움) — migration·운영 적용이 필요 없다. ③ `company_detail` 은 상담 메모를 준다(전화 전 정리의 핵심, 본인이 쓴 통화 기록), DB 메모·재무 칸은 여전히 안 준다. ④ 실적의 컨택·유입·미팅예약은 일별 기록(sales) 합, 미팅은 미팅 날짜 기준 상태별, 매출은 `periodRevenue`. ⑤ 「한 번에 여러 건」은 AI 가 도구를 여러 번 부르는 것으로 이미 된다 — 지시문에만 적었다. ⑥ 관리자 접근은 2차로 나눈다(보기 전용 추천, belie 확인 대기).

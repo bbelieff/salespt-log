@@ -7,11 +7,15 @@
 import type { Meeting } from "@/types";
 import { usePatchMeeting } from "@/query/contact-hooks";
 import { useAddContractPayment, useEditContractLinkedFields, useSyncContractFee, useSyncContractMemo } from "@/query/contract-payment-hooks";
+import { failLine } from "@/util/api-fetch";
 import { decideContractFanout } from "./contract-fanout";
 import type { useManualLinkPrompt } from "./use-manual-link-prompt";
 
 /** 계약은 저장됐는데 장부 행이 없을 때 미팅 창에 뜨는 버튼 이름 — 안내 문구와 버튼이 같은 낱말을 쓰게 한곳에 둔다. */
 export const CONTRACT_RETRY_LABEL = "실무/수납에 넣기";
+
+/** quiet = 자동 저장(성공 알림 없음, 실패는 throw 로 큐에 전달). shown = 실패한 이유를 부른 칸이 보여 준다(알림을 또 띄우지 않는다). */
+export type PatchOpts = { quiet?: boolean; shown?: boolean };
 
 export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToast, manualLink }: {
   weekStart: string;
@@ -26,12 +30,12 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
   const syncContractMemo = useSyncContractMemo();
   const editLinked = useEditContractLinkedFields();
 
+  /** 미팅을 저장하지 못했으면 그 이유를 돌려준다 — 부른 화면은 적던 칸을 그대로 두고 보여 준다. 저장됐으면 undefined. */
   const handlePatch = async (
     id: string,
     partial: Partial<Omit<Meeting, "id">>,
-    opts?: { quiet?: boolean },
-  ) => {
-    // quiet(자동 저장): 루틴 성공 토스트 없음 + 실패는 throw 로 큐에 전달.
+    opts?: PatchOpts,
+  ): Promise<string | undefined> => {
     const say = (msg: string) => {
       if (!opts?.quiet) showToast(msg);
     };
@@ -83,7 +87,7 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
         const done = (row: number | null, linked = false) => { if (!opts?.quiet) manualLink.handoff({ row, linked }); };
         if (!wasAlreadyContract) {
           const link = await manualLink.ask(id, payload.업체명);
-          if (link.kind === "linked") return done(link.row, true);
+          if (link.kind === "linked") { done(link.row, true); return; }
         }
         try {
           done((await addContractPayment.mutateAsync(payload)).row ?? null);
@@ -122,8 +126,10 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
         say("✓ 저장 완료");
       }
     } catch (e) {
-      say("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");
       if (opts?.quiet) throw e; // 자동 저장 큐가 실패로 인식해 초안 유지+재시도
+      const why = failLine("저장하지 못했어요.", e);
+      if (!opts?.shown) showToast(why);
+      return why;
     } finally {
       setPendingId(null);
     }

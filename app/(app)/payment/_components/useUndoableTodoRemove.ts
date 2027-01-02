@@ -11,10 +11,10 @@ let settleOther: (() => void) | null = null;
 
 /**
  * 할 일 지우기 — 누르면 줄만 숨기고 5초 동안 되돌리기를 받는다. 시간이 지나거나 이 칸이 닫히면(진행건 접기·업체 바꾸기)
- * 그때 서버에서 지운다. 서버 삭제가 실패하면 줄을 다시 보이고 onError 로 알린다.
+ * 그때 서버에서 지운다. 서버 삭제가 실패하면(remove 가 이유를 돌려준다) 줄을 다시 보인다.
  * 창을 5초 안에 닫으면 지우지 않은 채 남는다(잃지 않는 쪽).
  */
-export function useUndoableTodoRemove(remove: (todo: Todo, handlers: { onError: () => void }) => void, onError: () => void) {
+export function useUndoableTodoRemove(remove: (todo: Todo) => Promise<string | undefined>) {
   const [pending, setPending] = useState<Todo | null>(null);
   // 서버에 지우라고 보냈지만 목록이 아직 새로 오지 않은 줄 — 잠깐 다시 보였다 사라지는 깜빡임을 막는다.
   const [sent, setSent] = useState<ReadonlySet<string>>(() => new Set());
@@ -22,8 +22,6 @@ export function useUndoableTodoRemove(remove: (todo: Todo, handlers: { onError: 
   const timer = useRef<number | undefined>(undefined);
   const removeRef = useRef(remove);
   removeRef.current = remove;
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
 
   const settle = useCallback(() => {
     const todo = pendingRef.current;
@@ -33,11 +31,8 @@ export function useUndoableTodoRemove(remove: (todo: Todo, handlers: { onError: 
     if (settleOther === settle) settleOther = null;
     setPending(null);
     setSent((ids) => new Set(ids).add(todo.id));
-    removeRef.current(todo, {
-      onError: () => {
-        setSent((ids) => { const next = new Set(ids); next.delete(todo.id); return next; });
-        errorRef.current();
-      },
+    void removeRef.current(todo).then((why) => {
+      if (why) setSent((ids) => { const next = new Set(ids); next.delete(todo.id); return next; });
     });
   }, []);
 

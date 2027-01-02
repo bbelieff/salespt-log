@@ -36,7 +36,7 @@ import { buildStalledWork } from "@/lib/analytics/dashboard-follow-ups";
 import { TODAY, contract, slot } from "./follow-ups-factories";
 
 describe("끝난 기록은 한 모양(belie 2026-12-12)", () => {
-  const row = (todo: Todo) => renderToStaticMarkup(createElement(TodoRow, { todo, onToggleDone: () => {}, onSaveResult: () => {}, onCreateNext: async () => {}, onRemove: () => {} }));
+  const row = (todo: Todo) => renderToStaticMarkup(createElement(TodoRow, { todo, onToggleDone: async () => {}, onSaveResult: async () => {}, onCreateNext: async () => {}, onRemove: () => {} }));
   const doneTodo = { ...t("완료", "todo", "2026-12-12", "09:00", "2026-12-10T01:00:00Z"), 완료여부: true };
   const history = t("한일", "history", "2026-12-12", "09:00", "2026-12-10T01:00:00Z");
 
