@@ -14,7 +14,7 @@ import { CallButton, CallChip, CallDialDialog } from "./CallDial";
 import { CallScriptSheet } from "./CallScriptSheet";
 import { CallUploadDialog } from "./CallUploadDialog";
 import { useCalls } from "./use-calls";
-import { isCallTextFile, phoneDigits, readCallTextFile, startCall, uploadCallAudio, uploadCallText } from "./call-client";
+import { discardCall, DISCARD_CALL_MESSAGE, isCallTextFile, phoneDigits, readCallTextFile, startCall, uploadCallAudio, uploadCallText } from "./call-client";
 import { useCallFocus } from "@/components/announcements/call-focus";
 import "../call.css";
 import "@/components/ui/top-layer.css";
@@ -53,6 +53,13 @@ export function useCallUi(rows: DbSheetLead[], onSaved: () => void | Promise<voi
   const review = (leadId: string) => { const c = calls.latest.get(leadId); return c?.status === "review" && c.extraction ? c : null; };
   const confirming = confirm ? { lead: rows.find(r => r.id === confirm), call: review(confirm) } : null;
 
+  const deleted = async (leadId: string) => { await calls.refresh(); calls.say(`${company(leadId)} 통화 정리를 지웠어요.`); };
+  /** DB정보 「통화」 줄의 삭제 — 확인할 것이 없는 통화(정리 실패·녹음 필요)도 여기서 지운다. */
+  async function remove(c: CallRecord) {
+    if (!window.confirm(DISCARD_CALL_MESSAGE)) return;
+    try { await discardCall(c.id); await deleted(c.leadId); } catch (e) { calls.say((e as Error).message); }
+  }
+
   const returnedRow = calls.returned && rows.find(r => r.id === calls.returned!.leadId);
   // 대본을 보는 동안은 「방금 통화하셨나요?」를 미룬다 — 대본을 닫으면 묻는다.
   const asking = !upload && !dial && !script && returnedRow ? {
@@ -62,15 +69,16 @@ export function useCallUi(rows: DbSheetLead[], onSaved: () => void | Promise<voi
 
   // 번호 없는 줄도 같은 폭을 비워 둬 날짜·›가 다른 줄과 맞게.
   const slot = (r: Row) => ({ chip: <CallChip call={calls.latest.get(r.id)} />, button: phoneDigits(r.phone) ? <CallButton row={r} onDial={() => setDial(r)} /> : <span className="dbs-call-btn" aria-hidden="true" /> });
-  const bar = (r: Row) => calls.enabled ? <div className="dbs-call-bar">
-    <strong>통화</strong><CallChip call={calls.latest.get(r.id)} />
+  const bar = (r: Row) => { const last = calls.latest.get(r.id); return calls.enabled ? <div className="dbs-call-bar">
+    <strong>통화</strong><CallChip call={last} />
+    {last && last.status !== "processing" && <button type="button" className="dbs-call-del" aria-label="통화 정리 삭제" onClick={() => void remove(last)}>삭제</button>}
     <span className="dbs-call-actions">
       {review(r.id) && <button type="button" className="dbs-button primary" onClick={() => setConfirm(r.id)}><ClipboardCheck size={16} aria-hidden="true" />확인하기</button>}
       <CallButton row={r} label onDial={() => setDial(r)} />
       <button type="button" className="dbs-button dbs-call-text" onClick={() => setUpload({ row: r, call: resumable(calls.latest.get(r.id)), asked: false })}><FileAudio size={16} aria-hidden="true" />녹음 올리기</button>
     </span>
     <button type="button" className="dbs-button dbs-call-script" onClick={() => setScript(r)}><ScrollText size={16} aria-hidden="true" />대본 보기</button>
-  </div> : null;
+  </div> : null; };
 
   // 「정리 기다리는 통화 N건」(2026-11-07 belie 모바일 기획 2판 ③) — 최근 7일, 내가 할 일이 남은 통화
   // (녹음 필요·정리 실패·확인 필요). 0건이면 줄이 없다. 누르면 그 업체만 걸러 보고, 다시 누르면 전체.
@@ -87,7 +95,7 @@ export function useCallUi(rows: DbSheetLead[], onSaved: () => void | Promise<voi
     {script && <CallScriptSheet company={script.company || "이 업체"} phone={script.phone} onClose={() => setScript(null)} />}
     {upload && <CallUploadDialog row={upload.row} call={upload.call} asked={upload.asked} onUploaded={id => calls.uploaded(id, upload.row.id)} onClose={() => setUpload(null)} />}
     {asking && <CallUploadDialog row={asking.row} call={asking.call} asked onUploaded={id => calls.uploaded(id, asking.row.id)} onClose={calls.clearReturned} />}
-    {confirming?.lead && confirming.call && <CallConfirmScreen lead={confirming.lead} call={confirming.call} onClose={() => setConfirm(null)} onSaved={async () => {
+    {confirming?.lead && confirming.call && <CallConfirmScreen lead={confirming.lead} call={confirming.call} onClose={() => setConfirm(null)} onDeleted={() => { const id = confirming.lead!.id; setConfirm(null); void deleted(id); }} onSaved={async () => {
       const company = confirming.lead!.company || "이 업체";
       setConfirm(null); await onSaved(); await calls.refresh(); calls.say(`${company} 저장했어요.`);
     }} />}

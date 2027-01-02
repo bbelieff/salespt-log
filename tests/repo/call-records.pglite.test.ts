@@ -130,9 +130,28 @@ it("없는 업체로는 못 만든다, 하루 올린 수, 닫기는 녹음 경�
   expect(await repo.discardCall("other@example.test", up)).toEqual({ ok: false, audioPath: null });
   expect(await repo.discardCall(email, up)).toEqual({ ok: true, audioPath: "/tmp/call-audio/a.m4a" });
   expect((await repo.getCall(email, up))?.status).toBe("discarded");
+  expect(await repo.countCallUploadsSince(email, since)).toBe(1); // 지워도 오늘 올린 수는 그대로
   await repo.claimNextCall();
   expect(await repo.discardCall(email, up)).toEqual({ ok: false, audioPath: null });
   expect(await repo.discardCall(email, dialed)).toEqual({ ok: true, audioPath: null });
+});
+
+it("잘못 올린 통화를 지우면 받아쓴 글·AI 원답·정리 내용이 남지 않는다. 저장한 통화는 못 지운다", async () => {
+  const make = async () => {
+    const id = await repo.createCall({ spreadsheetId: sheet, leadId: await lead(), email, calledAt: "2026-11-01T05:00:00Z", upload: audio });
+    await repo.claimNextCall();
+    await repo.finishCall(id, { transcript: "나: 가상 통화", raw: { memo: "가상" }, extraction: { memo: "가상" } as never, audioSeconds: null });
+    return id;
+  };
+  const wrong = await make();
+  expect((await repo.discardCall(email, wrong)).ok).toBe(true);
+  const r = await fixture.db!.query("select status, transcript, raw, extraction, audio_path from call_records where id=$1", [wrong]);
+  expect(r.rows[0]).toEqual({ status: "discarded", transcript: "", raw: null, extraction: null, audio_path: null });
+  expect(await repo.listActiveCalls(sheet, email)).toEqual([]);
+  const saved = await make();
+  await repo.lockConfirmCall(email, saved);
+  expect((await repo.discardCall(email, saved)).ok).toBe(false);
+  expect((await repo.getCall(email, saved))?.transcript).toBe("나: 가상 통화");
 });
 
 it("확정 잠금은 review 에서 한 번만, 풀면 다시 review", async () => {

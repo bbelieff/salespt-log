@@ -16,7 +16,7 @@ function Harness() {
   const ui = useCallUi(rows as unknown as DbSheetLead[], () => {});
   const [on, setOn] = useState(false);
   const shown = on ? rows.filter(r => ui.pending.includes(r.id)) : rows;
-  return h("div", null, ui.strip(on, () => setOn(!on)), h("ul", null, shown.map(r => h("li", { key: r.id }, r.company))));
+  return h("div", null, ui.strip(on, () => setOn(!on)), ui.bar(rows[0]!), h("ul", null, shown.map(r => h("li", { key: r.id }, r.company))));
 }
 
 let active: { id: string; leadId: string; status: string }[] = [];
@@ -52,4 +52,31 @@ it("기다리는 통화가 없으면 줄 자체가 없다", async () => {
   await act(async () => root.render(h(Harness)));
   await flush();
   expect(strip()).toBeNull();
+});
+
+it("「통화」 줄의 삭제: 확인을 누르면 지우고 기다리는 줄에서 빠진다. 취소하면 요청이 없고, 정리 중에는 단추가 없다", async () => {
+  active = [{ id: "c1", leadId: rows[0]!.id, status: "failed" }];
+  const sent: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") { sent.push(url); active = []; return new Response(JSON.stringify({ ok: true })); }
+    return new Response(JSON.stringify({ calls: active }));
+  }));
+  const ask = vi.fn(() => false); vi.stubGlobal("confirm", ask);
+  const del = () => host.querySelector<HTMLButtonElement>("[aria-label='통화 정리 삭제']");
+  await act(async () => root.render(h(Harness)));
+  await flush();
+  await act(async () => del()!.click());
+  expect(ask).toHaveBeenCalledOnce(); expect(sent).toEqual([]);
+  ask.mockReturnValue(true);
+  await act(async () => del()!.click());
+  await flush();
+  expect(sent).toEqual(["/api/calls/c1/discard"]);
+  expect(strip()).toBeNull(); expect(del()).toBeNull();
+});
+
+it("정리 중인 통화에는 삭제가 없다", async () => {
+  active = [{ id: "c1", leadId: rows[0]!.id, status: "processing" }];
+  await act(async () => root.render(h(Harness)));
+  await flush();
+  expect(host.querySelector("[aria-label='통화 정리 삭제']")).toBeNull();
 });
