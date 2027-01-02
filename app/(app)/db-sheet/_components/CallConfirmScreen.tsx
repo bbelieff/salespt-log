@@ -14,7 +14,7 @@ import DateInputCustom from "@/components/ui/DateInputCustom";
 import type { CallRecord } from "@/types/call";
 import { DB_SHEET_MEETING_DELETED, DB_SHEET_RESULTS, dbSheetResultLabel, type DbSheetLead } from "@/types/db-sheet";
 import { buildCiRows, confirmBlocker, confirmBody, missingQuestions, noteDraft, timeOptions, type CiRow, type ConfirmState, type DbSheetResult } from "./call-confirm-model";
-import { confirmCall, hhmm } from "./call-client";
+import { confirmCall, discardCall, DISCARD_CALL_MESSAGE, hhmm } from "./call-client";
 import { meetingPlace } from "@/util/call-place";
 import ChannelBadge from "@/components/ui/ChannelBadge";
 import { Channel } from "@/types/channel";
@@ -23,7 +23,7 @@ const QUESTIONS = ["대표 여부·법인/개인·상호", "업종", "창업연�
 const kstDate = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 10);
 const dayLabel = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" }).format(new Date(iso));
 
-export function CallConfirmScreen({ lead, call, onSaved, onClose }: { lead: DbSheetLead; call: CallRecord; onSaved: () => void; onClose: () => void }) {
+export function CallConfirmScreen({ lead, call, onSaved, onDeleted, onClose }: { lead: DbSheetLead; call: CallRecord; onSaved: () => void; onDeleted: () => void; onClose: () => void }) {
   const x = call.extraction!;
   const built = useMemo(() => buildCiRows(call, x, lead.contact.ci), [call, x, lead.contact.ci]);
   // 이미 미팅을 잡은 업체(2026-12-14 12기 제보): 새 미팅 카드 없이 잡힌 미팅을 보여 주고, 업체정보는 그 미팅에 넣는다(서버 confirmCall).
@@ -57,6 +57,14 @@ export function CallConfirmScreen({ lead, call, onSaved, onClose }: { lead: DbSh
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  /** 잘못 올린 녹음 — 저장하지 않고 정리 내용을 지운다(2027-01-02 belie). */
+  async function remove() {
+    if (!window.confirm(DISCARD_CALL_MESSAGE)) return;
+    setBusy(true); setError("");
+    try { await discardCall(call.id); onDeleted(); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
   // 지금 값과 같은 칸은 넣을 게 없어 보여 주지 않는다.
   const groups = (["대표자", "기업정보", "재무", "추가 칸"] as const).map(g => [g, s.rows.filter(r => r.group === g && r.status !== "same")] as const).filter(([, rs]) => rs.length);
 
@@ -64,6 +72,7 @@ export function CallConfirmScreen({ lead, call, onSaved, onClose }: { lead: DbSh
     <header className="dbs-cc-top"><div className="dbs-cc-top-in" ref={top} tabIndex={-1}>
       <button type="button" className="dbs-cc-back" aria-label="닫기" disabled={busy} onClick={close}><ChevronLeft size={20} aria-hidden="true" /></button>
       <h1 id="dbs-cc-title">통화 정리 확인</h1>
+      <button type="button" className="dbs-call-del" disabled={busy} onClick={() => void remove()}>삭제</button>
     </div></header>
 
     <main className="dbs-cc-main">

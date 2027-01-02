@@ -1,4 +1,4 @@
-/** 저장하지 않고 닫기 — 남은 녹음도 지운다. 처리 중·확정된 통화는 못 닫는다. */
+/** 통화 정리 삭제 — 받아쓴 글·정리 내용·남은 녹음을 지운다. 처리 중·확정된 통화는 못 지운다. */
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { discardCall } from "@/service/call-summary";

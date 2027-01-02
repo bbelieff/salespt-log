@@ -93,11 +93,11 @@ export async function listLeadCalls(who: Who, leadId: string): Promise<CallRecor
   return (await calls.listCallsForLead(who.spreadsheetId, leadId)).filter(c => c.email === who.email.trim().toLowerCase());
 }
 
-/** 저장하지 않고 닫기. 남은 녹음도 지운다. */
+/** 통화 정리 삭제 — 정리 내용과 남은 녹음을 지운다. */
 export async function discardCall(email: string, id: string): Promise<void> {
   gate(email);
   const r = await calls.discardCall(email, id);
-  if (!r.ok) throw new CallSummaryError("닫을 수 없는 통화예요", 409);
+  if (!r.ok) throw new CallSummaryError("정리 중이거나 이미 저장한 통화는 지울 수 없어요", 409);
   await removeCallAudio(r.audioPath);
 }
 

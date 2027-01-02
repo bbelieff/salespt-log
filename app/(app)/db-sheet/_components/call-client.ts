@@ -142,4 +142,7 @@ export async function readCallTextFile(file: File): Promise<string> {
     return read.text;
   } finally { guard.dispose(); }
 }
+/** 잘못 올린 통화 지우기 — 받아쓴 글·정리 내용·녹음이 함께 지워진다. */
+export const discardCall = (id: string) => call(`/api/calls/${id}/discard`, { method: "POST" });
+export const DISCARD_CALL_MESSAGE = "이 통화의 정리 내용을 지울까요?\n지우면 되돌릴 수 없어요.";
 export const confirmCall = (id: string, body: unknown) => call<{ lead?: unknown; already?: boolean }>(`/api/calls/${id}/confirm`, json(body));

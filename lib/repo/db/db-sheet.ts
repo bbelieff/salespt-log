@@ -82,6 +82,8 @@ async function linkedProjection(c:PoolClient,ctx:DbSheetContext,old:DbSheetLead)
  const resolved=effectiveMeeting(await meetingRows(c,ctx,true),old.meetingId);
  return projectMeeting(old,resolved.meeting,resolved.lineage);
 }
+/** 저장 뒤 화면에 주는 답 — 목록(listDbSheet)과 같게 이어진 미팅으로 바꿔 보인다. 저장값 그대로 답하면 새로고침 전까지 「미컨택」·빈 일정으로 보인다(2026-12-27). */
+async function shown(c:PoolClient,ctx:DbSheetContext,lead:DbSheetLead){return lead.meetingId?linkedProjection(c,ctx,lead):lead;}
 async function followUpState(c:Pick<PoolClient,"query">,ctx:DbSheetContext,lead:DbSheetLead){
  if(lead.followUp)return lead.followUp;
  const r=await c.query("select max(contact_date)::text as date from db_sheet_contacts where spreadsheet_id=$1 and lead_id=$2",[ctx.spreadsheetId,lead.id]);
@@ -101,13 +103,11 @@ async function save(c:PoolClient,ctx:DbSheetContext,raw:unknown,revision:number|
  const lead:DbSheetLead={...input,asReceived:input.asReceived??old?.asReceived??false,asNote:input.asNote??old?.asNote??"",firstManual:old?.firstManual??false,...(old?.firstCleared?{firstCleared:true}:{}),recording:old?.recording??input.recording??{inflow:true,activities:true},_recorded:old?structuredClone(old._recorded):{inflow:false,contacts:[],meeting:false},next:old&&!scheduleNext?old.next:input.next,phone:formatMobilePhone(input.phone),contact:{...input.contact,registered:old?.contact.registered??false},revision:(old?.revision??0)+1,result:old?.result??"미컨택",first:old?.first??"",hasQualifiedContact:old?.hasQualifiedContact??!!old?.first,stage:current?.stage??"미컨택",meetingId:old?.meetingId??null,...(old?.manualStage?{manualStage:old.manualStage}:{}),
   // 입력 칸에 없는 기록(부재 시각·「연결」 표시)은 그대로 둔다 — 고쳐 저장하면 사라져 연결을 못 풀던 문제(2026-10-26).
   ...(old?.absences?{absences:old.absences}:{}),...(old?.linkedExisting?{linkedExisting:true}:{}),
-  followUp:{generation:(old?.followUp?.generation??0)+(old&&scheduleNext?1:0),completedGeneration:old?.followUp?.completedGeneration??null,lastContactDate:old?.followUp?.lastContactDate??""},
-  // Response-only lineage (persist strips it): lets the status projector match a contract linked to a rescheduled child meeting.
-  ...(current?.effectiveMeetingId?{effectiveMeetingId:current.effectiveMeetingId,meetingLineageIds:current.meetingLineageIds??[]}:{})};
+  followUp:{generation:(old?.followUp?.generation??0)+(old&&scheduleNext?1:0),completedGeneration:old?.followUp?.completedGeneration??null,lastContactDate:old?.followUp?.lastContactDate??""}};
  // Once a meeting owns its channel, changes must follow the meeting editor contract.
  if(old?.meetingId&&old.channel!==lead.channel)throw new Error("Linked meeting channel cannot change here");
  const before=old?await contributions(c,ctx,old,-1):[];await persist(c,ctx,lead);
- return {lead,impact:contributionImpact(old,lead),changedSales:await applyDeltas(c,ctx,[...before,...await contributions(c,ctx,lead,1)])};
+ return {lead:await shown(c,ctx,lead),impact:contributionImpact(old,lead),changedSales:await applyDeltas(c,ctx,[...before,...await contributions(c,ctx,lead,1)])};
 }
 /** Linked Meeting is the authoritative verified company/schedule snapshot; never rewrites raw DB source. */
 export async function listDbSheet(ctx:DbSheetContext):Promise<DbSheetLead[]>{
@@ -163,7 +163,7 @@ export async function saveDbSheetContact(ctx:DbSheetContext,leadId:string,input:
  const next=autoDbSheetNextContact(event.result,kept,fmtISO(addDays(parseISO(event.date),1))),scheduled=next!==kept;
  // 새 컨택결과를 기록하면 직접 정한 현재상태(장기관리·진행종료)는 풀린다 — 다시 연락을 시작했다는 뜻.
  const lead:DbSheetLead={...withoutManualStage(old),...(called?.success?{absences:withAbsence(old.absences,called.data)}:{}),next,revision:old.revision+1,result:event.result,first,hasQualifiedContact,stage:old.meetingId?old.stage:dbSheetContactStage({stage:"",result:event.result,hasQualifiedContact:consulted}),contact:{...old.contact,date:event.date,note:event.note},followUp:{generation:generation+(scheduled?1:0),completedGeneration:consumed?generation:old.followUp?.completedGeneration??null,lastContactDate:[old.followUp?.lastContactDate??"",event.date].sort().at(-1)!}};
- await persist(c,ctx,lead);return {lead,impact:contributionImpact(old,lead),changedSales:await applyDeltas(c,ctx,[...before,...await contributions(c,ctx,lead,1)])};
+ await persist(c,ctx,lead);return {lead:await shown(c,ctx,lead),impact:contributionImpact(old,lead),changedSales:await applyDeltas(c,ctx,[...before,...await contributions(c,ctx,lead,1)])};
  });
 }
 function withoutManualStage(lead:DbSheetLead):DbSheetLead{const copy={...lead};delete copy.manualStage;return copy;}
@@ -184,11 +184,10 @@ export async function setDbSheetManualStage(ctx:DbSheetContext,leadId:string,man
 export async function setDbSheetFirstDate(ctx:DbSheetContext,leadId:string,first:string,expectedRevision:number):Promise<DbSheetChange>{
  z.string().uuid().parse(leadId);z.union([DbSheetDate,z.literal("")]).parse(first);
  return transaction(ctx,async c=>{
-  const stored=await expected(c,ctx,leadId,expectedRevision);
-  const old=stored.meetingId?await linkedProjection(c,ctx,stored):stored;
+  const old=await expected(c,ctx,leadId,expectedRevision); // 저장은 저장값 위에 — 바꿔 보인 결과를 적으면 연결을 풀어도 「미팅예약」으로 남는다.
   const lead:DbSheetLead={...old,first,firstManual:first!=="",hasQualifiedContact:old.hasQualifiedContact??!!old.first,revision:old.revision+1};
   if(first===""&&old.first)lead.firstCleared=true;else if(first)delete lead.firstCleared;
-  await persist(c,ctx,lead);return {lead,changedSales:[]};
+  await persist(c,ctx,lead);return {lead:await shown(c,ctx,lead),changedSales:[]};
  });
 }
 /** Explicit scheduling also reopens a reservation for the same calendar day. */
@@ -197,7 +196,7 @@ export async function scheduleDbSheetContact(ctx:DbSheetContext,leadId:string,ne
  return transaction(ctx,async c=>{
   const old=await expected(c,ctx,leadId,expectedRevision);old.followUp=await followUpState(c,ctx,old);
   const lead:DbSheetLead={...old,next,revision:old.revision+1,followUp:{generation:(old.followUp?.generation??0)+1,completedGeneration:old.followUp?.completedGeneration??null,lastContactDate:old.followUp?.lastContactDate??""}};
-  await persist(c,ctx,lead);return {lead,changedSales:[]};
+  await persist(c,ctx,lead);return {lead:await shown(c,ctx,lead),changedSales:[]};
  });
 }
 export async function registerDbSheetMeeting(ctx:DbSheetContext,leadId:string,raw:Meeting,expectedRevision:number):Promise<DbSheetChange>{
@@ -241,7 +240,7 @@ export async function changeDbSheetRecording(ctx:DbSheetContext,id:string,revisi
   if(impact.meetings){const counts=await lockedMeetingCounts(c,ctx.spreadsheetId,true);for(const row of impact.rows.filter(x=>x.meetings)){
    const key=row.date+':'+row.channel;await c.query(`insert into sheet_rows(cohort,email,spreadsheet_id,tab,row_key,payload,mirror_pending) values($1,$2,$3,'sales',$4,$5::jsonb,true) on conflict(spreadsheet_id,tab,row_key) do update set payload=sheet_rows.payload||excluded.payload,mirror_pending=true,updated_at=now()`,[ctx.cohort,ctx.email,ctx.spreadsheetId,key,JSON.stringify({date:row.date,channel:row.channel,meetingReservation:counts.get(key)??0})]);changedSales.push({date:row.date,channel:row.channel});
   }}
-  return {lead,changedSales,impact};
+  return {lead:await shown(c,ctx,lead),changedSales,impact};
  });
 }
 /** Explicit reconciliation removes/adds only this lead's proven inflow contribution. */
@@ -255,7 +254,7 @@ export async function changeDbSheetInflow(ctx:DbSheetContext,id:string,revision:
   if(preview)return {lead:old,changedSales:[],impact};
   if(impact.blockedReason)throw new DbSheetOperationBlocked(impact.blockedReason);
   await persist(c,ctx,lead);
-  return {lead,impact,changedSales:await applyDeltas(c,ctx,[...await contributions(c,ctx,old,-1),...await contributions(c,ctx,lead,1)])};
+  return {lead:await shown(c,ctx,lead),impact,changedSales:await applyDeltas(c,ctx,[...await contributions(c,ctx,old,-1),...await contributions(c,ctx,lead,1)])};
  });
 }
 export async function deleteDbSheetLead(ctx:DbSheetContext,id:string,revision:number,preview=false){
@@ -290,7 +289,7 @@ export async function addDbSheetAbsence(ctx:DbSheetContext,leadId:string,entry:D
   const next=reschedule?fmtISO(addDays(parseISO(add.date),1)):old.next;
   const followUp=reschedule?{generation:(old.followUp?.generation??0)+1,completedGeneration:old.followUp?.completedGeneration??null,lastContactDate:old.followUp?.lastContactDate??""}:old.followUp;
   const lead:DbSheetLead={...old,absences:list,next,...(followUp?{followUp}:{}),revision:old.revision+1};
-  await persist(c,ctx,lead);return {lead:old.meetingId?await linkedProjection(c,ctx,lead):lead,changedSales:[]};
+  await persist(c,ctx,lead);return {lead:await shown(c,ctx,lead),changedSales:[]};
  });
 }
 export async function removeDbSheetAbsence(ctx:DbSheetContext,leadId:string,entry:DbSheetAbsence,expectedRevision:number):Promise<DbSheetChange>{
@@ -298,7 +297,7 @@ export async function removeDbSheetAbsence(ctx:DbSheetContext,leadId:string,entr
  return transaction(ctx,async c=>{
   const old=await expected(c,ctx,leadId,expectedRevision);
   const lead:DbSheetLead={...old,absences:(old.absences??[]).filter(a=>!(a.date===del.date&&a.hour===del.hour)),revision:old.revision+1};
-  await persist(c,ctx,lead);return {lead:old.meetingId?await linkedProjection(c,ctx,lead):lead,changedSales:[]};
+  await persist(c,ctx,lead);return {lead:await shown(c,ctx,lead),changedSales:[]};
  });
 }
 export type DbSheetMeetingCandidate={id:string;company:string;reservedOn:string;meetingDate:string;state:string};
@@ -425,7 +424,7 @@ export async function restoreDbSheetTrash(ctx:DbSheetContext,ids:string[],allowD
    const changedSales=await applyDeltas(c,ctx,await contributions(c,ctx,snap.lead,1));
    await c.query("delete from sheet_rows where spreadsheet_id=$1 and tab=$2 and row_key=$3",[ctx.spreadsheetId,TRASH_TAB,id]);
    const lead=await read(c,ctx,id);if(!lead)throw new DbSheetConflict();
-   out.push({lead:withInflowStatus(lead),changedSales,impact:contributionImpact(null,lead)});
+   out.push({lead:withInflowStatus(await shown(c,ctx,lead)),changedSales,impact:contributionImpact(null,lead)});
   }
   return out;
  });

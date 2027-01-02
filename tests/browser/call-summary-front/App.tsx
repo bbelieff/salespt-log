@@ -79,7 +79,7 @@ function Fixture() {
     <label><span>공급처</span><input className="sheet-input" defaultValue="합성 공급처" /></label>
     <label><span>유입일</span><DateInputCustom compact clearable defaultOpen ariaLabel="유입일" className="sheet-input" value="" onChange={() => {}} /></label>
   </div></div></div>;
-  if (scene.startsWith("confirm")) return <CallConfirmScreen lead={confirmLead} call={calls[2] as never} onSaved={() => {}} onClose={() => {}} />;
+  if (scene.startsWith("confirm")) return <CallConfirmScreen lead={confirmLead} call={calls[2] as never} onSaved={() => {}} onDeleted={() => { document.title = "deleted"; }} onClose={() => {}} />;
   if (scene === "bar") return <div className="fixture-detail"><h2>가상기계</h2><div className="db-contact-bottom">{ui.bar(r)}</div>{ui.bar(rows[3]!)}{ui.layer}</div>;
   return <section className="sheet-panel"><Grid rows={rows} visible={defaults} fail={false} onChange={() => {}} onDetail={() => {}} callSlot={ui.enabled ? ui.slot : undefined} />{ui.layer}</section>;
 }
