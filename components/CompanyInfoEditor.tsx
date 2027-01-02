@@ -38,6 +38,7 @@ import type { VaultItem, VaultTarget } from "@/types/company-vault";
 import FontScaleControl from "./FontScaleControl";
 import { useFontStep } from "./font-scale/useFontStep";
 import { fontScaleOf } from "@/util/font-scale";
+import { apiFetch, cutOff } from "@/util/api-fetch";
 import { GrantReadyChip } from "./company-info/GrantReadyChip";
 import { GrantFilterButton, GrantFilterPanel } from "./company-info/GrantFilterPanel";
 import { useFillField } from "./company-info/useFillField";
@@ -174,7 +175,7 @@ export default function CompanyInfoEditor({ value, onSave, busy, txtCompanyName,
     setTxtBusy(true);
     setTxtMsg(null);
     try {
-      const res = await fetch("/api/company-info/export", {
+      const res = await apiFetch("/api/company-info/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // 아직 편집 전이라 합계·증가율·비율 칸이 비어 있어도 TXT 엔 저장할 때와 같은 계산값이 들어가게.
@@ -182,11 +183,11 @@ export default function CompanyInfoEditor({ value, onSave, busy, txtCompanyName,
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        setTxtMsg({ ok: false, text: d.error ?? `실패 (HTTP ${res.status})` });
+        setTxtMsg({ ok: false, text: d.error ?? "TXT를 만들지 못했으니 잠시 뒤 다시 시도해 주세요." });
         return;
       }
       // 드라이브 미사용 — 응답(TXT)을 브라우저로 바로 다운로드.
-      const blob = await res.blob();
+      const blob = await res.blob().catch((e: unknown) => { throw cutOff(e); });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

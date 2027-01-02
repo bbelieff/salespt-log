@@ -134,7 +134,7 @@ export function useRecordMove(deps: Deps): {
             : `${d.to.channel}로 옮겼어요`,
       );
     } catch (e) {
-      setError(`저장을 완료하지 못했어요: ${(e as Error).message}. 일부 기록은 반영됐을 수 있어요. 같은 내용으로 저장을 다시 눌러 마무리해주세요.`);
+      setError(`저장을 완료하지 못했어요: ${(e as Error).message.replace(/\.$/, "")}. 일부 기록은 반영됐을 수 있어요. 같은 내용으로 저장을 다시 눌러 마무리해주세요.`);
     } finally {
       lock.current = false;
       setSaving(false);

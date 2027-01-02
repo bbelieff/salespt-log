@@ -152,6 +152,20 @@ describe("CompanyInfoEditor identity", () => {
     }
   });
 
+  it.each([
+    ["요청하다 연결 끊김", async () => { throw new TypeError("Failed to fetch"); }, "서버에 연결하지 못했으니 인터넷을 확인하고 다시 시도해 주세요."],
+    ["내려받는 도중 연결 끊김", async () => ({ ok: true, blob: async () => { throw new TypeError("network error"); } }), "서버에 연결하지 못했으니 인터넷을 확인하고 다시 시도해 주세요."],
+    ["서버 오류 화면(502 HTML)", async () => new Response("<html>502 Bad Gateway</html>", { status: 502 }), "TXT를 만들지 못했으니 잠시 뒤 다시 시도해 주세요."],
+  ])("TXT 생성 실패 — %s: 영어 원문·상태 숫자 대신 우리말 한 문장", async (_name, answer, said) => {
+    vi.stubGlobal("fetch", vi.fn(answer));
+    renderEditor({ txtCompanyName: "가나상사", identityKey: "meeting-m1" });
+    toggleOpen();
+    await act(async () => [...el!.querySelectorAll("button")].find((b) => b.textContent === "업체정보생성(TXT)")!.click());
+    vi.unstubAllGlobals();
+    expect(el!.textContent).toContain(said);
+    expect(el!.textContent).not.toMatch(/Failed|network error|HTTP|Unexpected/);
+  });
+
   it("업체정보생성(TXT) 버튼은 머리의 편집 바로 옆, 흰 바탕 (belie 2026-09-29)", () => {
     renderEditor({ txtCompanyName: "가나상사", identityKey: "meeting-m1" });
     toggleOpen();

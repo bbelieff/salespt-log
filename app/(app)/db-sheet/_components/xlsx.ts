@@ -6,6 +6,7 @@
  * 날짜 서식 숫자(엑셀 일련번호)는 머리글이 날짜·일시면 YYYY-MM-DD 로 바꾼다.
  * 칸 안에 탭·줄바꿈·따옴표가 있으면 따옴표로 감싸 delimited() 가 한 칸으로 읽게 한다.
  */
+import { notLoaded } from '@/util/api-fetch';
 import { xlsxZipReader, XlsxImportLimitError } from './xlsx-zip';
 const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -65,7 +66,7 @@ export async function xlsxToText(buf: ArrayBuffer): Promise<string> {
   const styleXml = styles ? xml(styles) : null;
   const formats = new Map(Array.from(styleXml?.getElementsByTagNameNS(MAIN, "numFmt") ?? []).map(el => [el.getAttribute("numFmtId"), el.getAttribute("formatCode") ?? ""]));
   const cellFormats = Array.from(styleXml?.getElementsByTagNameNS(MAIN, "cellXfs")[0]?.children ?? []).map(el => formats.get(el.getAttribute("numFmtId")) ?? "");
-  const { SSF } = await import('xlsx');
+  const { SSF } = await import('xlsx').catch((e: unknown) => { throw notLoaded(e); });
   const numberFormats: string[][] = [];
   const grid: string[][] = [];
   const numeric: boolean[][] = [];

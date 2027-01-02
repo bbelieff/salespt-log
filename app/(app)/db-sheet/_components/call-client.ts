@@ -3,6 +3,7 @@
  * 통화 앱 고정값은 이 폰에만(localStorage). 익시오·에이닷을 웹에서 바로 여는 주소는 확인되지 않아 번호 복사까지만 한다.
  */
 import type { CallRecord, CallStatus } from "@/types/call";
+import { apiFetch, notLoaded } from "@/util/api-fetch";
 
 export const CALL_APPS = [
   { id: "ixio", name: "익시오" },
@@ -105,7 +106,7 @@ export function latestCallByLead(calls: CallRecord[]): Map<string, CallRecord> {
 export const hhmm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, cache: "no-store" });
+  const res = await apiFetch(url, { ...init, cache: "no-store" });
   const body = await res.json().catch(() => ({})) as { error?: string };
   if (!res.ok) throw Object.assign(new Error(body.error || "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요."), { status: res.status });
   return body as T;
@@ -130,10 +131,13 @@ export const uploadCallText = (id: string, text: string) => call(`/api/calls/${i
  */
 export async function readCallTextFile(file: File): Promise<string> {
   if (!file.name.toLowerCase().endsWith(".pdf")) return (await file.text()).trim();
-  const [{ readPdfTextLayer }, { OCR_LIMITS, withTimeout }] = await Promise.all([import("@/lib/document-ocr/ocr-pdf"), import("@/lib/document-ocr/limits")]);
+  // pdfjs 는 readPdfTextLayer 가 안에서 다시 부른다 — 여기서 함께 받아, 못 받은 까닭을 한 문장으로 알린다.
+  const [{ readPdfTextLayer }, { OCR_LIMITS, withTimeout }] = await Promise.all([import("@/lib/document-ocr/ocr-pdf"), import("@/lib/document-ocr/limits"), import("pdfjs-dist")])
+    .catch((e: unknown) => { throw notLoaded(e); });
   const guard = withTimeout(undefined, OCR_LIMITS.pdfTimeoutMs);
   try {
-    const read = await readPdfTextLayer(file, guard.signal, undefined, `${OCR_LIMITS.assetBasePath}/pdf.worker.min.mjs`);
+    const read = await readPdfTextLayer(file, guard.signal, undefined, `${OCR_LIMITS.assetBasePath}/pdf.worker.min.mjs`)
+      .catch((e: Error) => { throw /fake worker/.test(e.message) ? notLoaded(e) : e; }); // pdfjs 가 worker 파일을 못 받으면 하는 말
     if (!read) throw new Error("이 PDF 에서 글을 읽지 못했어요. 통화 앱에서 .txt 로 저장해 보세요.");
     return read.text;
   } finally { guard.dispose(); }

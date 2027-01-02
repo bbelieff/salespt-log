@@ -15,25 +15,9 @@ import {
 } from "@tanstack/react-query";
 import type { ContractPayment } from "@/types";
 import { track, EVENTS } from "@/analytics";
+import { fetchJSON } from "@/util/api-fetch";
 
 export const cpKey = () => ["contract-payment"] as const;
-
-async function fetchJSON<T>(input: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(input, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(
-      typeof data?.error === "string" ? data.error : `HTTP ${res.status}`,
-    );
-  }
-  return data as T;
-}
 
 interface ListResponse {
   /** Sheets do not accept operation IDs for safely retrying linked writes. */

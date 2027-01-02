@@ -14,6 +14,7 @@
  */
 import { ZodError } from "zod";
 import { DbSheetLeadInput, type DbSheetLead, type DbSheetManualStage, type DbSheetAbsence, type DbSheetTrashItem } from "@/types/db-sheet";
+import { apiFetch } from "@/util/api-fetch";
 import type { Row, Key } from "./model";
 import type { ContactDraft } from "./ContactPanel";
 import type { SaveFailure } from "./SaveFailNotice";
@@ -451,7 +452,7 @@ export function createDbSheetStore(deps: DbSheetStoreDeps) {
   async function commitDelete() {}
   /** 휴지통 목록. */
   async function listTrash(): Promise<DbSheetTrashItem[]> {
-    const response = await fetch("/api/db-sheet?trash=1", { cache: "no-store" });
+    const response = await apiFetch("/api/db-sheet?trash=1", { cache: "no-store" });
     const body = await response.json().catch(() => ({})) as { trash?: DbSheetTrashItem[]; error?: string };
     if (!response.ok) throw new SheetRequestError(body.error || "휴지통을 불러오지 못했어요.");
     return body.trash ?? [];
