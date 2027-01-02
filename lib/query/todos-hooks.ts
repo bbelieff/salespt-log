@@ -12,7 +12,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import type { Todo, TodoRecordKind, TodoType } from "@/types";
+import type { FirstTodoInput, Todo, TodoRecordKind, TodoType } from "@/types";
 import { track, EVENTS } from "@/analytics";
 import { fetchJSON } from "@/util/api-fetch";
 
@@ -110,6 +110,20 @@ export function useCreateTodo() {
       qc.invalidateQueries({ queryKey: todosKey(contractRef) });
       qc.invalidateQueries({ queryKey: ["month"] }); // 캘린더 갱신
       qc.invalidateQueries({ queryKey: ["todos", "all"] });
+    },
+  });
+}
+
+/** 계약과 함께 잡는 첫 할 일 — 미팅마다 한 줄(서버가 같은 줄을 찾아 쓴다). 실패는 부른 곳이 보여 준다. */
+export function useSaveFirstTodo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ meetingId, todo }: { meetingId: string; todo: FirstTodoInput }) =>
+      fetchJSON<{ ok: true; id: string }>(`/api/meeting/${encodeURIComponent(meetingId)}/first-todo`, { method: "PUT", body: JSON.stringify(todo) }),
+    onSuccess: () => {
+      track(EVENTS.TODO_CREATED, { todo_type: "기타" });
+      qc.invalidateQueries({ queryKey: ["month"] });
+      qc.invalidateQueries({ queryKey: ["todos"] });
     },
   });
 }

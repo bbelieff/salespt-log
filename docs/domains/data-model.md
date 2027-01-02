@@ -88,8 +88,17 @@ last_review: 2026-04-27
 ### 일정 보드 메모·주간 이슈 — `lib/types/schedule-notes.ts` (2026-11-11)
 - `ScheduleIssue` = { id, text(1~300자), urgent, done } · `ScheduleIssues` 최대 50개 · `ScheduleMemoText` 최대 2000자.
 - `ScheduleNotesView` = { memos: 날짜→메모, issues } · `ScheduleNotePut` = `{kind:"memo", date, text}` | `{kind:"issues", weekStart, issues}`(통째 저장).
-- 테이블 `schedule_notes`(email 소문자 + note_key PK, body jsonb, updated_at) — note_key `memo:YYYY-MM-DD` · `issues:<수강 주 금요일>`. 마이그레이션 `0022_schedule_notes.sql`(운영 적용은 db-migrate 워크플로). 표가 없으면 API 503 → 화면은 메모·이슈 칸만 잠그고 나머지는 그대로.
+- 테이블 `schedule_notes`(email 소문자 + note_key PK, body jsonb, updated_at) — note_key `memo:YYYY-MM-DD` · `issues:<수강 주 금요일>` · `contract_presets`(아래). 마이그레이션 `0022_schedule_notes.sql`(운영 적용은 db-migrate 워크플로). 표가 없으면 API 503 → 화면은 메모·이슈 칸만 잠그고 나머지는 그대로.
 - API `/api/schedule-notes` GET(?from=첫날&issuesWeek=금요일[&days=1~42, 기본 7 — 캘린더 한 달 보드는 달력 줄 수×7]) · PUT — 대상은 보고 있는 수강생(트레이너 대리 보기 포함), 쓰기는 쓰기 권한 계정만(실무투두와 같은 검사).
+
+### 계약 칸의 자주 쓰는 단추와 첫 할 일 — `lib/types/contract-presets.ts` (2027-01-02, DB 전용)
+- `MIN_FEE`(1만 원) · `MAX_FEE` · `PRESET_SLOTS`(3) · `FIRST_TODO_PRESET_MAX`(12자) · `ContractPresetFees`(원, 같은 값은 하나, 작은 순) · `ContractPresetFirsts`(할 일 글자) · `DEFAULT_CONTRACT_PRESETS`(고친 적 없을 때).
+- `ContractPresets` = { fees, firsts } — 저장하는 모양.
+- `ContractPresetsPut` = { fees?, firsts? } — 보낸 쪽만 바꾼다(한 문장으로 합쳐 저장해, 두 기기에서 따로 고쳐도 서로 지우지 않는다). `ContractPresetsView` = { fees, firsts, editable(쓸 수 있는 내 기록인가), firstTodo(첫 할 일을 저장할 수 있는 기수인가) }.
+- 저장 위치는 위 `schedule_notes` 의 note_key `contract_presets`. 새 표와 새 마이그레이션이 없다.
+- API `/api/contract-presets` GET·PUT — 보고 있는 수강생 기준, 담당 트레이너가 볼 때는 읽기만(PUT 403).
+- `FirstTodoInput` = { 제목(60자), 예정일자 } → `PUT /api/meeting/:id/first-todo`. 계약이 된 미팅에 실무투두 한 줄을 만든다(type `기타`, 진행건 1). 할 일 id 를 미팅 id 에서 계산하므로(`lib/util/first-todo-id.ts`) 다시 보내도 둘이 되지 않는다. 안 끝낸 줄이 있으면 덮지 않고, 지웠거나 끝낸 뒤면 새 줄을 만든다. 계약을 예약으로 되돌리면 안 끝낸 첫 할 일도 지운다.
+- **0원 계약**: 수임비 0은 「0원 계약」이라는 값이다(매출 0, 계약 1건). 고르지 않은 것과 다르며, 화면은 「0원」으로 보여 준다.
 
 ## 비용 원장 (2026-07-23, DB 전용)
 
@@ -465,7 +474,7 @@ type Meeting = {
   // 미팅 후 업데이트
   상태: MeetingStatus;  // 5가지                            (04 업체관리!J)
   계약여부: boolean;    // J="계약"과 동기화                (04 업체관리!K)
-  수임비: number;       // 만원, 계약 시만                  (04 업체관리!L)
+  수임비: number;       // 원, 계약 시만(0원 계약 가능)      (04 업체관리!L)
   미팅사유: string;     // ⭐ `업체명, 이유` 형식           (04 업체관리!M)
                         //   01 영업관리!M으로 자동 집계됨
                         //   [완료]/[변경]/[취소] 시만 작성. [계약]은 안 적음.

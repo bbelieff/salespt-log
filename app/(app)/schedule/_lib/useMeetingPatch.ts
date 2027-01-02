@@ -4,18 +4,21 @@
  * 캘린더 한 달 보드도 같은 함수를 쓴다. 계약 저장 시 02 장부 행 보장 규칙 = ./contract-fanout.ts
  * weekStart = 저장 뒤 다시 읽을 주(일정·계약 탭의 보이는 7일 키). findMeeting = patch 전 미팅(장부 중복 방지에 필요).
  */
-import type { Meeting } from "@/types";
+import type { FirstTodoInput, Meeting } from "@/types";
 import { usePatchMeeting } from "@/query/contact-hooks";
 import { useAddContractPayment, useEditContractLinkedFields, useSyncContractFee, useSyncContractMemo } from "@/query/contract-payment-hooks";
+import { useSaveFirstTodo } from "@/query/todos-hooks";
 import { failLine } from "@/util/api-fetch";
 import { decideContractFanout } from "./contract-fanout";
+import { shortDay } from "./next-step";
 import type { useManualLinkPrompt } from "./use-manual-link-prompt";
 
 /** 계약은 저장됐는데 장부 행이 없을 때 미팅 창에 뜨는 버튼 이름 — 안내 문구와 버튼이 같은 낱말을 쓰게 한곳에 둔다. */
 export const CONTRACT_RETRY_LABEL = "실무/수납에 넣기";
 
-/** quiet = 자동 저장(성공 알림 없음, 실패는 throw 로 큐에 전달). shown = 실패한 이유를 부른 칸이 보여 준다(알림을 또 띄우지 않는다). */
-export type PatchOpts = { quiet?: boolean; shown?: boolean };
+/** quiet = 자동 저장(성공 알림 없음, 실패는 throw 로 큐에 전달). shown = 실패한 이유를 부른 칸이 보여 준다(알림을 또 띄우지 않는다).
+ * firstTodo = 계약과 함께 잡을 첫 할 일 — 계약, 장부 줄이 모두 저장된 뒤에 저장한다. 이것만 실패하면 계약 알림에 「다시 저장」이 남는다. */
+export type PatchOpts = { quiet?: boolean; shown?: boolean; firstTodo?: FirstTodoInput | undefined };
 
 export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToast, manualLink }: {
   weekStart: string;
@@ -29,6 +32,7 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
   const syncContractFee = useSyncContractFee();
   const syncContractMemo = useSyncContractMemo();
   const editLinked = useEditContractLinkedFields();
+  const saveFirst = useSaveFirstTodo();
 
   /** 미팅을 저장하지 못했으면 그 이유를 돌려준다 — 부른 화면은 적던 칸을 그대로 두고 보여 준다. 저장됐으면 undefined. */
   const handlePatch = async (
@@ -84,21 +88,22 @@ export function useMeetingPatch({ weekStart, findMeeting, setPendingId, showToas
       if (fanout.kind === "run") {
         const payload = fanout.payload;
         // 계약 저장 뒤 알림 카드(「실무/수납에서 열기」)는 페이지가 띄운다 — 미팅 창이 닫혀도 남게(use-manual-link-prompt).
-        const done = (row: number | null, linked = false) => { if (!opts?.quiet) manualLink.handoff({ row, linked }); };
+        const done = async (row: number | null, linked = false) => {
+          const first = opts?.firstTodo;
+          const save = () => saveFirst.mutateAsync({ meetingId: id, todo: first! });
+          const failed = first ? await save().then(() => false, () => true) : false;
+          if (!opts?.quiet) manualLink.handoff({ row, linked, ...(first && { first: { text: `${shortDay(first.예정일자)} ${first.제목}`, state: failed ? "failed" as const : "saved" as const, save } }) });
+        };
         if (!wasAlreadyContract) {
           const link = await manualLink.ask(id, payload.업체명);
-          if (link.kind === "linked") { done(link.row, true); return; }
+          if (link.kind === "linked") { await done(link.row, true); return; }
         }
+        const add = async () => (await addContractPayment.mutateAsync(payload)).row ?? null;
         try {
-          done((await addContractPayment.mutateAsync(payload)).row ?? null);
+          await done(await add().catch(add)); // 일시적 실패(네트워크·쿼터)로 매출이 사라지지 않게 한 번 더. 멱등이라 안전.
         } catch {
-          // 일시적 실패(네트워크·쿼터)로 매출이 사라지지 않게 한 번 더. 멱등이라 안전.
-          try {
-            done((await addContractPayment.mutateAsync(payload)).row ?? null);
-          } catch {
-            say(`⚠ 계약은 저장했지만 실무/수납에 넣지 못했어요. 미팅 창의 「${CONTRACT_RETRY_LABEL}」를 다시 눌러 주세요.`);
-            return;
-          }
+          say(`⚠ 계약은 저장했지만 실무/수납에 넣지 못했어요. 미팅 창의 「${CONTRACT_RETRY_LABEL}」를 다시 눌러 주세요.`);
+          return;
         }
       } else if (
         wasAlreadyContract &&

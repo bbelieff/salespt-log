@@ -10,6 +10,9 @@
  *    장부 행이 없으면(저장 중 끊김 등) 「실무/수납에 넣기」 — 같은 계약 저장을 다시 태운다(멱등, contract-fanout.ts).
  *  - 삭제는 맨 아래 「더 보기(⋯)」 한 곳, 결과가 난 미팅도. 확인은 모두 앱 확인 창(브라우저 confirm 없음).
  *
+ * 계약(2026-12-27 belie 승인 목업): 수임비·첫 할 일 칸 = ContractFields.tsx. 첫 할 일은 계약·장부가 저장된 뒤 함께 잡힌다(useMeetingPatch).
+ * 0원 계약은 고른 값이라 「0원」으로 보인다(빈칸과 다르다).
+ *
  * 저장은 결과를 기다렸다가 됐을 때만 칸을 비운다(2026-12-29). 저장 함수는 못 했으면 이유를, 됐으면 undefined 를 돌려준다.
  */
 import { useId, useRef, useState } from "react";
@@ -19,15 +22,17 @@ import { CompanyInfo, type Meeting } from "@/types";
 import { useDirtyEntry, useGuardedNav } from "@/components/DirtyGuard";
 import { useMeetingConfirm } from "@/components/meeting-safety/use-meeting-confirm";
 import { useContractPayments } from "@/query/contract-payment-hooks";
+import { useContractPresets } from "@/query/contract-presets-hooks";
+import { useAllTodos } from "@/query/todos-hooks";
 import CompanyInfoEditor from "@/components/CompanyInfoEditor";
 import CarryoverBadge from "@/components/CarryoverBadge";
 import DateInputCustom from "@/components/ui/DateInputCustom";
-import MoneyInput from "@/components/ui/MoneyInput";
 import { formatWon } from "@/lib/format/money";
 import { todayKST } from "@/util/week";
 import { dayLabelKO, parseISO } from "../../_lib/week";
 import AddMeetingForm from "../AddMeetingForm";
 import BasicEditDetails from "../BasicEditDetails";
+import { findFirstTodo } from "@/util/first-todo-id";
 import { meetingMinutes } from "@/util/schedule-length";
 import BoardCompanyRoute from "./BoardCompanyRoute";
 import ResearchDrawer from "@/components/research/ResearchDrawer";
@@ -35,7 +40,10 @@ import { queryFromRecord } from "@/lib/analytics/research";
 import { useBoardPopHold, useBoardPopWide } from "./BoardPopover";
 import MeetingNameFix from "./MeetingNameFix";
 import MeetingMoreMenu from "./MeetingMoreMenu";
+import { FeeField, feeProblem, FirstTodoField } from "./ContractFields";
+import "./meeting-pop.css";
 import { findMeetingContract, paymentHref } from "../../_lib/contract-row";
+import { daysLater, shortDay } from "../../_lib/next-step";
 import { CONTRACT_RETRY_LABEL, type PatchOpts } from "../../_lib/useMeetingPatch";
 
 type Act = "con" | "done" | "chg" | "can";
@@ -70,7 +78,9 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   const [ciDraft, setCiDraft] = useState<CompanyInfo | undefined>(m.업체정보);
   const [ciSaved, setCiSaved] = useState(ciDraft);
   const [ciEdit, setCiEdit] = useState(false);
-  const [fee, setFee] = useState(m.수임비 > 0 ? m.수임비 : 0);
+  const [fee, setFee] = useState<number | null>(null); // null = 아직 고르지 않음
+  const [first, setFirst] = useState<string | null>(null); // null = 손대지 않음 → 첫 단추 글자
+  const [firstDate, setFirstDate] = useState(() => daysLater(todayKST(), 1));
   const [terms, setTerms] = useState(m.계약조건);
   const [reason, setReason] = useState("");
   const [newDate, setNewDate] = useState(m.미팅날짜);
@@ -80,10 +90,16 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   const confirm = useMeetingConfirm();
   const router = useRouter();
   const guarded = useGuardedNav();
+  const contractPresets = useContractPresets();
+  const firstText = first ?? contractPresets.firsts[0] ?? "";
+  /** 계약과 함께 보낼 첫 할 일 — 지웠으면 만들지 않는다. */
+  const firstTodo = contractPresets.firstTodo && firstText.trim() ? { 제목: firstText.trim(), 예정일자: firstDate } : undefined;
+  const todos = useAllTodos({ enabled: st === "계약", background: true });
+  const savedFirst = findFirstTodo(todos.data?.todos ?? [], m.id);
   // 계약 미팅의 장부 행 — 「실무/수납에서 고치기」가 그 행을 펼쳐 연다. 화면을 막지 않는 보조 조회(전역 로딩 없음).
-  const cp = useContractPayments({ enabled: st === "계약", background: true });
+  const cp = useContractPayments({ enabled: st === "계약" || st === "예약", background: true });
   const contractRow = st === "계약" && cp.data ? findMeetingContract(cp.data.rows, m) : undefined;
-  const ledgerMissing = st === "계약" && cp.isSuccess && !contractRow;
+  const ledgerMissing = st === "계약" && cp.isSuccess && !cp.isFetching && !pending && !contractRow; // 저장·다시 읽기가 도는 동안은 아직 모른다
   const openPayment = () => guarded(() => router.push(paymentHref(contractRow?.row) as Route));
 
   useBoardPopWide(ciEdit); // 업체정보 입력칸이 열리면 창을 넓힌다 — 320px 에 두 묶음이 나란히 끼던 것(2026-11-16 belie)
@@ -103,14 +119,14 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   };
   /** 저장이 됐나. 아니면 적은 글을 그대로 두고 이유를 저장 단추 위에 보여 준다. */
   const save = async (): Promise<boolean> => {
-    if (act === "con" && (!Number.isFinite(fee) || fee <= 0)) { setWarn("수임비를 원 단위로 적어 주세요 (0보다 큰 숫자)"); return false; }
+    if (act === "con" && feeProblem(fee)) { setWarn(feeProblem(fee)); return false; }
     if (act === "chg") {
       if (!newDate || !newTime) { setWarn("새 날짜와 시각을 모두 골라 주세요"); return false; }
       if (newDate < todayKST()) { setWarn("지난 날짜로는 옮길 수 없어요"); return false; }
       if (newDate === m.미팅날짜 && newTime === m.미팅시간) { setWarn("지금과 같은 일정이에요"); return false; }
     }
     setWarn("");
-    const why = act === "con" ? await patch({ 상태: "계약", 계약여부: true, 수임비: fee, 계약조건: terms.trim() }, { shown: true })
+    const why = act === "con" ? await patch({ 상태: "계약", 계약여부: true, 수임비: fee ?? 0, 계약조건: terms.trim() }, { shown: true, firstTodo })
       : act === "chg" ? await onReschedule(newDate, newTime, reason.trim())
       : await patch({ 상태: act === "done" ? "완료" : "취소", 계약여부: false, 미팅사유: stack(reason) }, { shown: true });
     if (why) { setWarn(why); return false; }
@@ -122,6 +138,7 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   const submit = () => (saving.current ??= save().finally(() => { saving.current = null; }));
 
   const choosing = st === "예약";
+  const feeWarn = act === "con" && warn !== "" && warn === feeProblem(fee); // 수임비 칸의 까닭은 그 칸 바로 아래에
   // 답만 못 받고 저장은 됐으면, 목록을 다시 읽은 뒤 결과가 보인다 — 그때는 저장하지 못한 글이 아니다.
   const writing = act !== null && (choosing || pending);
   useDirtyEntry(useId(), writing || ciTouched, async () => {
@@ -141,25 +158,29 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
   );
   const pick = (a: Act) => { setWarn(""); setReason(""); setAct((cur) => (cur === a ? null : a)); };
   const tone = st === "계약" ? "con" : st === "완료" ? "done" : st === "변경" ? "chg" : "can";
-  const rows: [string, string][] = st === "계약" ? [["수임비", m.수임비 > 0 ? formatWon(m.수임비) : ""], ["계약일", dateKO(m.미팅날짜)], ["메모", m.계약조건]]
+  const rows: [string, string][] = st === "계약" ? [["수임비", formatWon(m.수임비)], ["계약일", dateKO(m.미팅날짜)],
+    ...(savedFirst ? [["첫 할 일", `${savedFirst.예정일자 ? `${shortDay(savedFirst.예정일자)} ` : ""}${savedFirst.제목}${savedFirst.완료여부 ? " · 끝냄" : ""}`] as [string, string]] : []), ["메모", m.계약조건]]
     : st === "완료" ? [["미팅 결과", m.미팅사유]] : st === "변경" ? [["변경 사유", m.미팅사유]] : [["취소 사유", m.미팅사유]];
   const revert = async () => {
     const ok = await confirm.ask(
       st === "계약" ? { title: "예약으로 되돌릴까요?", confirmLabel: "예약으로 되돌리기",
-        body: `수임비·메모가 비워지고, 실무/수납의 계약${m.수임비 > 0 ? `(${formatWon(m.수임비)})` : ""}도 함께 지워져요.` }
+        body: `수임비·메모가 비워지고, 실무/수납의 계약(${formatWon(m.수임비)})${savedFirst && !savedFirst.완료여부 ? `과 첫 할 일(${savedFirst.제목})` : !todos.isSuccess ? "과 아직 안 끝낸 첫 할 일" : ""}도 함께 지워져요.` }
       : st === "변경" ? { title: "일정 변경을 되돌릴까요?", confirmLabel: "일정 변경 되돌리기",
         body: "변경으로 새로 잡은 미팅이 지워지고, 이 미팅이 다시 예약이 돼요." }
       : { title: "예약으로 되돌릴까요?", confirmLabel: "예약으로 되돌리기",
         body: `적어 둔 ${st === "완료" ? "미팅 결과" : "취소 사유"}가 비워져요.` },
     );
-    if (ok) onRevert();
+    if (!ok) return;
+    onRevert();
+    setFee(null); setFirst(null); setTerms(""); // 다시 계약할 때 지운 계약의 값이 남아 있지 않게
   };
   // 「날짜·시간만 바꾸기」(삭제 확인 창) — 예약 미팅은 이 창에서 바로 「변경」을 골라 둔다.
   const askDelete = () => onDelete(st === "예약" ? { reschedule: () => { setWarn(""); setReason(""); setAct("chg"); } } : undefined);
+  const firstField = contractPresets.firstTodo && <FirstTodoField text={firstText} date={firstDate} onText={setFirst} onDate={setFirstDate} />;
   const more = <MeetingMoreMenu disabled={pending} onDelete={askDelete} />;
 
   return (
-    <div>
+    <div className="wb-body">
       <CarryoverBadge 구분={m.구분} variant="note" />
       <BoardCompanyRoute meetingId={m.id} place={m.장소} info={ciDraft} editing={ciEdit} onEdit={() => setCiEdit((v) => !v)} onSaveAddress={saveAddress} onResearch={() => setResearch(true)} />
       {research && <ResearchDrawer initial={queryFromRecord(m.업체명.replace(/^\(변경\)\s*/, ""), ciDraft ?? {})} onClose={() => setResearch(false)} />}
@@ -191,8 +212,9 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
             {st === "계약" && (ledgerMissing ? (
               <div className="wb-dsum-miss">
                 <p>실무/수납에 아직 없어요</p>
+                {todos.isSuccess && !savedFirst && firstField}
                 <button type="button" className="wb-save" disabled={pending}
-                  onClick={() => onPatch({ 상태: "계약", 계약여부: true, 수임비: m.수임비, 계약조건: m.계약조건 })}>
+                  onClick={() => onPatch({ 상태: "계약", 계약여부: true, 수임비: m.수임비, 계약조건: m.계약조건 }, todos.isSuccess && !savedFirst && firstTodo ? { firstTodo } : undefined)}>
                   {pending ? "넣는 중…" : CONTRACT_RETRY_LABEL}
                 </button>
               </div>
@@ -234,11 +256,9 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
             <form className="wb-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
               {act === "con" && (
                 <>
-                  <div className="wb-row2">
-                    <label>수임비<MoneyInput value={fee} onChange={setFee} placeholder="3,300,000" aria-label="수임비" className="wb-in" /></label>
-                    <label>계약일<input className="wb-in" readOnly value={dateKO(m.미팅날짜)} title="계약일은 미팅 날짜로 기록돼요" /></label>
-                  </div>
-                  <label>메모<textarea className="wb-in" value={terms} onChange={(e) => setTerms(e.target.value)} placeholder="계약 조건·특이사항" /></label>
+                  <FeeField value={fee} onChange={(n) => { setWarn(""); setFee(n); }} dateText={shortDay(m.미팅날짜)} warn={feeWarn ? warn : ""} />
+                  {firstField}
+                  <textarea className="wb-memo" rows={1} aria-label="메모" value={terms} onChange={(e) => setTerms(e.target.value)} placeholder="메모 · 계약 조건, 특이사항" />
                 </>
               )}
               {act === "done" && presets}
@@ -263,7 +283,7 @@ export default function BoardMeetingPop({ meeting: m, pending, onPatch, onResche
               {act === "can" && (
                 <label>취소 사유<input className="wb-in" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 노쇼, 대표 거절" /></label>
               )}
-              {warn && <p role="alert" className="wb-warn">{warn}</p>}
+              {warn && !feeWarn && <p role="alert" className="wb-warn">{warn}</p>}
               <button type="submit" className="wb-save" disabled={pending}>
                 {pending ? "저장하는 중…" : act === "con" ? "계약으로 저장" : act === "done" ? "완료로 저장" : act === "chg" ? "새 일정으로 옮기기" : "취소로 저장"}
               </button>

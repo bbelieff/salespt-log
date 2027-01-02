@@ -128,6 +128,8 @@ interface Props {
   placeholder?: string;
   /** `<label htmlFor>` 연결용. 겉 칸이 진짜 `<button>` 이라 라벨 클릭도 달력을 연다. */
   id?: string;
+  /** 겉 칸에 보일 글자 — 좁은 자리에서 「2026-04-25 (목)」 대신 「4/25 (토)」처럼 짧게. */
+  text?: string;
   /** 겉 칸에 더할 클래스(너비·높이 맞춤). */
   className?: string;
   /** 좁은 칸(일정 변경·할 일 줄)용 — 여백·글자 축소, 📅 숨김. */
@@ -157,6 +159,7 @@ export default function DateInputCustom({
   max,
   placeholder = "날짜 선택",
   id: idProp,
+  text,
   className,
   compact = false,
   disabled = false,
@@ -288,7 +291,7 @@ export default function DateInputCustom({
       >
         <span className="custom-date-display">
           {value ? (
-            formatDisplay(value)
+            text ?? formatDisplay(value)
           ) : (
             <span className="text-slate-400 font-normal">{placeholder}</span>
           )}

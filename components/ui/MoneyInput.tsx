@@ -20,8 +20,8 @@ import { formatMoneyInput, parseMoney } from "@/lib/format/money";
 interface Props {
   /** 저장값(number). 0 이면 입력창은 빈칸(placeholder 노출). */
   value: number;
-  /** 항상 number 를 방출 — 시트/DB 로 콤마 문자열이 나가지 않는다. */
-  onChange: (n: number) => void;
+  /** 항상 number 를 방출 — 시트/DB 로 콤마 문자열이 나가지 않는다. raw = 칸에 적힌 글자(빈칸과 0 을 나눠야 하는 화면용, 저장에 쓰지 않는다). */
+  onChange: (n: number, raw: string) => void;
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -30,6 +30,8 @@ interface Props {
   id?: string;
   /** 잠긴 칸 설명 등 마우스 올림 안내. */
   title?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }
 
 export default function MoneyInput({
@@ -41,6 +43,8 @@ export default function MoneyInput({
   "aria-label": ariaLabel,
   id,
   title,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: Props) {
   return (
     <input
@@ -52,6 +56,8 @@ export default function MoneyInput({
       disabled={disabled}
       aria-label={ariaLabel}
       title={title}
+      aria-invalid={ariaInvalid}
+      aria-describedby={ariaDescribedBy}
       className={className}
       style={{ fontVariantNumeric: "tabular-nums" }}
       onChange={(e) => {
@@ -74,7 +80,7 @@ export default function MoneyInput({
             /* no-op — 일부 브라우저/IME */
           }
         });
-        onChange(num);
+        onChange(num, oldVal);
       }}
     />
   );

@@ -15,6 +15,7 @@ export * from "./dashboard"; // Dashboard* view 인터페이스
 export * from "./expense-ledger"; // 비용 원장: 카테고리·일회성·반복 비용
 export * from "./contact-script"; // ContactScript · ContactScriptView
 export * from "./first-steps"; // FirstStepsState · FirstStepsMemorySchema · FirstStepsProgressMap
+export * from "./contract-presets"; // 미팅 창 「계약」의 금액·첫 할 일 단추
 export * from "./schedule-notes"; // ScheduleIssue · ScheduleNotePut · ScheduleNotesView (일정 보드 메모·이슈)
 export * from "./org-cohort"; // 상시형 조직 라벨 「이름(조직)」·브랜드(ADR-0044)
 export * from "./org-manage"; // 조직 관리 화면 view·동작(3단계, ADR-0046)
