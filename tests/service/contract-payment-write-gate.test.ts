@@ -21,6 +21,7 @@ const readAll = vi.fn(async () => [] as ContractPayment[]);
 vi.mock("@/repo/users", () => ({
   findUserByEmail: (...a: unknown[]) => findUserByEmail(...(a as [])),
 }));
+vi.mock("@/repo/contract-rows-in-db", () => ({ contractRowsInDb: async () => ({ used: new Set(), cleared: new Set() }) })); // 지운 줄 피하기 = contract-row-reuse.pglite
 vi.mock("@/repo/db/client", () => ({
   dbEnabled: (...a: unknown[]) => dbEnabled(...(a as [])),
 }));

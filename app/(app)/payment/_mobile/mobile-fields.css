@@ -2,10 +2,10 @@
 .paymentSpace .profileTools{margin:0 0 9px;padding:0 12px 4px;background:var(--paper)}
 .paymentSpace .viewBar{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .paymentSpace .modeSwitch{display:flex;padding:3px;gap:2px;background:#e2e8f0;border-radius:10px}
-.paymentSpace .phoneApp .modeSwitch button{padding:5px 12px;min-width:49px;min-height:36px;color:#475569;font-size:13px;font-weight:550;white-space:nowrap}
+.paymentSpace .phoneApp .modeSwitch button{padding:3px 12px;min-width:49px;min-height:28px;position:relative;color:#475569;font-size:13px;font-weight:550;white-space:nowrap}
 .paymentSpace .phoneApp .modeSwitch button[aria-pressed=true]{background:white;color:#194ab4;box-shadow:0 1px 3px #1e293b24;font-weight:700}
 .paymentSpace .phoneApp [data-font-scale-control]{display:inline-flex;align-items:center;border-radius:12px;background:white;border:1px solid #d7e0ef}
-.paymentSpace .phoneApp [data-font-scale-control] button{min-width:39px;min-height:40px;color:#30466a;font-size:20px;line-height:1}
+.paymentSpace .phoneApp [data-font-scale-control] button{min-width:39px;min-height:32px;position:relative;color:#30466a;font-size:20px;line-height:1}
 .paymentSpace .phoneApp [data-font-scale-control]>span{font-size:14px;padding-inline:3px;font-weight:650}
 .paymentSpace .phoneApp [data-font-scale-control] button:disabled{opacity:.32}
 .paymentSpace .phoneApp .profileTools .infoNav{margin:9px -12px -4px;border:1px solid #e2e8f0;border-width:1px 0;background:white;border-radius:0 0 12px 12px;padding-inline:20px}
@@ -125,3 +125,12 @@
 @supports (-webkit-touch-callout:none){
  .paymentSpace .phoneApp .inlineInfo[data-font] :is(input:not([type=checkbox]),textarea,select):focus{font-size:max(16px,var(--value-size))}
 }
+/* 전환 상자 높이 통일(2027-01-02 belie) — tokens.md 「전환·세그먼트 28px」. 상자는 34px, 누르는 세로 범위는 44px 그대로. */
+.paymentSpace .phoneApp .modes button{min-height:28px;padding-block:3px;position:relative}
+.paymentStage .workTabs button::before,.paymentSpace .phoneApp :is(.modeSwitch,.modes,[data-font-scale-control]) button::before{
+ content:"";position:absolute;inset-inline:0;top:50%;height:44px;transform:translateY(-50%)
+}
+/* 연도별 매출 표 — 칸이 좁아 숫자와 칸 안 「백만」이 겹친다. 단위는 표 머리의 「단위: 백만원」만 쓴다(2027-01-02 belie). */
+.paymentSpace .phoneApp .inlineInfo .kind-sales table .relative>span[aria-hidden=true]{display:none}
+@media(min-width:371px){.paymentSpace .phoneApp .inlineInfo[data-font="0"] .kind-sales table td input{padding-inline:6px}}
+@media(max-width:370px){.paymentSpace .phoneApp .inlineInfo:is([data-font="3"],[data-font="4"]) .kind-sales table td input{font-size:16px}}
