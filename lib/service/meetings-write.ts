@@ -44,6 +44,7 @@ import {
   syncMeetingRemoved,
 } from "@/service/gcal-sync";
 import { Meeting } from "@/types";
+import { withNextRule, withoutInheritedNext } from "@/util/meeting-next";
 import { isSheetDetached } from "@/repo/sheet-detach";
 
 /** 프리미티브 공통 컨텍스트 — 호출 서비스가 resolve 해 전달(추가 레지스트리 read 방지). */
@@ -159,7 +160,7 @@ export async function createMeetingRecord(
   ctx: MeetingCtx,
   meeting: Meeting,
 ): Promise<void> {
-  const m = await withInheritedLeadLink(ctx, Meeting.parse(meeting));
+  const m = await withInheritedLeadLink(ctx, withoutInheritedNext(Meeting.parse(meeting)));
   if (isDb(ctx)) {
     await writeRowToDb({ ...ctx, tab: "meetings", rowKey: m.id, payload: m });
     queueMeetingSheetSync(ctx, m.id); // 시트 반영 + (행 보장 후) gcal 등록
@@ -195,7 +196,7 @@ export async function patchMeetingRecord(
     let base = state?.meeting ?? undefined;
     if (!base) base = (await findById(ctx.spreadsheetId, id)) ?? undefined;
     if (!base) throw new Error("미팅을 찾지 못했어요.");
-    const merged = Meeting.parse({ ...base, ...partial });
+    const merged = Meeting.parse({ ...base, ...withNextRule(base, partial) });
     await writeRowToDb({ ...ctx, tab: "meetings", rowKey: id, payload: merged });
     queueMeetingSheetSync(ctx, id); // 시트 반영 + gcal reconcile(잡 내부, 행 보장 후)
     return merged;

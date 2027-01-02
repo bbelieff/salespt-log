@@ -18,11 +18,14 @@ import {
 import { clearRowByLink as clearContractPaymentByLink } from "@/repo/contract-payment";
 import { persistMeetingReservationCount } from "./sales-write";
 import { resolveCtx, syncDbOf } from "./contact";
+import { removeFirstTodo } from "./first-todo";
 
 /** 자손 미팅 transitive cascade (post-order). 자식 계약이면 02 row 도 clear. */
 export async function cascadeDescendantMeetings(
   ctx: MeetingCtx,
   parentId: string,
+  /** 되돌리기에서만 준다 — 사라지는 계약과 함께 만든 첫 할 일도 지운다. 미팅 삭제는 전처럼 할 일을 남긴다. */
+  firstTodoOf?: string,
 ): Promise<{ count: number; paymentRows: number }> {
   let count = 0;
   let paymentRows = 0;
@@ -30,6 +33,7 @@ export async function cascadeDescendantMeetings(
     const c = await findChildMeetingRecord(ctx, pid);
     if (!c) return;
     await walk(c.id);
+    if (firstTodoOf && c.상태 === "계약") await removeFirstTodo(firstTodoOf, c.id);
     if (c.상태 === "계약" && c.미팅날짜 && c.업체명) {
       const row = await clearContractPaymentByLink(ctx.spreadsheetId, c.미팅날짜, c.업체명, {
         syncDb: syncDbOf(ctx),
@@ -118,6 +122,8 @@ export async function revertMeeting(
   const prevState = m.상태;
 
   if (prevState === "계약") {
+    // 미팅을 바꾸기 전에 지운다 — 뒤에 두고 실패하면 예약이 된 미팅에 할 일만 남고, 다시 눌러도 이 갈래로 오지 않는다.
+    await removeFirstTodo(email, id);
     await patchMeetingRecord(ctx, id, {
       상태: "예약",
       계약여부: false,
@@ -151,7 +157,7 @@ export async function revertMeeting(
 
   if (prevState === "변경") {
     // 2026-05-19: 손자까지 transitive cascade (1→2→3 체인 전부 삭제).
-    const { count } = await cascadeDescendantMeetings(ctx, id);
+    const { count } = await cascadeDescendantMeetings(ctx, id, email);
     await patchMeetingRecord(ctx, id, { 상태: "예약", 미팅사유: "" }); // gcal 갱신 포함
     return {
       status: "예약",
@@ -180,7 +186,8 @@ export async function reviveCaseClosure(
     return { cascade: "자식 미팅 없음 — 되살릴 항목 없음", childId: null };
   }
   // 2026-05-19: 자식의 자손까지 transitive cascade.
-  const { count: descCount } = await cascadeDescendantMeetings(ctx, child.id);
+  const { count: descCount } = await cascadeDescendantMeetings(ctx, child.id, email);
+  if (child.상태 === "계약") await removeFirstTodo(email, child.id);
   let cascade02 = "";
   if (child.상태 === "계약" && child.미팅날짜 && child.업체명) {
     const row = await clearContractPaymentByLink(ctx.spreadsheetId, child.미팅날짜, child.업체명, {

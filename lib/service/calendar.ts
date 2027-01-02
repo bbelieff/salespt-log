@@ -12,13 +12,14 @@ import { findTodosByDateRange } from "@/repo/todos";
 import { readMeetingsFromDb, readTodosFromDb } from "@/repo/db/read-daily";
 import { usesDbStorage } from "./daily-source";
 import type { Meeting, Todo } from "@/types";
+import { followedUp, followedUpIn } from "@/util/meeting-next";
 
 /** DB 경로 월간 조회 — 전체 미팅/투두 read 후 월 dates 로 필터(시트 findByDateRange 동치).
  *  미팅=미팅날짜 기준(캘린더), 투두=showOnCalendar && 예정일자 기준. null=실패(→시트 fallback). */
 async function loadMonthFromDb(
   spreadsheetId: string,
   dates: string[],
-): Promise<{ meetings: Map<string, Meeting[]>; todos: Map<string, Todo[]> } | null> {
+): Promise<{ meetings: Map<string, Meeting[]>; todos: Map<string, Todo[]>; closed: Set<string> } | null> {
   try {
     const wanted = new Set(dates);
     const [allMeetings, allTodos] = await Promise.all([
@@ -30,7 +31,7 @@ async function loadMonthFromDb(
     for (const d of dates) { meetings.set(d, []); todos.set(d, []); }
     for (const mtg of allMeetings) if (wanted.has(mtg.미팅날짜)) meetings.get(mtg.미팅날짜)!.push(mtg);
     for (const t of allTodos) if (t.showOnCalendar && wanted.has(t.예정일자)) todos.get(t.예정일자)!.push(t);
-    return { meetings, todos };
+    return { meetings, todos, closed: followedUp(allMeetings) };
   } catch (e) {
     Sentry.captureException(e, { tags: { where: "loadMonthMeetings-db-read" } });
     return null; // ↓ 시트 fallback
@@ -43,6 +44,8 @@ export interface CalendarMonthView {
   daysByMeetingDate: Array<{ date: string; meetings: Meeting[] }>;
   /** 그 달 실무투두 (예정일자 기준, showOnCalendar=true). Scope 2 — 05 실무투두. */
   daysByTodoDate: Array<{ date: string; todos: Todo[] }>;
+  /** 그 달 미팅 중 이어 잡은 미팅이 있는 것 — 이어 잡은 날이 다른 달이어도 안다. */
+  followedUpIds: string[];
 }
 
 /**
@@ -79,17 +82,19 @@ export async function loadMonthMeetings(
   // 게이트: 파일럿 = DB 월 조회, 실패/비파일럿 = 시트 04·05 각 1회 read.
   let map: Map<string, Meeting[]>;
   let todoMap: Map<string, Todo[]>;
+  let closed: Set<string>;
   const fromDb =
     usesDbStorage(user)
       ? await loadMonthFromDb(spreadsheetId, dates)
       : null;
   if (fromDb) {
-    ({ meetings: map, todos: todoMap } = fromDb);
+    ({ meetings: map, todos: todoMap, closed } = fromDb);
   } else {
     [map, todoMap] = await Promise.all([
       findByDateRange(spreadsheetId, dates, "meeting"),
       findTodosByDateRange(spreadsheetId, dates),
     ]);
+    closed = followedUp([...map.values()].flat());
   }
   const daysByMeetingDate = dates.map((d) => ({
     date: d,
@@ -104,5 +109,5 @@ export async function loadMonthMeetings(
     ),
   }));
 
-  return { yyyyMM, daysByMeetingDate, daysByTodoDate };
+  return { yyyyMM, daysByMeetingDate, daysByTodoDate, followedUpIds: followedUpIn(closed, daysByMeetingDate) };
 }

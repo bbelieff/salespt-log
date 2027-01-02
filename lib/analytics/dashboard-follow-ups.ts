@@ -123,6 +123,16 @@ export function buildUnresultedMeetings(meetings: Meeting[], today: string, nowH
     href: `/schedule?date=${m.미팅날짜}&focus=${encodeURIComponent(m.id)}`,
   }, m.미팅날짜, today));
 }
+/** 완료·취소로 끝난 미팅의 다음 할 일 줄인가 — 미팅 창에서 고른 날(다음날짜)에 뜨고, 이어 잡은 미팅이 있으면 안 뜬다(2026-12-27 belie 승인). */
+export const isNextStepItem = (i: Pick<FollowUpItem, "key">) => i.key.startsWith("next:");
+/** 이어 잡은 미팅이 있는 것은 부르는 쪽(loadFollowUpView)이 미팅 전체를 보고 이미 뺐다. */
+export function buildNextSteps(meetings: Meeting[], today: string): FollowUpItem[] {
+  return meetings.filter(m => (m.상태 === "완료" || m.상태 === "취소") && !!m.다음할일 && isValidISODate(m.다음날짜 ?? "") && m.다음날짜! <= shiftISO(today, UPCOMING_DAYS)).map(m => item({
+    key: `next:${m.id}`, kind: "recontact", step: "3", title: m.업체명.replace(/^\(변경\)\s*/, ""), detail: "", action: m.다음할일!, reasons: ["미팅 뒤 답 확인"],
+    facts: [{ label: "상태", value: m.다음꼬리 || m.상태 }, { label: "미팅일", value: m.미팅날짜 }],
+    href: `/schedule?date=${m.미팅날짜}&focus=${encodeURIComponent(m.id)}`,
+  }, m.다음날짜!, today)).sort(compareFollowUpUrgency);
+}
 /** 미팅이 연결됐거나(STEP 3 가 챙김) 계약·해지·장기관리·진행종료인 DB 는 다시 연락할 대상이 아니다. */
 export function leadIsActive(lead: DbSheetLead) { return !lead.meetingId && lead.funnel !== "계약" && lead.stage !== "계약해지" && !isDbSheetParkedStage(lead.stage); }
 function leadItem(lead: DbSheetLead, today: string, initial: boolean, due: string | null, reason: string): FollowUpItem {
@@ -165,7 +175,8 @@ export function buildStalledWork(contracts: ContractPayment[], todos: Todo[], to
       const last = activity || (isValidISODate(cp.계약일) ? cp.계약일 : null);
       const reasons = [!institution ? "진행기관 없음" : "", !open.length ? "다음 할 일 없음" : ""].filter(Boolean);
       const stalled = last !== null && daysBetween(today, last) >= stallDays;
-      if (!reasons.length) continue;
+      // 남은 할 일이 있으면 그 할 일 줄이 챙긴다 — 진행기관이 비었다고 같은 업체를 한 줄 더 띄우지 않는다(2027-01-02, 이미 있는 계약에도 걸린다).
+      if (!reasons.length || open.length) continue;
       if (stalled) reasons.push(`${stallDays}일 이상 진행 정체`);
       const deferred = isShortWaitSlot(data);
       if (deferred) reasons.push(WAIT_REASON);
@@ -185,7 +196,7 @@ export function followUpHeadline(counts: FollowUpCounts): string {
   if (counts.meeting) return `미팅 ${counts.meeting}건 결과를 적어 주세요`;
   if (counts.today) return `오늘 할 일 ${counts.today}건, 하나씩 끝내 봐요`;
   if (counts.initial) return `첫 연락할 DB가 ${counts.initial}곳 있어요`;
-  if (counts.recontact) return `다시 연락할 DB가 ${counts.recontact}곳 있어요`;
+  if (counts.recontact) return `다시 연락할 고객이 ${counts.recontact}곳 있어요`;
   if (counts.stalled) return `다음 진행을 정할 일이 ${counts.stalled}건 있어요`;
   return "오늘 챙길 일이 없어요 👏";
 }
@@ -197,7 +208,7 @@ export interface FollowUpSummary {
 export function summarizeFollowUps(src: FollowUpSources, today: string, nowHHMM?: string): FollowUpSummary {
   const todo = src.contracts && src.todos ? buildTodoFollowUps(src.todos, src.contracts, today) : { overdue: [], today: [], upcoming: [], unlinked: 0 };
   const all = [...todo.overdue, ...todo.today, ...todo.upcoming,
-    ...(src.meetings ? buildUnresultedMeetings(src.meetings, today, nowHHMM) : []),
+    ...(src.meetings ? [...buildUnresultedMeetings(src.meetings, today, nowHHMM), ...buildNextSteps(src.meetings, today)] : []),
     ...(src.leads ? [...buildInitialLeads(src.leads, today), ...buildRecontactLeads(src.leads, today)] : []),
     ...(src.contracts && src.todos ? buildStalledWork(src.contracts, src.todos, today) : [])];
   const items = [...new Map(all.map(i => [i.key, i])).values()].sort(compareFollowUpUrgency);

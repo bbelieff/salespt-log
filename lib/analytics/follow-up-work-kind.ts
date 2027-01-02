@@ -1,18 +1,19 @@
 /**
  * 「오늘 챙길 일」 줄의 종류·이유 칩(2026-11-25 belie 승인 B안) — 화면 안내용 분류. 세는 규칙은 건드리지 않는다.
- * - 종류 = 손이 하는 일: 전화 · 날짜 · 미팅 · 기록 · 정하기 · 할 일. 항목이 만들어진 곳(key 앞머리)과 kind·action 으로 정한다.
+ * - 종류 = 손이 하는 일: 연락 · 날짜 · 미팅 · 기록 · 정하기 · 할 일. 항목이 만들어진 곳(key 앞머리)과 kind·action 으로 정한다.
  * - 이유 = 그 일이 생긴 까닭을 쉬운 말로. dashboard-follow-ups 가 이미 계산한 reasons 를 그대로 받아 문구만 바꾼다.
  * 문구가 바뀌어 어긋나지 않도록 tests/analytics/follow-up-work-kind.test.ts 가 실제 생성 함수의 결과로 고정한다.
  */
-import { TODAY_MEETING_REASON, type FollowUpItem } from "./dashboard-follow-ups";
+import { isNextStepItem, TODAY_MEETING_REASON, type FollowUpItem } from "./dashboard-follow-ups";
 
 export type FollowUpWorkKind = "call" | "date" | "meeting" | "record" | "plan" | "todo";
 export const FOLLOW_UP_WORK_KINDS: readonly FollowUpWorkKind[] = ["call", "date", "meeting", "record", "plan", "todo"];
-export const FOLLOW_UP_WORK_KIND_LABEL: Record<FollowUpWorkKind, string> = { call: "전화", date: "날짜", meeting: "미팅", record: "기록", plan: "정하기", todo: "할 일" };
+export const FOLLOW_UP_WORK_KIND_LABEL: Record<FollowUpWorkKind, string> = { call: "연락", date: "날짜", meeting: "미팅", record: "기록", plan: "정하기", todo: "할 일" };
 
 export function followUpWorkKind(item: Pick<FollowUpItem, "key" | "kind" | "action">): FollowUpWorkKind {
   if (item.key.startsWith("lead:")) return item.action === "다음 연락일 정하기" ? "date" : "call";
   if (item.key.startsWith("meeting:")) return item.action === "미팅 결과 입력" ? "record" : "meeting";
+  if (isNextStepItem(item)) return "call";
   if (item.key.startsWith("stalled:")) return "plan";
   // 직접 등록한 할 일·공고 신청 준비(todo:) — 제목이 자유라 더 나누지 않는다.
   return "todo";

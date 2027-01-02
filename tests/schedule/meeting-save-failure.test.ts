@@ -63,6 +63,7 @@ const store = ({ method, url, body }: Sent) => {
   if (url === "/api/meeting") db.set(String(body.id), body as unknown as Meeting);
   if (!url.startsWith("/api/meeting/")) return;
   const [id = "", action] = url.slice("/api/meeting/".length).split("/");
+  if (action === "first-todo") return; // 미팅은 그대로
   if (action) nextOf(id).forEach((m) => gone.add(m.id)); // 되돌리기·되살리기는 이어 잡은 미팅을 지운다
   if (action === "revert") db.set(id, { ...db.get(id)!, 상태: "예약" });
   if (method === "DELETE") gone.add(id);
@@ -70,19 +71,21 @@ const store = ({ method, url, body }: Sent) => {
 };
 const read = (url: string): unknown => {
   const all = live();
+  const followedUpIds = all.flatMap((m) => m.previousMeetingId ?? []);
   if (url.startsWith("/api/meetings/month/")) {
     const dates = [...new Set(all.map((m) => m.미팅날짜))];
-    return { yyyyMM: "2026-12", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByTodoDate: [] };
+    return { yyyyMM: "2026-12", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByTodoDate: [], followedUpIds };
   }
   if (url.startsWith("/api/meetings/week/")) {
     const dates = Array.from({ length: 7 }, (_, i) => fmtISO(addDays(parseISO(url.slice(-10)), i)));
-    return { courseStart: "2026-10-02", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByReservationDate: [] };
+    return { courseStart: "2026-10-02", daysByMeetingDate: dates.map((date) => ({ date, meetings: all.filter((m) => m.미팅날짜 === date) })), daysByReservationDate: [], followedUpIds };
   }
   if (url.startsWith("/api/meetings/follow-ups")) return { meetings: all };
   if (url === "/api/contract-payment") return { rows: [] };
   if (url.startsWith("/api/todos")) return { todos: [] };
   if (url.startsWith("/api/schedule-notes")) return { issues: [], memos: {} };
   if (url.startsWith("/api/db-sheet")) return { leads: [] };
+  if (url === "/api/contract-presets") return { fees: [3_300_000, 5_500_000], firsts: ["서류 수집", "현장 방문"], editable: true, firstTodo: true };
   return {};
 };
 async function server(url: string, init?: RequestInit): Promise<Response> {
@@ -149,8 +152,10 @@ const failLive = async (press: () => void, saving = () => {}) => {
 const reload = async () => { await act(() => client.invalidateQueries()); await flush(); };
 const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!;
 const click = async (el: Element) => { act(() => (el as HTMLElement).click()); await flush(); };
-const field = (label: string) =>
-  [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.querySelector<HTMLInputElement>("input,textarea,select") as HTMLInputElement;
+const field = (label: string) => {
+  const l = [...host.querySelectorAll("label")].find((x) => x.textContent?.startsWith(label));
+  return (l?.htmlFor ? document.getElementById(l.htmlFor) : l?.querySelector("input,textarea,select") ?? host.querySelector(`[aria-label="${label}"]`) ?? undefined) as HTMLInputElement;
+};
 const fill = (el: HTMLInputElement, value: string) => act(() => {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, value);
   el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
@@ -180,6 +185,69 @@ const RESULTS = [
   { act: "완료", save: "완료로 저장", texts: { "미팅 결과": "예산이 내년에 난다고 함" }, body: { 상태: "완료", 계약여부: false, 미팅사유: "예산이 내년에 난다고 함" } },
   { act: "취소", save: "취소로 저장", texts: { "취소 사유": "대표 해외 출장" }, body: { 상태: "취소", 계약여부: false, 미팅사유: "대표 해외 출장" } },
 ];
+
+describe.each(HOSTS)("%s — 계약과 첫 할 일", (_host, Host) => {
+  const FIRST = "/api/meeting/m1/first-todo";
+  const done = () => document.body.textContent ?? "";
+
+  it("수임비를 눌러 저장하면 계약, 장부, 첫 할 일 차례로 가고 알림에 날짜가 보인다", async () => {
+    await open(Host);
+    await click(button("계약"));
+    await click(button("330만"));
+    await click(button("계약으로 저장"));
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual(["PATCH /api/meeting/m1", "POST /api/contract-payment", `PUT ${FIRST}`]);
+    expect(saves("/api/contract-payment", "POST")).toMatchObject([{ 수임비: 3_300_000 }]);
+    expect(saves(FIRST, "PUT")).toEqual([{ 제목: "서류 수집", 예정일자: "2026-12-30" }]);
+    expect(done()).toContain("첫 할 일 12/30 (수) 서류 수집");
+  });
+
+  it("첫 할 일만 실패하면 계약은 남고, 알림의 「다시 저장」이 그것만 다시 보낸다", async () => {
+    await open(Host);
+    await click(button("계약"));
+    await click(button("330만"));
+    block = (s) => (s.url === FIRST ? cut() : undefined);
+    await click(button("계약으로 저장"));
+    expect(db.get("m1")).toMatchObject({ 상태: "계약", 수임비: 3_300_000 });
+    expect(done()).toContain("첫 할 일은 저장하지 못했어요");
+    await click(button("다시 저장"));
+    expect(done()).toContain("첫 할 일은 저장하지 못했어요");
+    block = () => undefined;
+    await click(button("다시 저장"));
+    expect(done()).toContain("첫 할 일 12/30 (수) 서류 수집");
+    expect([saves("/api/meeting/m1", "PATCH"), saves("/api/contract-payment", "POST"), saves(FIRST, "PUT")].map((x) => x.length)).toEqual([1, 1, 3]);
+  });
+
+  it("장부에 못 넣었으면 첫 할 일도 보내지 않는다 — 「실무/수납에 넣기」가 함께 잡는다", async () => {
+    await open(Host);
+    await click(button("계약"));
+    await click(button("330만"));
+    await click(button("현장 방문"));
+    block = (s) => (s.url === "/api/contract-payment" ? cut() : undefined);
+    await click(button("계약으로 저장"));
+    expect(saves(FIRST, "PUT")).toEqual([]);
+    if (Host === Dashboard) return; // 대시보드는 결과가 난 미팅을 목록에서 뺀다
+    block = () => undefined;
+    await click(button("실무/수납에 넣기"));
+    expect(saves(FIRST, "PUT")).toEqual([{ 제목: "현장 방문", 예정일자: "2026-12-30" }]);
+  });
+
+  it("고르지 않으면 까닭을 알리고, 0원은 저장된다. 할 일을 지우면 만들지 않는다", async () => {
+    await open(Host);
+    await click(button("계약"));
+    await click(button("계약으로 저장"));
+    expect(warning()).toBe("수임비를 적거나 금액을 눌러 주세요");
+    fill(field("수임비"), "300");
+    await click(button("계약으로 저장"));
+    expect(warning()).toBe("수임비가 300원이에요. 1만 원 이상으로 적어 주세요");
+    expect(sent).toEqual([]);
+    fill(field("수임비"), "0");
+    fill(field("첫 할 일"), " ");
+    await click(button("계약으로 저장"));
+    expect(saves("/api/meeting/m1", "PATCH")).toMatchObject([{ 상태: "계약", 수임비: 0 }]);
+    expect(saves("/api/contract-payment", "POST")).toMatchObject([{ 수임비: 0 }]);
+    expect(saves(FIRST, "PUT")).toEqual([]);
+  });
+});
 
 describe.each(HOSTS)("%s", (_host, Host) => {
   describe.each(FAILS)("%s", (_name, fail, why) => {

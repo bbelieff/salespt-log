@@ -22,7 +22,7 @@ import { sheetRequest } from "../../db-sheet/_components/recording-client";
 import "../../schedule/_components/board/week-board.css";
 
 /** 이 줄을 대시보드에서 바로 입력할 수 있나 — DB관리(STEP 2) 연락 줄. */
-export const isLeadContactItem = (item: FollowUpItem) => item.kind === "initial" || item.kind === "recontact";
+export const isLeadContactItem = (item: FollowUpItem) => item.key.startsWith("lead:");
 
 /** 화면 순서는 DB관리 탭 선택지 순서 그대로(미컨택 제외 — 고를 일이 없다). */
 const RESULTS = ["부재", "단순거절", "재통화", "컨택진행", "상담 후 거절", "AS예정"] as const;

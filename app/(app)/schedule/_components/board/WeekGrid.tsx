@@ -150,7 +150,7 @@ function DayColumn({ date, p, sep, today }: { date: string; index: number; p: Pr
               className={`wb-block wb-mt${laneCls} absolute z-[2] overflow-hidden rounded-[9px] border ${s.box} ${active ? "ring-2 ring-violet-500" : ""} ${p.openKey && !active ? "opacity-40 saturate-50" : ""}`}>
               {need && <i aria-hidden="true" className="absolute right-1 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />}
               <span className="wb-mt-nm"><i className={`wb-mt-ch ${CH_DOT[m.channel]}`} /><span className={`truncate ${m.상태 === "취소" ? "line-through" : ""}`}>{m.업체명}</span></span>
-              <span className={`wb-mt-tm ${m.상태 === "취소" ? "line-through" : ""} ${s.text}`}>{m.상태 === "계약" && m.수임비 ? `${m.수임비.toLocaleString("ko-KR")}원` : `${m.미팅시간} · ${m.상태}`}</span>
+              <span className={`wb-mt-tm ${m.상태 === "취소" ? "line-through" : ""} ${s.text}`}>{m.상태 === "계약" ? `${m.수임비.toLocaleString("ko-KR")}원` : `${m.미팅시간} · ${m.상태}`}</span>
             </button>
           );
         }

@@ -170,6 +170,10 @@ export const Meeting = z.object({
   이월원본행id: z.string().optional(), // AP
   /** 미팅 길이(분) — 없으면 60. DB payload 전용·시트 열 없음(gcal 개선 2b, 2026-12-13). 주간 판 높이·구글 끝 시각에 쓴다. */
   미팅길이: z.number().int().min(15).max(480).optional(),
+  /** 미팅 뒤 다음 할 일 — 이름, 오늘 챙길 일에 뜨는 날, 그 줄의 꼬리글(사유나 답). DB payload 전용·시트 열 없음. ""=지움(lib/util/meeting-next). */
+  다음할일: z.string().max(60).optional(),
+  다음날짜: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "YYYY-MM-DD").optional(),
+  다음꼬리: z.string().max(60).optional(),
   발굴id: z.string().optional(), // 어느 03 발굴에서 왔나(DB payload 전용·시트 컬럼 0). optional 고정=R11. lead-chain §4-5
 });
 export type Meeting = z.infer<typeof Meeting>;

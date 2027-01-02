@@ -17,6 +17,7 @@ import {
   usesDbStorage,
 } from "./daily-source";
 import { CHANNEL_ORDER, Meeting, isOrgCohortLabel } from "@/types";
+import { followedUp, followedUpIn } from "@/util/meeting-next";
 import { parseISO } from "@/util/week";
 
 function toISO(d: Date): string {
@@ -64,6 +65,8 @@ export interface ScheduleWeekView {
   daysByMeetingDate: Array<{ date: string; meetings: Meeting[] }>;
   /** 7개 슬롯, **예약일** 기준 — 컨택탭 badge + 일자 cards. 미팅날짜/예약일 기준 분리(2026-05-16). */
   daysByReservationDate: Array<{ date: string; meetings: Meeting[] }>;
+  /** 이 7일의 미팅 중 이어 잡은 미팅이 있는 것 — 이어 잡은 날이 다른 주여도 안다. */
+  followedUpIds: string[];
   /** 영업관리 E~H 그 주 합계 — 컨택탭 헤더 funnel 표시용(2026-05-16). */
   weekFunnel: {
     생산: number;
@@ -92,6 +95,7 @@ export async function loadWeekMeetings(
   let courseStart: Date | null = null;
   let both: ReturnType<typeof groupMeetingsBoth> | null = null;
   let weekFunnel: ScheduleWeekView["weekFunnel"] | null = null;
+  let closed = new Set<string>();
 
   // 7일 ISO 날짜 생성 (양 경로 공용 — 카드 슬롯 기준)
   const dates = sevenDays(wsDate);
@@ -109,6 +113,7 @@ export async function loadWeekMeetings(
         readSalesRowsFromDb(spreadsheetId),
       ]);
       both = groupMeetingsBoth(allMeetings, dates);
+      closed = followedUp(allMeetings);
       // funnel — 주 블록(수강시작 기준 7일) 합.
       // R4 W1-1: DB 정본은 **상한을 걸지 않는다**(11주+ 도 정본 보유 — 화면이 0 이면 저장분이
       // 사라진 것처럼 보이고 재저장이 정본을 덮는다). 하한(주차 0=수강 시작 전)만 0 처리 —
@@ -144,6 +149,7 @@ export async function loadWeekMeetings(
       readWeekFunnel(spreadsheetId, week),
     ]);
     both = sheetBoth;
+    closed = followedUp([...both.byMeetingDate.values(), ...both.byReservationDate.values()].flat());
     weekFunnel = sheetFunnel;
 
     // 🔧 P0(BBE-49): 비파일럿 11주+ 는 시트에 그 주 블록이 없어 readWeekFunnel 이 **항상 0** 이다
@@ -184,6 +190,7 @@ export async function loadWeekMeetings(
     courseStart: toISO(courseStart!),
     daysByMeetingDate,
     daysByReservationDate,
+    followedUpIds: followedUpIn(closed, daysByMeetingDate),
     weekFunnel,
   };
 }

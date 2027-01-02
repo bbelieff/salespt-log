@@ -11,7 +11,7 @@ import type { Route } from "next";
 import { ArrowRightCircle, ArrowUpRight, CalendarDays, ChevronRight, PencilLine, Phone, SquareCheck, Users, type LucideIcon } from "lucide-react";
 import DisclosureChevron from "@/components/ui/DisclosureChevron";
 import { STEP_OF_STAGE } from "@/components/ui/StepBadge";
-import { followUpBadgeLabel, type FollowUpItem, type FollowUpStep } from "@/lib/analytics/dashboard-follow-ups";
+import { followUpBadgeLabel, isNextStepItem, type FollowUpItem, type FollowUpStep } from "@/lib/analytics/dashboard-follow-ups";
 import { followUpReasonChips, followUpWorkKind, FOLLOW_UP_WORK_KIND_LABEL, type FollowUpWorkKind } from "@/lib/analytics/follow-up-work-kind";
 
 export const FOLLOW_UP_STEP_LABEL: Record<FollowUpStep, string> = { "2": "DB관리", "3": "일정·계약", "4": "실무/수납" };
@@ -32,7 +32,9 @@ export function followUpDetailNotes(item: Pick<FollowUpItem, "detail" | "reasons
 export function followUpPhoneNote(item: FollowUpItem): string {
   // 기관은 사실 칸에 있어 상세 조각에서는 빠지지만, 폰에서는 같은 업체의 진행건 줄을 가르는 유일한 단서라 맨 앞에 둔다(「미정」 제외).
   const institution = item.facts.find(f => /기관/.test(f.label))?.value.trim();
-  const parts = [institution && institution !== "미정" ? institution : "", ...followUpDetailNotes(item)].filter(part => part && part !== "기관 미정");
+  // 미팅 뒤의 답을 물을 줄은 그때 고른 사유(또는 답)가 무엇을 물을지 알려 준다.
+  const after = isNextStepItem(item) ? item.facts.find(f => f.label === "상태")?.value ?? "" : "";
+  const parts = [after, institution && institution !== "미정" ? institution : "", ...followUpDetailNotes(item)].filter(part => part && part !== "기관 미정");
   return [...new Set(parts)].join(" · ");
 }
 
@@ -96,7 +98,7 @@ export default function FollowUpRow({ item, primary, expanded, onToggle, transit
     {/* 이유 칩 — 넓은 PC 에서만, 최대 두 개. 좁으면 빠지고 줄을 펼치면 전부 보인다. */}
     {chips.length > 0 && <span className="tz-reasons" aria-label="이 일이 생긴 이유">{chips.map(chip => <span key={chip}>{chip}</span>)}</span>}
     {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="tz-call" aria-label={`${item.company} 전화 걸기`} title={phone}><Phone size={16} aria-hidden /></a>}
-    {inline ? <button type="button" className={primary || acting ? "tz-go btn-depth-blue" : "tz-go"} aria-expanded={acting} onClick={onAct}>결과 입력<DisclosureChevron open={acting} /></button>
+    {inline ? <button type="button" className={primary || acting ? "tz-go btn-depth-blue" : "tz-go"} aria-expanded={acting} onClick={onAct}>{isNextStepItem(item) ? "답 고르기" : "결과 입력"}<DisclosureChevron open={acting} /></button>
       : <Link href={item.href as Route} className={primary ? "tz-go btn-depth-blue" : "tz-go"} aria-label={`${item.company} ${item.action} 열기`}>열기<ArrowUpRight size={13} aria-hidden /></Link>}
     {/* 폰 줄(1024px 미만) — 펼침·「열기」 대신 줄 전체가 링크. 업체 / 할 일 · 회색 꼬리 두 줄. PC 에서는 숨긴다. */}
     {inline ? <button type="button" className="tz-tap" aria-expanded={acting} onClick={onAct}>{tapText}<DisclosureChevron open={acting} /></button>

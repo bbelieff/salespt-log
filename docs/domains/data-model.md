@@ -88,8 +88,17 @@ last_review: 2026-04-27
 ### 일정 보드 메모·주간 이슈 — `lib/types/schedule-notes.ts` (2026-11-11)
 - `ScheduleIssue` = { id, text(1~300자), urgent, done } · `ScheduleIssues` 최대 50개 · `ScheduleMemoText` 최대 2000자.
 - `ScheduleNotesView` = { memos: 날짜→메모, issues } · `ScheduleNotePut` = `{kind:"memo", date, text}` | `{kind:"issues", weekStart, issues}`(통째 저장).
-- 테이블 `schedule_notes`(email 소문자 + note_key PK, body jsonb, updated_at) — note_key `memo:YYYY-MM-DD` · `issues:<수강 주 금요일>`. 마이그레이션 `0022_schedule_notes.sql`(운영 적용은 db-migrate 워크플로). 표가 없으면 API 503 → 화면은 메모·이슈 칸만 잠그고 나머지는 그대로.
+- 테이블 `schedule_notes`(email 소문자 + note_key PK, body jsonb, updated_at) — note_key `memo:YYYY-MM-DD` · `issues:<수강 주 금요일>` · `contract_presets`(아래). 마이그레이션 `0022_schedule_notes.sql`(운영 적용은 db-migrate 워크플로). 표가 없으면 API 503 → 화면은 메모·이슈 칸만 잠그고 나머지는 그대로.
 - API `/api/schedule-notes` GET(?from=첫날&issuesWeek=금요일[&days=1~42, 기본 7 — 캘린더 한 달 보드는 달력 줄 수×7]) · PUT — 대상은 보고 있는 수강생(트레이너 대리 보기 포함), 쓰기는 쓰기 권한 계정만(실무투두와 같은 검사).
+
+### 계약 칸의 자주 쓰는 단추와 첫 할 일 — `lib/types/contract-presets.ts` (2027-01-02, DB 전용)
+- `MIN_FEE`(1만 원) · `MAX_FEE` · `PRESET_SLOTS`(3) · `FIRST_TODO_PRESET_MAX`(12자) · `ContractPresetFees`(원, 같은 값은 하나, 작은 순) · `ContractPresetFirsts`(할 일 글자) · `DEFAULT_CONTRACT_PRESETS`(고친 적 없을 때).
+- `ContractPresets` = { fees, firsts } — 저장하는 모양.
+- `ContractPresetsPut` = { fees?, firsts? } — 보낸 쪽만 바꾼다(한 문장으로 합쳐 저장해, 두 기기에서 따로 고쳐도 서로 지우지 않는다). `ContractPresetsView` = { fees, firsts, editable(쓸 수 있는 내 기록인가), firstTodo(첫 할 일을 저장할 수 있는 기수인가) }.
+- 저장 위치는 위 `schedule_notes` 의 note_key `contract_presets`. 새 표와 새 마이그레이션이 없다.
+- API `/api/contract-presets` GET·PUT — 보고 있는 수강생 기준, 담당 트레이너가 볼 때는 읽기만(PUT 403).
+- `FirstTodoInput` = { 제목(60자), 예정일자 } → `PUT /api/meeting/:id/first-todo`. 계약이 된 미팅에 실무투두 한 줄을 만든다(type `기타`, 진행건 1). 할 일 id 를 미팅 id 에서 계산하므로(`lib/util/first-todo-id.ts`) 다시 보내도 둘이 되지 않는다. 안 끝낸 줄이 있으면 덮지 않고, 지웠거나 끝낸 뒤면 새 줄을 만든다. 계약을 예약으로 되돌리면 안 끝낸 첫 할 일도 지운다.
+- **0원 계약**: 수임비 0은 「0원 계약」이라는 값이다(매출 0, 계약 1건). 고르지 않은 것과 다르며, 화면은 「0원」으로 보여 준다.
 
 ## 비용 원장 (2026-07-23, DB 전용)
 
@@ -279,6 +288,7 @@ export interface MeProfile {
   name: string;            // "김믿음" ← 01 영업관리!C3
   courseStartISO: string;  // "2026-05-15" ← 01 영업관리!O1 (1주차 시작, 금)
   graduationISO: string;   // 7기+: O1 + 50d = 종강총회일(= 수료일). 6기 legacy: O1+57. ADR-0005
+  nextStep?: boolean;      // 미팅 결과와 함께 다음 할 일을 저장할 수 있나 — DB 를 쓰는 기수만. 없으면 미팅 창은 전 모양
 }
 ```
 
@@ -465,7 +475,7 @@ type Meeting = {
   // 미팅 후 업데이트
   상태: MeetingStatus;  // 5가지                            (04 업체관리!J)
   계약여부: boolean;    // J="계약"과 동기화                (04 업체관리!K)
-  수임비: number;       // 만원, 계약 시만                  (04 업체관리!L)
+  수임비: number;       // 원, 계약 시만(0원 계약 가능)      (04 업체관리!L)
   미팅사유: string;     // ⭐ `업체명, 이유` 형식           (04 업체관리!M)
                         //   01 영업관리!M으로 자동 집계됨
                         //   [완료]/[변경]/[취소] 시만 작성. [계약]은 안 적음.
@@ -658,7 +668,7 @@ DB 정본 실패 후 시트 강등에서는 stale 미러로 최근 기록을 대
 | `RankingMetric` | z.enum | 전광판 개인 랭킹 지표: `미팅` / `계약` / `매출` / `앱사용량` / `공유왕` (arena-scoreboard-v2). 미팅·계약=8주 합, 매출=총매출, 앱사용량=5지표 8주 합(활동 프록시), 공유왕=share_scores points |
 | `RankingEntry` | interface | 개인 랭킹 1행: `{name, cohort, value, rank}`. value desc·동점 동순위·이름 asc, rank 1부터. 이름 공개(아레나 경쟁) |
 | `MeetingState` | z.enum | 5상태 enum: `예약` / `계약` / `완료` / `변경` / `취소` |
-| `Meeting` | z.object | 1미팅=1행 (04 업체관리, A~S 미팅 + T~AN·AQ~AS·AU~CC 업체정보 + AO~AP 이월깃발 + AT gcal맵). `업체정보?: CompanyInfo`, `구분`(이월\|빈값=native)·`이월원본행id` (arena-carryover §3) + **`발굴id?`**(DB payload 전용·시트 컬럼 없음, lead-chain §4-5 v2 — 어느 03 발굴에서 왔나. optional 고정=R11) + **`미팅길이?`**(분 15~480, 없으면 60 — DB payload 전용·시트 열 없음, 2026-12-13 gcal 개선 2b. 주간 판 높이·결과 대기·구글 끝 시각, `@/util/schedule-length`) |
+| `Meeting` | z.object | 1미팅=1행 (04 업체관리, A~S 미팅 + T~AN·AQ~AS·AU~CC 업체정보 + AO~AP 이월깃발 + AT gcal맵). `업체정보?: CompanyInfo`, `구분`(이월\|빈값=native)·`이월원본행id` (arena-carryover §3) + **`다음할일?`·`다음날짜?`·`다음꼬리?`**(DB payload 전용·시트 컬럼 없음, 2027-01-02 — 완료·취소 뒤 다시 연락할 일, 뜨는 날, 그때 고른 사유. 상태를 바꾸는 저장이 말하지 않으면 비운다: `lib/util/meeting-next.ts`. 이어 잡은 미팅이 있으면 목록에서만 빠지고 값은 남는다. 그 표시는 주·월 응답 `followedUpIds`, 목록은 `FollowUpMeetings{meetings,partial}`) + **`발굴id?`**(DB payload 전용·시트 컬럼 없음, lead-chain §4-5 v2 — 어느 03 발굴에서 왔나. optional 고정=R11) + **`미팅길이?`**(분 15~480, 없으면 60 — DB payload 전용·시트 열 없음, 2026-12-13 gcal 개선 2b. 주간 판 높이·결과 대기·구글 끝 시각, `@/util/schedule-length`) |
 | `CompanyInfo` | z.object | 업체정보(04 T~AN + AQ~AS + AU~CJ, 미팅 단위): 65필드 고정(43 + 확장3 15 + 확장4 1 + 확장5 5 + 확장6 1) + `커스텀`(비정형 JSON). 확장 3필드(대표자생년월일·과년도매출Y2·Y3)는 AQ~AS — AO~AP 이월깃발 뒤 append. **확장2 20필드(2026-09-28, 04 AU~BN · 06 AC~AV)**: [업체] `과세유형`·`업태`·`법인등록번호`·`임차보증금`·`임차월세`·`임차면적` / [대표자] `주민등록번호`(**13자리 `NNNNNN-NNNNNNN` — zod transform `normalizeRrn`(최대 13자리, 옛 `NNNNNN-` 유효), ADR-0035로 2026-10-23 「앞자리만」 결정 대체. 문서 자동입력은 여전히 앞 6자리만**) / [재무] `결산연도`·`영업이익`·`당기순이익`·`이자비용`·`자산총계`·`부채총계`·`자본총계`·`반기별매출`·`면세수입금액`·`부채비율`·`이자보상배율`·`당기순이익률`·`매출증가율` — 전부 자유 텍스트 default ""(비율도 직접 입력). DB payload JSONB 라 마이그레이션 없음 — 옛 행은 키 부재 → "" 로 파싱. 기대출 2필드·반기별매출은 셀 내 `\n` 허용. **확장3 15필드(2026-09-28 company-info-restructure, 04 BO~CC · 06 AW~BK)**: [기업정보] `주생산품목` / [대표자] `대표임차보증금`·`대표임차월세`·`대표임차면적`(자택 임차 — 보증금·월세 원 숫자, 면적 ㎡) / [재무] 반기 매출 8칸 `매출Y상`·`매출Y하`·`매출Y1상`·`매출Y1하`·`매출Y2상`·`매출Y2하`·`매출Y3상`·`매출Y3하` + 매출증가율 3칸 `매출증가율Y3Y2`·`매출증가율Y2Y1`·`매출증가율Y1Y`(**편집기가 연도 매출에서 자동 계산해 저장** — `lib/service/company-finance.ts` `deriveCompanyInfo`(편집기 apply 경로: 합계·증가율·비율·기준 연도·주민등록번호 앞자리), "+12.5%"). 모두 자유 텍스트 default "" — 옛 행은 "" 로 파싱. 같은 재구성으로 옛 키 뜻이 바뀜(값 보존): `소유여부`·`대표소유여부` = "자가"/"임차" 선택(옛 자유 글 호환 표시), `사업자구분`+`과세유형` = 한 칸 조합 선택, `업종주생산품목` = 표시 "업종", `반기별매출`·`매출증가율` = 편집기에서 숨김(값 있으면 읽기 전용 메모). **확장4 1필드(2026-09-28 company-finance-won-grid, 04 CD · 06 BL)**: [재무] `매출기준연도`("2026" — 연도별 매출 Y 줄의 연도, 비었으면 화면은 오늘 연도·재무 칸을 처음 고칠 때 편집기가 저장). 같은 작업으로 [재무] 금액 19칸(반기 8·연도 합계 4·영업이익·당기순이익·이자비용·자산총계·부채총계·자본총계·면세수입금액)의 새 값 모양 = **백만원 숫자 글**("250.1"·"1,234"·"-3.2", 소수 한 자리, 음수는 손익 3칸만 — `lib/util/company-money.ts`), 옛 자유 글은 그대로 두고 읽기만(단위 없는 숫자 = 백만원, 단 1,000,000 이상 숫자는 원으로 적은 값 · 괄호 숫자는 손익 칸 음수). 연도 합계는 반기 칸이 있으면 반기 합, `부채비율`·`이자보상배율`·`당기순이익률`은 편집기가 금액에서 계산해 저장(`lib/service/company-finance.ts` `deriveCompanyInfo`). `대표자생년월일`은 편집기에서 숨김(값 유지 — 주민등록번호가 비면 앞자리를 보여 주고 편집 때 함께 저장). 스키마는 여전히 자유 텍스트 default "". **확장5 5필드(2026-10-25 company-grant-fields, 04 CE~CI · 06 BM~BQ)**: [맞춤공고] `지역시도`("울산")·`지역시군구`("남구")·`대분류`("제조업")·`제외업종`(""=자동·"예"·"아니오")·`공고특성`(쉼표 구분 칩 이름 "여성기업,수출(직접)") — 맞춤공고 매칭용 **수동 지정값만** 저장(자동 값은 소재지·업태·특허및인증에서 읽을 때 계산, 저장 안 함). 모두 자유 텍스트 default "" — 옛 행은 "" 로 파싱. 업체정보 TXT 내보내기에는 넣지 않는다(매칭 메타데이터). **확장6 1필드(2026-11-05 company-ksic-save, 04 CJ · 06 BR)**: `표준산업분류`("47711 운송장비용 주유소 운영업") — 수강생이 고른 KSIC 11차 세세분류만 저장, 빈값 = 업태·업종 자동 추천(`lib/util/ksic.ts`, 저장 안 함). TXT 내보내기에 포함(고른 값만). **DB 전용 1필드(2026-11-10 company-info-email-v2, 시트 열 없음)**: [대표자] `이메일` — 자유 텍스트 default ""(모양 검증으로 막지 않음, 편집기 칸만 amber 안내 `lib/util/contact-email.ts`). DB 정본(2026-08-24) 이후 새 칸이라 04·06 시트 열을 늘리지 않는다 — `COMPANY_FIELDS_DB_ONLY`(lib/repo/meetings-rows.ts), 04 미팅 payload(Meeting 객체)·06 업체정보 payload(필드명 평탄화, `companyInfoFromDbPayload`)에만 저장. 시트 미러·열문자 backfill·06 개명 키행·기수 이월(열문자 payload)에는 실리지 않는다(""). 확장보기 연락처 아래·TXT 내보내기·미팅 메모 자동입력에 포함. consultation-log §1-1 (2026-06-11 확정) |
 | `ChannelDailyRow` | z.object | (날짜, 채널) 4지표 카운트 행 (영업관리 E~H) |
 | `User` | z.object | 마스터 레지스트리 row (A~R). A~M 기존 + N=driveParentPath + O=feedbackFolderId + P=driveLinkStatus(ok/""/error). Q=memo(아레나 회장/입금 — 전광판 입금자 모수 필터) + R=captainOf(아레나 회장 cohort `A1-1`, 빈값=일반). ADR-0007/0014 |

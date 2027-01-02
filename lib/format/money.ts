@@ -16,6 +16,7 @@
  * 화면 금액 표기 규칙(2026-11-10 승인, docs/design/components.md 「금액 표기 규칙」):
  *  ① 정확한 금액 `formatWon` — 「1,234,567원」(₩ 대신 뒤에 「원」, 띄어쓰기 없음)
  *  ② 좁은 요약·차트 `formatMoneyCompact` — 「1,234만」·「1.9억」(1억부터), 0 은 「0」
+ *  ②-1 줄이되 정확해야 하는 수임비 단추·읽어 주기 `feeWords` — 「335만 5,000」(만 원에서 반올림하지 않는다)
  *  ③ 음수는 숫자 앞 「−」(U+2212) — 「−56만」·「−500,000원」
  *  건수·횟수는 금액 함수 대신 `formatCount`.
  *  - 서술형 자유텍스트 매출·신용점수(z.string) — 원문이 깨진다.
@@ -89,6 +90,17 @@ export function formatMoneyCompact(
     return `${sign}${eok.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}억`;
   }
   return `${sign}${man.toLocaleString("ko-KR")}만`;
+}
+
+/** 규칙 ②-1 줄이되 정확한 금액 — 3,355,000 → 「335만 5,000」, 1억 2,000만. 0 이상 정수만 받는다(수임비 단추·읽어 주기). */
+export function feeWords(v: number): string {
+  const eok = Math.floor(v / 100_000_000), man = Math.floor((v % 100_000_000) / 10_000), rest = v % 10_000;
+  return [eok ? `${formatCount(eok)}억` : "", man ? `${formatCount(man)}만` : "", rest ? formatCount(rest) : ""].filter(Boolean).join(" ") || "0";
+}
+
+/** 읽어 주는 수임비 — 「0원」·「50만 원」·「335만 5,000원」. */
+export function feeRead(v: number): string {
+  return `${feeWords(v)}${v > 0 && v % 10_000 === 0 ? " " : ""}원`;
 }
 
 /** 건수·횟수·점수 — 천단위 콤마만(금액 함수로 건수를 찍지 않는다). null/NaN → 「0」. */

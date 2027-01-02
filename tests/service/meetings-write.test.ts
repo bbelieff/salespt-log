@@ -66,7 +66,7 @@ vi.mock("@sentry/nextjs", () => ({
   captureException: (...a: unknown[]) => captureException(...(a as [])),
 }));
 
-import { createMeetingRecord } from "@/service/meetings-write";
+import { createMeetingRecord, patchMeetingRecord } from "@/service/meetings-write";
 
 const SHEET = "sheet-pilot";
 const CTX = { spreadsheetId: SHEET, cohort: "8", email: "u@x.y" };
@@ -214,5 +214,18 @@ describe("createMeetingRecord — previousMeetingId 발굴id 승계", () => {
     expect(findById).not.toHaveBeenCalled();
     expect(readMeetingRowStateFromDb).not.toHaveBeenCalled();
     expect(appendMeeting).toHaveBeenCalled();
+  });
+});
+
+describe("미팅 뒤 다음 할 일 세 칸", () => {
+  const next = { 상태: "완료", 다음할일: "답 듣기", 다음날짜: "2026-07-20", 다음꼬리: "예산 부족" } as const;
+  it("상태만 바꾸는 저장은 옛 할 일을 빈 글자로 덮는다 — 합치기라 빼는 것만으로는 안 지워진다", async () => {
+    readMeetingRowStateFromDb.mockResolvedValue({ cleared: false, meeting: mkMeeting(next) });
+    await patchMeetingRecord(CTX, "m1", { 상태: "예약" });
+    expect(writeRowToDb).toHaveBeenLastCalledWith(expect.objectContaining({ payload: expect.objectContaining({ 상태: "예약", 다음할일: "", 다음날짜: "", 다음꼬리: "" }) }));
+  });
+  it("이어 잡은 새 미팅에는 앞 미팅의 할 일을 적지 않는다", async () => {
+    await createMeetingRecord(CTX, mkMeeting({ ...next, id: "m2", 상태: "예약", previousMeetingId: "m1" }));
+    expect(JSON.stringify(writeRowToDb.mock.calls)).not.toContain("답 듣기");
   });
 });

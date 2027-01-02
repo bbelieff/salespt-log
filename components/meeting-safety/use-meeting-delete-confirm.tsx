@@ -28,7 +28,7 @@ export function useMeetingDeleteConfirm(){
  const m=target?.meeting;
  const element=m?<MeetingSafetyDialog title="미팅을 지울까요?" onClose={()=>finish(false)}>
   <p className="mb-3 text-sm text-slate-600"><b className="text-slate-900">{m.업체명}</b> · {m.미팅날짜} {m.미팅시간}</p>
-  {m.상태==="계약"&&<p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">실무/수납의 계약{m.수임비>0?`(${formatWon(m.수임비)})`:""}도 함께 지워져요.</p>}
+  {m.상태==="계약"&&<p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">실무/수납의 계약({formatWon(m.수임비)})도 함께 지워져요.</p>}
   <p className="mb-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">예약 집계·캘린더에서 빠지고, 유입·컨택 기록은 남아요.<br/>{restorable(m)?"「삭제한 미팅」에서 다시 살릴 수 있어요.":"이어서 잡은 미팅이 있으면 함께 지워지고, 다시 살릴 수 없어요."}</p>
   <div className="flex flex-wrap justify-end gap-2">
    {m.상태==="예약"&&<button type="button" className={`${BTN} mr-auto border-blue-200 font-semibold text-blue-700`} onClick={reschedule}>날짜·시간만 바꾸기</button>}

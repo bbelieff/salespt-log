@@ -35,6 +35,7 @@ vi.mock("@/repo/db/read-daily", () => ({
   readCompanyInfoFromDb: vi.fn(async () => null),
   readContractsFromDb: vi.fn(async () => []),
   readMeetingsFromDb: vi.fn(async () => []),
+  readTodoRowStateFromDb: vi.fn(async () => null), // 첫 할 일 = first-todo.pglite
 }));
 vi.mock("@/service/todos", () => ({ listTodos: vi.fn(async () => []), patchTodo: vi.fn() })); // 할 일 이동 = contract-key-move.pglite
 vi.mock("@/repo/sales", () => ({

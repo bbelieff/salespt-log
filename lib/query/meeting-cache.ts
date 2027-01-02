@@ -8,6 +8,7 @@
  * React·DOM 없음(순수 함수) — vitest node 로 고정.
  */
 import type { Meeting } from "@/types";
+import { withNextRule } from "@/util/meeting-next";
 
 type Partial_ = Partial<Omit<Meeting, "id">>;
 type Day = { date: string; meetings: Meeting[] };
@@ -23,7 +24,7 @@ function patchDays(days: Day[] | undefined, id: string, partial: Partial_): Day[
   const next = days.map((d) => {
     if (!d.meetings.some((m) => m.id === id)) return d;
     hit = true;
-    return { ...d, meetings: d.meetings.map((m) => (m.id === id ? { ...m, ...partial } : m)) };
+    return { ...d, meetings: d.meetings.map((m) => (m.id === id ? { ...m, ...withNextRule(m, partial) } : m)) };
   });
   return hit ? next : days;
 }
@@ -44,7 +45,7 @@ export function patchMeetingView<T>(view: T, id: string, partial: Partial_): T {
   }
   const list = v.meetings as Meeting[] | undefined;
   if (Array.isArray(list) && list.some((m) => m.id === id)) {
-    out.meetings = list.map((m) => (m.id === id ? { ...m, ...partial } : m));
+    out.meetings = list.map((m) => (m.id === id ? { ...m, ...withNextRule(m, partial) } : m));
     changed = true;
   }
   return (changed ? out : view) as T;

@@ -86,7 +86,7 @@ describe("오른쪽 열 — 단계 · 종류 · 이유", () => {
   it("종류 보기: 있는 종류만 건수와 함께, 누르면 목록이 좁혀지고 「…만 보는 중 · 풀기」가 뜬다", () => {
     render();
     click(view("종류"));
-    expect(picks().map(p => p.getAttribute("aria-label"))).toEqual(["전화 1건", "날짜 1건", "기록 1건", "정하기 3건", "할 일 1건"]);
+    expect(picks().map(p => p.getAttribute("aria-label"))).toEqual(["연락 1건", "날짜 1건", "기록 1건", "정하기 3건", "할 일 1건"]);
     click(picks()[3]!);
     expect(companies()).toEqual(["샘플 stalled:1:1", "샘플 stalled:2:1", "샘플 stalled:3:1"]);
     expect(host.querySelector(".tz-picked")!.textContent).toContain("정하기만 보는 중");

@@ -9,7 +9,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAddStandaloneContract } from "@/query/contract-payment-hooks";
-import { formatMoneyInput, parseMoney } from "@/lib/format/money";
+import { feeWords, formatMoneyInput, parseMoney } from "@/lib/format/money";
+import { MIN_FEE } from "@/types";
 import { todayKST } from "@/util/week";
 import DateInputCustom from "@/components/ui/DateInputCustom";
 
@@ -58,14 +59,16 @@ export default function StandaloneCompanyAdd({ listMode, onCreated, className = 
 
   const pending = add.isPending;
   const name = 업체명.trim();
-  const canSubmit = !pending && name.length > 0 && name.length <= 100 && /^\d{4}-\d{2}-\d{2}$/.test(계약일);
+  const fee = parseMoney(수임비);
+  const slip = fee > 0 && fee < MIN_FEE; // 만 원을 빠뜨린 값(300 → 300만 원). 빈칸과 0원은 그대로 저장한다
+  const canSubmit = !pending && !slip && name.length > 0 && name.length <= 100 && /^\d{4}-\d{2}-\d{2}$/.test(계약일);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
     setError("");
     try {
-      const res = await add.mutateAsync({ 계약일, 업체명: name, 수임비: parseMoney(수임비), requestKey });
+      const res = await add.mutateAsync({ 계약일, 업체명: name, 수임비: fee, requestKey });
       setOpen(false);
       onCreated(res.row);
     } catch (err) {
@@ -104,10 +107,17 @@ export default function StandaloneCompanyAdd({ listMode, onCreated, className = 
           </label>
           <label className="block text-xs font-semibold text-slate-600">
             수임비(원)
-            <input className={`mt-1 ${inputCls} text-right tabular-nums`} inputMode="numeric" value={formatMoneyInput(parseMoney(수임비))}
+            <input className={`mt-1 ${inputCls} text-right tabular-nums`} inputMode="numeric" value={formatMoneyInput(fee)} aria-invalid={slip}
               placeholder="0" onChange={(e) => set수임비(e.target.value)} name="수임비" />
           </label>
         </div>
+        {slip && (
+          <p role="alert" className="flex items-center justify-between gap-2 text-xs font-semibold text-red-600">
+            수임비가 1만 원보다 적어요.
+            <button type="button" onClick={() => set수임비(String(fee * 10_000))}
+              className="h-8 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">{feeWords(fee * 10_000)} 원으로</button>
+          </p>
+        )}
         {!standing && <p className="text-xs text-slate-500">계약일이 수강 시작일보다 앞이면 이월로, 이후면 이번 과정 매출로 잡혀요.</p>}
         {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
